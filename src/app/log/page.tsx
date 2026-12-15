@@ -2,27 +2,19 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { 
-  History, 
-  User, 
-  Clock, 
   Search, 
-  Calendar, 
   RotateCw, 
-  Filter, 
-  ShieldCheck, 
   Monitor, 
   ShoppingCart, 
   Sliders, 
   Package, 
-  Radio, 
   AlertCircle,
   Database,
-  ArrowRight,
   Zap,
   UserCheck
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
 import PinGuard from "@/components/PinGuard";
+import GcIcon from "@/components/gc-icon";
 
 interface ActivityLog {
   id: string;
@@ -122,364 +114,374 @@ export default function ActivityLogPage() {
   const getActionBadgeStyle = (action: string) => {
     const act = action.toLowerCase();
     if (act.includes("konfirmasi") || act.includes("masuk") || act.includes("simpan")) {
-      return "bg-emerald-500/20 border-emerald-500/40 text-emerald-300";
+      return "bg-gc-prepay-fill border-gc-prepay/30 text-gc-prepay";
     }
     if (act.includes("batal") || act.includes("hapus") || act.includes("reject")) {
-      return "bg-red-500/20 border-red-500/40 text-red-300";
+      return "bg-gc-red-soft border-gc-red/30 text-gc-red";
     }
     if (act.includes("checkout") || act.includes("kasir") || act.includes("f&b")) {
-      return "bg-amber-500/20 border-amber-500/40 text-amber-300";
+      return "bg-gc-postpay-fill border-gc-postpay/30 text-gc-postpay";
     }
     if (act.includes("ubah") || act.includes("paket") || act.includes("edit")) {
-      return "bg-cyan-500/20 border-cyan-500/40 text-cyan-300";
+      return "bg-gc-accent/12 border-gc-accent/30 text-gc-accent";
     }
-    return "bg-zinc-500/20 border-zinc-500/40 text-zinc-200";
+    return "bg-gc-soft border-gc-line text-gc-ink";
   };
 
   // Helper icon target
   const getTargetIcon = (target: string) => {
     const t = target.toUpperCase();
-    if (t.includes("PC")) return <Monitor size={16} className="text-nvidia-green shrink-0" />;
-    if (t.includes("KASIR")) return <ShoppingCart size={16} className="text-amber-400 shrink-0" />;
-    if (t.includes("PAKET")) return <Sliders size={16} className="text-cyan-400 shrink-0" />;
-    if (t.includes("STOK") || t.includes("INV")) return <Package size={16} className="text-purple-400 shrink-0" />;
-    return <Database size={16} className="text-zinc-400 shrink-0" />;
+    if (t.includes("PC")) return <Monitor size={16} className="text-gc-accent shrink-0" />;
+    if (t.includes("KASIR")) return <ShoppingCart size={16} className="text-gc-postpay shrink-0" />;
+    if (t.includes("PAKET")) return <Sliders size={16} className="text-gc-prepay shrink-0" />;
+    if (t.includes("STOK") || t.includes("INV")) return <Package size={16} className="text-gc-accent shrink-0" />;
+    return <Database size={16} className="text-gc-muted shrink-0" />;
   };
 
   return (
     <PinGuard>
-      <div className="min-h-screen bg-canvas text-primary pb-24 pt-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
-        
-        {/* HEADER SECTION */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-hairline/60 pb-6">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-surface-soft border border-hairline flex items-center justify-center text-nvidia-green shadow-inner">
-                <History size={22} />
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white uppercase">
-                Log Aktivitas Sistem
-              </h1>
-              <span className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                Live Sync
-              </span>
-            </div>
-            <p className="text-sm text-zinc-300 font-medium">
-              Audit trail penekanan tombol dan riwayat eksekusi oleh operator berdasarkan sesi login.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              onClick={() => loadLogs(true)}
-              disabled={isRefreshing}
-              aria-label="Segarkan data log aktivitas"
-              className="px-4 py-2.5 rounded-xl bg-surface-soft hover:bg-white/10 border border-hairline text-white text-xs sm:text-sm font-bold flex items-center gap-2.5 transition disabled:opacity-50"
-            >
-              <RotateCw size={15} className={isRefreshing ? "animate-spin text-nvidia-green" : ""} />
-              <span>{isRefreshing ? "Memperbarui..." : "Segarkan Data"}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 3 SOLID METRIC CARDS (GAGAH, LEGA, DAN TEBAL) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-          {/* Card 1: Aksi Hari Ini */}
-          <div className="p-6 rounded-2xl bg-surface-1 border border-hairline hover:border-zinc-700 transition relative overflow-hidden flex items-start justify-between gap-4">
-            <div>
-              <span className="text-xs font-black uppercase tracking-wider text-zinc-400 block mb-2">
-                Aksi Hari Ini
-              </span>
-              <div className="text-3xl sm:text-4xl font-black text-white font-mono tracking-tight">
-                {stats.todayCount}
-              </div>
-              <span className="text-xs font-bold text-zinc-400 block mt-1.5">
-                eksekusi tercatat
-              </span>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-nvidia-green/10 border border-nvidia-green/30 flex items-center justify-center text-nvidia-green shrink-0 shadow-[0_0_15px_rgba(118,185,0,0.15)]">
-              <Zap size={22} />
-            </div>
-          </div>
-
-          {/* Card 2: Operator Teraktif */}
-          <div className="p-6 rounded-2xl bg-surface-1 border border-hairline hover:border-zinc-700 transition relative overflow-hidden flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <span className="text-xs font-black uppercase tracking-wider text-zinc-400 block mb-2">
-                Operator Teraktif
-              </span>
-              <div className="text-2xl sm:text-3xl font-black text-white tracking-tight break-words">
-                {stats.topOperator}
-              </div>
-              <span className="text-xs font-bold text-emerald-400 block mt-1.5">
-                staf paling produktif
-              </span>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0 shadow-[0_0_15px_rgba(6,182,212,0.15)]">
-              <UserCheck size={22} />
-            </div>
-          </div>
-
-          {/* Card 3: Total Log Terarsip */}
-          <div className="p-6 rounded-2xl bg-surface-1 border border-hairline hover:border-zinc-700 transition relative overflow-hidden flex items-start justify-between gap-4">
-            <div>
-              <span className="text-xs font-black uppercase tracking-wider text-zinc-400 block mb-2">
-                Total Log Terarsip
-              </span>
-              <div className="text-3xl sm:text-4xl font-black text-white font-mono tracking-tight">
-                {stats.totalCount}
-              </div>
-              <span className="text-xs font-bold text-zinc-400 block mt-1.5">
-                entri riwayat sistem
-              </span>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 shadow-[0_0_15px_rgba(245,158,11,0.15)]">
-              <Database size={22} />
-            </div>
-          </div>
-        </div>
-
-        {/* FILTER & SEARCH CONTROLS */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-surface-1 border border-hairline flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex rounded-xl bg-surface-soft border border-hairline p-1">
-              <button
-                onClick={() => setFilterPeriod("today")}
-                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold uppercase tracking-wider transition ${
-                  filterPeriod === "today"
-                    ? "bg-nvidia-green text-black shadow-md"
-                    : "text-zinc-300 hover:text-white"
-                }`}
-              >
-                Hari Ini
-              </button>
-              <button
-                onClick={() => setFilterPeriod("all")}
-                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold uppercase tracking-wider transition ${
-                  filterPeriod === "all"
-                    ? "bg-nvidia-green text-black shadow-md"
-                    : "text-zinc-300 hover:text-white"
-                }`}
-              >
-                Semua
-              </button>
-              <button
-                onClick={() => setFilterPeriod("custom")}
-                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold uppercase tracking-wider transition ${
-                  filterPeriod === "custom"
-                    ? "bg-nvidia-green text-black shadow-md"
-                    : "text-zinc-300 hover:text-white"
-                }`}
-              >
-                Pilih Tanggal
-              </button>
-            </div>
-
-            {filterPeriod === "custom" && (
-              <input
-                type="date"
-                value={customDate}
-                aria-label="Pilih tanggal log aktivitas"
-                onChange={(e) => setCustomDate(e.target.value)}
-                className="px-4 py-2 rounded-xl bg-surface-soft border border-hairline text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-nvidia-green"
-              />
-            )}
-
-            {/* Operator Dropdown Filter */}
-            {uniqueOperators.length > 0 && (
-              <select
-                value={selectedOperator}
-                aria-label="Filter berdasarkan operator"
-                onChange={(e) => setSelectedOperator(e.target.value)}
-                className="px-4 py-2 rounded-xl bg-surface-soft border border-hairline text-white focus:outline-none focus:border-nvidia-green text-xs sm:text-sm font-bold"
-              >
-                <option value="all">Semua Operator</option>
-                {uniqueOperators.map((op) => (
-                  <option key={op} value={op}>
-                    Operator {op}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          <div className="relative w-full md:w-80">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              placeholder="Cari aksi, operator, target PC..."
-              aria-label="Cari aksi, operator, atau target PC"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-soft border border-hairline text-white font-medium text-xs sm:text-sm placeholder:text-zinc-500 focus:outline-none focus:border-nvidia-green transition"
-            />
-          </div>
-        </div>
-
-        {/* 4 UI STATES */}
-
-        {/* 1. LOADING STATE */}
-        {loading && (
-          <div className="rounded-2xl bg-surface-1 border border-hairline p-8 space-y-4">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="animate-pulse flex items-center justify-between gap-4 py-4 border-b border-white/[0.04]">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-surface-soft" />
-                  <div className="space-y-2">
-                    <div className="w-36 h-4 bg-surface-soft rounded" />
-                    <div className="w-56 h-3 bg-surface-soft/60 rounded" />
-                  </div>
+      <div className="min-h-screen bg-gc-bg text-gc-ink pb-24 pt-16 md:pt-6 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto space-y-6">
+          
+          {/* HEADER SECTION */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gc-line pb-5">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="w-11 h-11 rounded-xl bg-gc-accent/12 border border-gc-accent/25 flex items-center justify-center text-gc-accent shrink-0">
+                  <GcIcon src="/gcnet/icons/nav/nav-log.svg" size={22} />
                 </div>
-                <div className="w-28 h-8 bg-surface-soft rounded-lg" />
-                <div className="w-24 h-5 bg-surface-soft rounded" />
+                <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-gc-ink">
+                  Log Aktivitas Sistem
+                </h1>
+                <span className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-gc-prepay-fill border border-gc-prepay/30 text-gc-prepay">
+                  <span className="w-2 h-2 rounded-full bg-gc-prepay animate-ping" />
+                  Live Sync
+                </span>
               </div>
-            ))}
-          </div>
-        )}
-
-        {/* 2. ERROR STATE */}
-        {!loading && error && (
-          <div className="p-10 rounded-2xl bg-surface-1 border border-red-500/20 text-center space-y-3">
-            <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center mx-auto">
-              <AlertCircle size={26} />
-            </div>
-            <h3 className="font-black text-white text-lg">Gagal Memuat Log Aktivitas</h3>
-            <p className="text-sm text-zinc-400 max-w-md mx-auto">{error}</p>
-          </div>
-        )}
-
-        {/* 3. EMPTY STATE */}
-        {!loading && !error && filteredLogs.length === 0 && (
-          <div className="p-12 rounded-2xl bg-surface-1 border border-hairline text-center space-y-3">
-            <div className="w-14 h-14 rounded-2xl bg-surface-soft border border-hairline text-zinc-300 flex items-center justify-center mx-auto">
-              <History size={26} />
-            </div>
-            <h3 className="font-black text-white text-base uppercase">Belum Ada Aktivitas Tercatat</h3>
-            <p className="text-sm text-zinc-300 font-medium max-w-md mx-auto">
-              Tidak ada riwayat aktivitas yang cocok dengan kriteria filter saat ini.
-            </p>
-          </div>
-        )}
-
-        {/* 4. SUCCESS STATE: LOGS TABLE & LIST */}
-        {!loading && !error && filteredLogs.length > 0 && (
-          <div className="rounded-2xl bg-surface-1 border border-hairline overflow-hidden shadow-2xl">
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-hairline text-zinc-300 uppercase tracking-wider text-xs sm:text-sm font-black bg-surface-soft/80">
-                    <th scope="col" className="py-4 pl-6 pr-4 w-[16%]">Waktu Eksekusi</th>
-                    <th scope="col" className="py-4 px-4 w-[18%]">Operator / Staf</th>
-                    <th scope="col" className="py-4 px-4 w-[18%]">Jenis Aksi</th>
-                    <th scope="col" className="py-4 px-4 w-[16%]">Target</th>
-                    <th scope="col" className="py-4 pr-6 pl-4 w-[32%]">Detail Keterangan</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.06]">
-                  {filteredLogs.map((log) => {
-                    const timeObj = new Date(log.timestamp);
-                    const timeStr = timeObj.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-                    const dateStr = timeObj.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
-
-                    return (
-                      <tr key={log.id} className="hover:bg-white/[0.03] transition">
-                        {/* Waktu */}
-                        <td className="py-4 sm:py-5 pl-6 pr-4 tabular-nums">
-                          <div className="flex flex-col">
-                            <span className="font-black text-white text-sm sm:text-base font-mono">{timeStr} WIB</span>
-                            <span className="text-xs text-zinc-400 font-bold mt-0.5">{dateStr}</span>
-                          </div>
-                        </td>
-
-                        {/* Operator */}
-                        <td className="py-4 sm:py-5 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-xl bg-surface-soft border border-hairline flex items-center justify-center text-white text-sm font-black shrink-0 shadow-sm">
-                              {log.operator.slice(0, 1).toUpperCase()}
-                            </div>
-                            <div className="flex flex-col min-w-0">
-                              <span className="font-black text-white text-sm sm:text-base break-words">{log.operator}</span>
-                              <span className="text-xs text-zinc-400 uppercase tracking-wider font-bold">
-                                {log.role}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Aksi */}
-                        <td className="py-4 sm:py-5 px-4">
-                          <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-black tracking-wide ${getActionBadgeStyle(log.action)}`}>
-                            {log.action}
-                          </span>
-                        </td>
-
-                        {/* Target */}
-                        <td className="py-4 sm:py-5 px-4">
-                          <div className="flex items-center gap-2 font-black text-sm sm:text-base text-white">
-                            {getTargetIcon(log.target)}
-                            <span className="break-words">{log.target}</span>
-                          </div>
-                        </td>
-
-                        {/* Detail */}
-                        <td className="py-4 sm:py-5 pr-6 pl-4 text-sm sm:text-base text-zinc-100 font-medium leading-relaxed">
-                          {log.details || "-"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <p className="text-xs sm:text-sm text-gc-muted font-medium">
+                Audit trail penekanan tombol dan riwayat eksekusi oleh operator berdasarkan sesi login.
+              </p>
             </div>
 
-            {/* Mobile Card List View */}
-            <div className="md:hidden divide-y divide-white/[0.06]">
-              {filteredLogs.map((log) => {
-                const timeObj = new Date(log.timestamp);
-                const timeStr = timeObj.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-                const dateStr = timeObj.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => loadLogs(true)}
+                disabled={isRefreshing}
+                aria-label="Segarkan data log aktivitas"
+                className="px-4 py-2.5 rounded-lg bg-gc-panel hover:bg-gc-soft border border-gc-line hover:border-gc-line-focus text-gc-ink text-xs sm:text-sm font-bold flex items-center gap-2 transition disabled:opacity-50"
+              >
+                <RotateCw size={15} className={isRefreshing ? "animate-spin text-gc-accent" : "text-gc-muted"} />
+                <span>{isRefreshing ? "Memperbarui..." : "Segarkan Data"}</span>
+              </button>
+            </div>
+          </div>
 
-                return (
-                  <div key={log.id} className="p-5 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-surface-soft border border-hairline flex items-center justify-center text-white text-xs font-black shrink-0">
-                          {log.operator.slice(0, 1).toUpperCase()}
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="font-black text-white text-sm">{log.operator}</span>
-                          <span className="text-xs text-zinc-400 uppercase font-bold">{log.role}</span>
-                        </div>
-                      </div>
-                      <span className="text-xs text-zinc-400 tabular-nums font-mono font-bold">
-                        {dateStr} • {timeStr} WIB
-                      </span>
+          {/* 3 SOLID METRIC CARDS */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {/* Card 1: Aksi Hari Ini */}
+            <div className="p-5 rounded-xl bg-gc-panel border border-gc-line hover:border-gc-line-focus transition flex items-start justify-between gap-4">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-gc-muted block mb-1.5">
+                  Aksi Hari Ini
+                </span>
+                <div className="text-3xl font-extrabold text-gc-ink font-mono tabular-nums tracking-tight">
+                  {stats.todayCount}
+                </div>
+                <span className="text-xs font-semibold text-gc-muted block mt-1">
+                  eksekusi tercatat
+                </span>
+              </div>
+              <div className="w-11 h-11 rounded-xl bg-gc-accent/12 border border-gc-accent/25 flex items-center justify-center text-gc-accent shrink-0">
+                <Zap size={20} />
+              </div>
+            </div>
+
+            {/* Card 2: Operator Teraktif */}
+            <div className="p-5 rounded-xl bg-gc-panel border border-gc-line hover:border-gc-line-focus transition flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <span className="text-xs font-bold uppercase tracking-wider text-gc-muted block mb-1.5">
+                  Operator Teraktif
+                </span>
+                <div className="text-2xl sm:text-3xl font-extrabold text-gc-ink tracking-tight break-words">
+                  {stats.topOperator}
+                </div>
+                <span className="text-xs font-bold text-gc-prepay block mt-1">
+                  staf paling produktif
+                </span>
+              </div>
+              <div className="w-11 h-11 rounded-xl bg-gc-prepay-fill border border-gc-prepay/30 flex items-center justify-center text-gc-prepay shrink-0">
+                <UserCheck size={20} />
+              </div>
+            </div>
+
+            {/* Card 3: Total Log Terarsip */}
+            <div className="p-5 rounded-xl bg-gc-panel border border-gc-line hover:border-gc-line-focus transition flex items-start justify-between gap-4">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-gc-muted block mb-1.5">
+                  Total Log Terarsip
+                </span>
+                <div className="text-3xl font-extrabold text-gc-ink font-mono tabular-nums tracking-tight">
+                  {stats.totalCount}
+                </div>
+                <span className="text-xs font-semibold text-gc-muted block mt-1">
+                  entri riwayat sistem
+                </span>
+              </div>
+              <div className="w-11 h-11 rounded-xl bg-gc-postpay-fill border border-gc-postpay/30 flex items-center justify-center text-gc-postpay shrink-0">
+                <Database size={20} />
+              </div>
+            </div>
+          </div>
+
+          {/* FILTER & SEARCH CONTROLS */}
+          <div className="p-4 rounded-xl bg-gc-panel border border-gc-line flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex rounded-lg bg-gc-soft border border-gc-line p-1 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setFilterPeriod("today")}
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-bold transition ${
+                    filterPeriod === "today"
+                      ? "bg-gc-accent text-gc-on-accent"
+                      : "text-gc-muted hover:text-gc-ink hover:bg-gc-panel"
+                  }`}
+                >
+                  Hari Ini
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterPeriod("all")}
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-bold transition ${
+                    filterPeriod === "all"
+                      ? "bg-gc-accent text-gc-on-accent"
+                      : "text-gc-muted hover:text-gc-ink hover:bg-gc-panel"
+                  }`}
+                >
+                  Semua
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterPeriod("custom")}
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-bold transition ${
+                    filterPeriod === "custom"
+                      ? "bg-gc-accent text-gc-on-accent"
+                      : "text-gc-muted hover:text-gc-ink hover:bg-gc-panel"
+                  }`}
+                >
+                  Pilih Tanggal
+                </button>
+              </div>
+
+              {filterPeriod === "custom" && (
+                <input
+                  type="date"
+                  value={customDate}
+                  aria-label="Pilih tanggal log aktivitas"
+                  onChange={(e) => setCustomDate(e.target.value)}
+                  className="px-3 py-2 rounded-lg bg-gc-soft/60 border border-gc-line text-gc-ink font-mono tabular-nums font-bold text-xs focus:outline-none focus:border-gc-accent"
+                />
+              )}
+
+              {/* Operator Dropdown Filter */}
+              {uniqueOperators.length > 0 && (
+                <select
+                  value={selectedOperator}
+                  aria-label="Filter berdasarkan operator"
+                  onChange={(e) => setSelectedOperator(e.target.value)}
+                  className="px-3.5 py-2 rounded-lg bg-gc-soft/60 border border-gc-line text-gc-ink focus:outline-none focus:border-gc-accent text-xs font-bold"
+                >
+                  <option value="all">Semua Operator</option>
+                  {uniqueOperators.map((op) => (
+                    <option key={op} value={op}>
+                      Operator {op}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="relative w-full md:w-80">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gc-muted pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Cari aksi, operator, target PC..."
+                aria-label="Cari aksi, operator, atau target PC"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 rounded-lg bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus text-gc-ink font-medium text-xs sm:text-sm placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition"
+              />
+            </div>
+          </div>
+
+          {/* 4 UI STATES */}
+
+          {/* 1. LOADING STATE */}
+          {loading && (
+            <div className="rounded-xl bg-gc-panel border border-gc-line p-6 space-y-4">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="animate-pulse flex items-center justify-between gap-4 py-3 border-b border-gc-line last:border-b-0">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gc-soft" />
+                    <div className="space-y-2">
+                      <div className="w-36 h-4 bg-gc-soft rounded" />
+                      <div className="w-56 h-3 bg-gc-soft rounded" />
                     </div>
-
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-black border ${getActionBadgeStyle(log.action)}`}>
-                        {log.action}
-                      </span>
-                      <div className="flex items-center gap-1.5 text-xs font-black text-white">
-                        {getTargetIcon(log.target)}
-                        <span>{log.target}</span>
-                      </div>
-                    </div>
-
-                    {log.details && (
-                      <p className="text-xs sm:text-sm text-zinc-100 bg-surface-soft/80 p-3 rounded-xl border border-hairline font-medium leading-relaxed">
-                        {log.details}
-                      </p>
-                    )}
                   </div>
-                );
-              })}
+                  <div className="w-28 h-7 bg-gc-soft rounded-lg" />
+                  <div className="w-24 h-5 bg-gc-soft rounded" />
+                </div>
+              ))}
             </div>
-          </div>
-        )}
+          )}
 
+          {/* 2. ERROR STATE */}
+          {!loading && error && (
+            <div role="alert" className="p-10 rounded-xl bg-gc-panel border border-gc-red/30 text-center space-y-3">
+              <div className="w-14 h-14 rounded-xl bg-gc-red-soft border border-gc-red/30 text-gc-red flex items-center justify-center mx-auto">
+                <AlertCircle size={26} />
+              </div>
+              <h3 className="font-extrabold text-gc-ink text-lg">Gagal Memuat Log Aktivitas</h3>
+              <p className="text-sm text-gc-muted max-w-md mx-auto">{error}</p>
+            </div>
+          )}
+
+          {/* 3. EMPTY STATE */}
+          {!loading && !error && filteredLogs.length === 0 && (
+            <div className="p-12 rounded-xl bg-gc-panel border border-gc-line text-center flex flex-col items-center gap-3">
+              <img
+                src="/gcnet/images/empty/empty-select-pc.png"
+                alt="Belum ada aktivitas"
+                width={96}
+                height={96}
+                className="w-24 h-24 object-contain"
+              />
+              <h3 className="font-extrabold text-gc-ink text-base">Belum Ada Aktivitas Tercatat</h3>
+              <p className="text-xs sm:text-sm text-gc-muted font-medium max-w-md mx-auto">
+                Tidak ada riwayat aktivitas yang cocok dengan kriteria filter saat ini.
+              </p>
+            </div>
+          )}
+
+          {/* 4. SUCCESS STATE: LOGS TABLE & LIST */}
+          {!loading && !error && filteredLogs.length > 0 && (
+            <div className="rounded-xl bg-gc-panel border border-gc-line overflow-hidden">
+              {/* Desktop Table View */}
+              <div className="hidden md:block overflow-x-auto custom-card-scrollbar">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="border-b border-gc-line text-gc-muted uppercase tracking-wider text-[11px] font-bold bg-gc-soft">
+                      <th scope="col" className="py-3.5 pl-6 pr-4 w-[16%]">Waktu Eksekusi</th>
+                      <th scope="col" className="py-3.5 px-4 w-[18%]">Operator / Staf</th>
+                      <th scope="col" className="py-3.5 px-4 w-[18%]">Jenis Aksi</th>
+                      <th scope="col" className="py-3.5 px-4 w-[16%]">Target</th>
+                      <th scope="col" className="py-3.5 pr-6 pl-4 w-[32%]">Detail Keterangan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gc-line">
+                    {filteredLogs.map((log) => {
+                      const timeObj = new Date(log.timestamp);
+                      const timeStr = timeObj.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+                      const dateStr = timeObj.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+
+                      return (
+                        <tr key={log.id} className="hover:bg-gc-soft/50 transition-colors">
+                          {/* Waktu */}
+                          <td className="py-4 pl-6 pr-4 font-mono tabular-nums">
+                            <div className="flex flex-col">
+                              <span className="font-bold text-gc-ink text-sm">{timeStr} WIB</span>
+                              <span className="text-xs text-gc-muted font-semibold mt-0.5">{dateStr}</span>
+                            </div>
+                          </td>
+
+                          {/* Operator */}
+                          <td className="py-4 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-lg bg-gc-soft border border-gc-line flex items-center justify-center text-gc-accent text-sm font-extrabold shrink-0">
+                                {log.operator.slice(0, 1).toUpperCase()}
+                              </div>
+                              <div className="flex flex-col min-w-0">
+                                <span className="font-bold text-gc-ink text-sm break-words">{log.operator}</span>
+                                <span className="text-[11px] text-gc-muted uppercase tracking-wider font-bold">
+                                  {log.role}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Aksi */}
+                          <td className="py-4 px-4">
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${getActionBadgeStyle(log.action)}`}>
+                              {log.action}
+                            </span>
+                          </td>
+
+                          {/* Target */}
+                          <td className="py-4 px-4">
+                            <div className="flex items-center gap-2 font-bold text-sm text-gc-ink">
+                              {getTargetIcon(log.target)}
+                              <span className="break-words">{log.target}</span>
+                            </div>
+                          </td>
+
+                          {/* Detail */}
+                          <td className="py-4 pr-6 pl-4 text-xs sm:text-sm text-gc-ink/90 font-medium leading-relaxed">
+                            {log.details || "-"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Card List View */}
+              <div className="md:hidden divide-y divide-gc-line">
+                {filteredLogs.map((log) => {
+                  const timeObj = new Date(log.timestamp);
+                  const timeStr = timeObj.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+                  const dateStr = timeObj.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+
+                  return (
+                    <div key={log.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-gc-soft border border-gc-line flex items-center justify-center text-gc-accent text-xs font-extrabold shrink-0">
+                            {log.operator.slice(0, 1).toUpperCase()}
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="font-bold text-gc-ink text-sm">{log.operator}</span>
+                            <span className="text-[11px] text-gc-muted uppercase font-bold">{log.role}</span>
+                          </div>
+                        </div>
+                        <span className="text-xs text-gc-muted tabular-nums font-mono font-bold">
+                          {dateStr} • {timeStr} WIB
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold border ${getActionBadgeStyle(log.action)}`}>
+                          {log.action}
+                        </span>
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-gc-ink">
+                          {getTargetIcon(log.target)}
+                          <span>{log.target}</span>
+                        </div>
+                      </div>
+
+                      {log.details && (
+                        <p className="text-xs text-gc-ink/90 bg-gc-soft/60 p-3 rounded-lg border border-gc-line font-medium leading-relaxed">
+                          {log.details}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+        </div>
       </div>
     </PinGuard>
   );

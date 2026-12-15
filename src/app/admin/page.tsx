@@ -3,10 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Monitor,
   ShoppingCart,
-  TrendingUp,
-  ClipboardList,
   Circle,
   Plus,
   Minus,
@@ -16,6 +13,7 @@ import {
   DollarSign,
 } from "lucide-react";
 import { useDebounce } from "use-debounce";
+import GcIcon from "@/components/gc-icon";
 
 /* ── Mock Data ── */
 const ADMIN_PCS = Array.from({ length: 10 }, (_, i) => ({
@@ -47,10 +45,10 @@ const MOCK_DAILY = {
 type CartItem = { id: number; name: string; price: number; qty: number };
 
 const TABS = [
-  { key: "warnet", label: "Warnet", icon: Monitor },
-  { key: "pos", label: "POS F&B", icon: ShoppingCart },
-  { key: "analytics", label: "AI Analytics", icon: TrendingUp },
-  { key: "report", label: "Laporan", icon: ClipboardList },
+  { key: "warnet", label: "Warnet", iconSrc: "/gcnet/icons/nav/nav-komputer.svg" },
+  { key: "pos", label: "POS F&B", iconSrc: "/gcnet/icons/nav/nav-transaksi.svg" },
+  { key: "analytics", label: "AI Analytics", iconSrc: "/gcnet/icons/nav/nav-log.svg" },
+  { key: "report", label: "Laporan", iconSrc: "/gcnet/icons/nav/nav-transaksi.svg" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -82,290 +80,337 @@ export default function AdminPage() {
   );
 
   return (
-    <div className="max-w-[1400px] mx-auto px-6 py-12 md:py-16">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <h1 className="text-2xl font-medium tracking-tight">Admin Dashboard</h1>
-
-        {/* Tabs */}
-        <div className="flex gap-1 p-1 bg-zinc-900/80 rounded-xl border border-white/[0.06] overflow-x-auto">
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`relative px-4 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap ${
-                  isActive ? "text-white" : "text-zinc-300 hover:text-white"
-                }`}
-              >
-                {isActive && (
-                  <motion.div
-                    layoutId="admin-tab"
-                    className="absolute inset-0 bg-white/[0.08] rounded-lg border border-white/[0.06]"
-                    transition={{ type: "spring", stiffness: 350, damping: 30 }}
-                  />
-                )}
-                <span className="relative z-10 flex items-center gap-1.5">
-                  <Icon size={14} />
-                  {tab.label}
+    <div className="min-h-screen bg-gc-bg text-gc-ink">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-8 md:py-12 pt-16 md:pt-10">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-5 border-b border-gc-line">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-gc-accent/12 border border-gc-accent/25 text-gc-accent shrink-0">
+              <GcIcon src="/gcnet/icons/nav/nav-komputer.svg" size={22} />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-gc-ink flex items-center gap-2.5">
+                Admin Dashboard
+                <span className="px-2 py-0.5 bg-gc-postpay-fill text-gc-postpay text-[10px] font-bold uppercase tracking-wider rounded border border-gc-postpay/35">
+                  WIP
                 </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Tab Content */}
-      <AnimatePresence mode="wait">
-        {/* ══════ WARNET TAB ══════ */}
-        {activeTab === "warnet" && (
-          <motion.div
-            key="warnet"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-            className="glass-panel p-6 md:p-8 rounded-2xl"
-          >
-            <div className="flex-1 min-w-0 mb-6">
-              <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight uppercase flex items-center gap-3">
-                Admin Dashboard <span className="px-2 py-1 bg-amber-500/20 text-amber-500 text-[10px] rounded border border-amber-500/50">WIP</span>
               </h1>
-              <p className="text-zinc-300 text-xs md:text-sm tracking-tight mt-1 uppercase tracking-widest hidden md:block">
-                Management System & Analytics Mock Data
+              <p className="text-xs text-gc-muted mt-0.5">
+                Ringkasan operasional warnet, POS F&amp;B, dan rekap harian
               </p>
             </div>
-            
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-              {ADMIN_PCS.map((pc) => {
-                const isOccupied = pc.status === "occupied";
-                return (
-                  <button
-                    key={pc.id}
-                    className={`relative rounded-xl border p-4 text-left transition-all min-h-[100px] flex flex-col justify-between group ${
-                      isOccupied
-                        ? "bg-amber-500/[0.06] border-amber-500/20"
-                        : "bg-zinc-900/60 border-white/[0.06] hover:border-cyan-500/40 hover:bg-cyan-500/[0.04] cursor-pointer"
-                    }`}
-                    onClick={() => {
-                      if (!isOccupied) alert(`Mock: PC ${pc.name} diaktifkan! Timer mulai.`);
-                    }}
-                  >
-                    <div className="flex justify-between items-start">
-                      <span className="tracking-tight text-xs text-zinc-400">{pc.name}</span>
-                      <Circle
-                        size={8}
-                        className={isOccupied ? "text-amber-500 fill-amber-500" : "text-cyan-500 fill-cyan-500 animate-pulse-glow"}
-                      />
-                    </div>
-                    {isOccupied && pc.player && (
-                      <div className="mt-3">
-                        <div className="text-xs text-zinc-300">{pc.player}</div>
-                        <div className="text-[10px] tracking-tight text-amber-400/70">{pc.time_left}</div>
-                      </div>
-                    )}
-                    {!isOccupied && (
-                      <div className="mt-3 text-[10px] text-zinc-600 group-hover:text-cyan-500/60 transition-colors">
-                        Klik untuk aktifkan
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
+          </div>
 
-        {/* ══════ POS TAB ══════ */}
-        {activeTab === "pos" && (
-          <motion.div
-            key="pos"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-            className="grid grid-cols-1 lg:grid-cols-3 gap-4"
-          >
-            {/* Menu */}
-            <div className="lg:col-span-2 glass-panel p-6 md:p-8 rounded-2xl">
-              <div className="mb-6">
-                <h2 className="text-lg font-medium mb-3">Menu F&B</h2>
-                {/* Search */}
-                <div className="relative">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" />
-                  <input
-                    type="text"
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    placeholder="Cari menu..."
-                    className="w-full bg-zinc-950/60 border border-white/[0.06] rounded-xl pl-9 pr-4 py-2.5 text-sm placeholder:text-zinc-600 focus:outline-none focus:border-cyan-500/40 transition-colors"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {filteredItems.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => addToCart(item)}
-                    className="flex items-center justify-between p-4 rounded-xl border border-white/[0.04] bg-zinc-900/40 hover:border-white/[0.1] hover:bg-zinc-900/60 transition-all text-left group"
-                  >
-                    <div>
-                      <div className="text-sm font-medium">{item.name}</div>
-                      <div className="text-xs text-zinc-600">{item.category}</div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs tracking-tight text-zinc-400">
-                        Rp {item.price.toLocaleString("id-ID")}
-                      </span>
-                      <div className="w-7 h-7 rounded-lg bg-white/[0.04] border border-white/[0.06] flex items-center justify-center group-hover:bg-cyan-500/10 group-hover:border-cyan-500/20 transition-colors">
-                        <Plus size={12} className="text-zinc-500 group-hover:text-cyan-400 transition-colors" />
-                      </div>
-                    </div>
-                  </button>
-                ))}
-                {filteredItems.length === 0 && (
-                  <div className="col-span-2 text-center py-12 text-sm text-zinc-600">
-                    Tidak ada item ditemukan.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Cart */}
-            <div className="glass-panel p-6 rounded-2xl flex flex-col">
-              <h3 className="text-sm font-medium mb-4 flex items-center gap-2">
-                <ShoppingCart size={16} className="text-cyan-400" />
-                Keranjang
-                {cart.length > 0 && (
-                  <span className="text-[10px] bg-cyan-500/10 text-cyan-400 px-1.5 py-0.5 rounded ml-auto">
-                    {cart.reduce((s, c) => s + c.qty, 0)} item
+          {/* Tabs */}
+          <div className="flex gap-1 p-1 bg-gc-soft rounded-xl border border-gc-line overflow-x-auto">
+            {TABS.map((tab) => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`relative px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+                    isActive ? "text-gc-on-accent" : "text-gc-muted hover:text-gc-ink"
+                  }`}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="admin-tab"
+                      className="absolute inset-0 bg-gc-accent rounded-lg"
+                      transition={{ type: "spring", stiffness: 350, damping: 30 }}
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5">
+                    <GcIcon src={tab.iconSrc} size={14} />
+                    {tab.label}
                   </span>
-                )}
-              </h3>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-              {cart.length === 0 ? (
-                <div className="flex-1 flex items-center justify-center text-sm text-zinc-700">
-                  Keranjang kosong
+        {/* Tab Content */}
+        <AnimatePresence mode="wait">
+          {/* ══════ WARNET TAB ══════ */}
+          {activeTab === "warnet" && (
+            <motion.div
+              key="warnet"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="bg-gc-panel border border-gc-line p-5 md:p-7 rounded-2xl"
+            >
+              <div className="flex-1 min-w-0 mb-5">
+                <h2 className="text-base md:text-lg font-extrabold text-gc-ink tracking-tight">
+                  Status Workstation Arena
+                </h2>
+                <p className="text-gc-muted text-xs mt-0.5">
+                  Preview mock data status PC aktif dan tersedia
+                </p>
+              </div>
+              
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                {ADMIN_PCS.map((pc) => {
+                  const isOccupied = pc.status === "occupied";
+                  return (
+                    <button
+                      key={pc.id}
+                      type="button"
+                      className={`relative rounded-xl border p-4 text-left transition-all min-h-[104px] flex flex-col justify-between group ${
+                        isOccupied
+                          ? "bg-gc-postpay-fill border-gc-postpay/35"
+                          : "bg-gc-soft/60 border-gc-line hover:border-gc-accent hover:bg-gc-hover cursor-pointer"
+                      }`}
+                      onClick={() => {
+                        if (!isOccupied) alert(`Mock: PC ${pc.name} diaktifkan! Timer mulai.`);
+                      }}
+                    >
+                      <div className="flex justify-between items-start">
+                        <span className="font-mono tabular-nums font-bold text-xs text-gc-ink">{pc.name}</span>
+                        <Circle
+                          size={8}
+                          className={isOccupied ? "text-gc-postpay fill-gc-postpay" : "text-gc-prepay fill-gc-prepay"}
+                        />
+                      </div>
+                      {isOccupied && pc.player && (
+                        <div className="mt-3">
+                          <div className="text-xs font-bold text-gc-ink">{pc.player}</div>
+                          <div className="text-[11px] font-mono tabular-nums font-bold text-gc-postpay mt-0.5">{pc.time_left}</div>
+                        </div>
+                      )}
+                      {!isOccupied && (
+                        <div className="mt-3 text-[11px] text-gc-muted group-hover:text-gc-accent font-semibold transition-colors">
+                          Klik untuk aktifkan
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+
+          {/* ══════ POS TAB ══════ */}
+          {activeTab === "pos" && (
+            <motion.div
+              key="pos"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="grid grid-cols-1 lg:grid-cols-3 gap-4"
+            >
+              {/* Menu */}
+              <div className="lg:col-span-2 bg-gc-panel border border-gc-line p-5 md:p-7 rounded-2xl">
+                <div className="mb-5">
+                  <h2 className="text-base md:text-lg font-extrabold text-gc-ink mb-3">Menu F&amp;B</h2>
+                  {/* Search */}
+                  <div className="relative">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gc-muted pointer-events-none" />
+                    <input
+                      type="text"
+                      value={searchText}
+                      onChange={(e) => setSearchText(e.target.value)}
+                      placeholder="Cari menu..."
+                      aria-label="Cari menu F&B"
+                      className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus rounded-lg pl-9 pr-4 py-2.5 text-sm text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition-colors"
+                    />
+                  </div>
                 </div>
-              ) : (
-                <div className="flex-1 space-y-2 overflow-y-auto">
-                  {cart.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between p-3 rounded-xl bg-zinc-950/40 border border-white/[0.04]">
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {filteredItems.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => addToCart(item)}
+                      className="flex items-center justify-between p-4 rounded-xl border border-gc-line bg-gc-soft/45 hover:border-gc-accent hover:bg-gc-hover transition-all text-left group"
+                    >
                       <div>
-                        <div className="text-xs font-medium">{item.name}</div>
-                        <div className="text-[10px] tracking-tight text-zinc-500">
-                          Rp {(item.price * item.qty).toLocaleString("id-ID")}
+                        <div className="text-sm font-bold text-gc-ink">{item.name}</div>
+                        <div className="text-xs text-gc-muted">{item.category}</div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-xs font-mono tabular-nums font-bold text-gc-accent">
+                          Rp {item.price.toLocaleString("id-ID")}
+                        </span>
+                        <div className="w-7 h-7 rounded-lg bg-gc-panel border border-gc-line flex items-center justify-center group-hover:bg-gc-accent group-hover:border-gc-accent transition-colors">
+                          <Plus size={12} className="text-gc-muted group-hover:text-gc-on-accent transition-colors" />
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <button onClick={() => updateQty(item.id, -1)} className="w-6 h-6 rounded-md bg-white/[0.04] flex items-center justify-center hover:bg-white/[0.08] transition-colors">
-                          {item.qty === 1 ? <Trash2 size={10} className="text-red-400" /> : <Minus size={10} className="text-zinc-400" />}
-                        </button>
-                        <span className="text-xs tracking-tight w-6 text-center">{item.qty}</span>
-                        <button onClick={() => updateQty(item.id, 1)} className="w-6 h-6 rounded-md bg-white/[0.04] flex items-center justify-center hover:bg-white/[0.08] transition-colors">
-                          <Plus size={10} className="text-zinc-400" />
-                        </button>
-                      </div>
-                    </div>
+                    </button>
                   ))}
+                  {filteredItems.length === 0 && (
+                    <div className="col-span-2 text-center py-10 flex flex-col items-center gap-2">
+                      <img
+                        src="/gcnet/images/empty/empty-select-pc.png"
+                        alt="Menu tidak ditemukan"
+                        width={84}
+                        height={84}
+                        className="w-[84px] h-[84px] object-contain"
+                      />
+                      <p className="text-sm font-bold text-gc-ink">Tidak ada item ditemukan</p>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
 
-              {cart.length > 0 && (
-                <div className="border-t border-white/[0.06] pt-4 mt-4">
-                  <div className="flex justify-between items-center mb-3">
-                    <span className="text-xs text-zinc-300 font-medium">Total</span>
-                    <span className="tracking-tight text-sm text-cyan-400">Rp {cartTotal.toLocaleString("id-ID")}</span>
+              {/* Cart */}
+              <div className="bg-gc-panel border border-gc-line p-5 md:p-6 rounded-2xl flex flex-col">
+                <h3 className="text-sm font-extrabold text-gc-ink mb-4 flex items-center gap-2">
+                  <ShoppingCart size={16} className="text-gc-accent" />
+                  Keranjang
+                  {cart.length > 0 && (
+                    <span className="text-[11px] font-mono tabular-nums font-bold bg-gc-accent/12 text-gc-accent border border-gc-accent/25 px-2 py-0.5 rounded-full ml-auto">
+                      {cart.reduce((s, c) => s + c.qty, 0)} item
+                    </span>
+                  )}
+                </h3>
+
+                {cart.length === 0 ? (
+                  <div className="flex-1 flex flex-col items-center justify-center py-8 gap-2 text-center">
+                    <img
+                      src="/gcnet/images/empty/empty-select-pc.png"
+                      alt="Keranjang kosong"
+                      width={80}
+                      height={80}
+                      className="w-20 h-20 object-contain"
+                    />
+                    <span className="text-xs font-semibold text-gc-muted">Keranjang kosong</span>
                   </div>
-                  <button
-                    onClick={() => {
-                      alert(`Mock: Transaksi Rp ${cartTotal.toLocaleString("id-ID")} berhasil.`);
-                      setCart([]);
-                    }}
-                    className="w-full bg-cyan-500 text-zinc-950 font-semibold rounded-xl py-3 text-sm hover:bg-cyan-400 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
-                  >
-                    <DollarSign size={16} />
-                    Bayar
-                  </button>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
+                ) : (
+                  <div className="flex-1 space-y-2 overflow-y-auto">
+                    {cart.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-3 rounded-xl bg-gc-soft/60 border border-gc-line">
+                        <div>
+                          <div className="text-xs font-bold text-gc-ink">{item.name}</div>
+                          <div className="text-[11px] font-mono tabular-nums text-gc-muted">
+                            Rp {(item.price * item.qty).toLocaleString("id-ID")}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => updateQty(item.id, -1)}
+                            aria-label={`Kurangi ${item.name}`}
+                            className="w-6 h-6 rounded-md bg-gc-panel border border-gc-line flex items-center justify-center hover:bg-gc-hover transition-colors"
+                          >
+                            {item.qty === 1 ? <Trash2 size={10} className="text-gc-red" /> : <Minus size={10} className="text-gc-ink" />}
+                          </button>
+                          <span className="text-xs font-mono tabular-nums font-bold w-6 text-center text-gc-ink">{item.qty}</span>
+                          <button
+                            type="button"
+                            onClick={() => updateQty(item.id, 1)}
+                            aria-label={`Tambah ${item.name}`}
+                            className="w-6 h-6 rounded-md bg-gc-panel border border-gc-line flex items-center justify-center hover:bg-gc-hover transition-colors"
+                          >
+                            <Plus size={10} className="text-gc-ink" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-        {/* ══════ AI ANALYTICS TAB ══════ */}
-        {activeTab === "analytics" && (
-          <motion.div
-            key="analytics"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-            className="glass-panel p-6 md:p-8 rounded-2xl min-h-[400px] flex flex-col items-center justify-center text-center"
-          >
-            <div className="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mb-6">
-              <Sparkles size={28} className="text-cyan-400 animate-float" />
-            </div>
-            <h2 className="text-lg font-medium mb-2">Gemini AI Analytics</h2>
-            <p className="text-sm text-zinc-300 font-medium max-w-sm">
-              Insight otomatis dari data omzet, pemakaian PC, dan stok F&B. Menunggu integrasi backend di Step 3.
-            </p>
-            <div className="flex flex-wrap justify-center gap-2 mt-6">
-              {["Ringkasan Omzet", "Trend Harian", "Rekomendasi Stok", "Peak Hours"].map((f) => (
-                <span key={f} className="text-xs text-zinc-300 font-medium bg-white/[0.03] border border-white/[0.06] px-3 py-1 rounded-full">
-                  {f}
-                </span>
-              ))}
-            </div>
-          </motion.div>
-        )}
+                {cart.length > 0 && (
+                  <div className="border-t border-gc-line pt-4 mt-4">
+                    <div className="flex justify-between items-center mb-3">
+                      <span className="text-xs text-gc-muted font-bold">Total</span>
+                      <span className="font-mono tabular-nums font-extrabold text-base text-gc-accent">
+                        Rp {cartTotal.toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        alert(`Mock: Transaksi Rp ${cartTotal.toLocaleString("id-ID")} berhasil.`);
+                        setCart([]);
+                      }}
+                      className="w-full bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold rounded-xl py-2.5 text-sm active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                    >
+                      <DollarSign size={16} />
+                      Bayar
+                    </button>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
 
-        {/* ══════ REPORT TAB ══════ */}
-        {activeTab === "report" && (
-          <motion.div
-            key="report"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-            className="glass-panel p-6 md:p-8 rounded-2xl"
-          >
-            <h2 className="text-lg font-medium mb-6">Rekap Harian</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="rounded-xl bg-zinc-950/40 border border-white/[0.04] p-5">
-                <div className="text-xs text-zinc-300 font-medium mb-2">Omzet Warnet</div>
-                <div className="text-xl font-semibold tracking-tight text-cyan-400">
-                  Rp {MOCK_DAILY.totalWarnet.toLocaleString("id-ID")}
+          {/* ══════ AI ANALYTICS TAB ══════ */}
+          {activeTab === "analytics" && (
+            <motion.div
+              key="analytics"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="bg-gc-panel border border-gc-line p-6 md:p-8 rounded-2xl min-h-[380px] flex flex-col items-center justify-center text-center"
+            >
+              <div className="w-16 h-16 rounded-2xl bg-gc-accent/12 border border-gc-accent/25 flex items-center justify-center mb-5">
+                <Sparkles size={28} className="text-gc-accent" />
+              </div>
+              <h2 className="text-lg font-extrabold text-gc-ink mb-2">Gemini AI Analytics</h2>
+              <p className="text-sm text-gc-muted font-medium max-w-sm">
+                Insight otomatis dari data omzet, pemakaian PC, dan stok F&amp;B. Menunggu integrasi backend di Step 3.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 mt-6">
+                {["Ringkasan Omzet", "Trend Harian", "Rekomendasi Stok", "Peak Hours"].map((f) => (
+                  <span key={f} className="text-xs text-gc-ink font-semibold bg-gc-soft border border-gc-line px-3 py-1 rounded-full">
+                    {f}
+                  </span>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {/* ══════ REPORT TAB ══════ */}
+          {activeTab === "report" && (
+            <motion.div
+              key="report"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="bg-gc-panel border border-gc-line p-5 md:p-7 rounded-2xl"
+            >
+              <h2 className="text-base md:text-lg font-extrabold text-gc-ink mb-5">Rekap Harian</h2>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="rounded-xl bg-gc-soft/60 border border-gc-line p-4">
+                  <div className="text-xs text-gc-muted font-bold mb-1.5">Omzet Warnet</div>
+                  <div className="text-xl font-extrabold font-mono tabular-nums text-gc-accent">
+                    Rp {MOCK_DAILY.totalWarnet.toLocaleString("id-ID")}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-gc-soft/60 border border-gc-line p-4">
+                  <div className="text-xs text-gc-muted font-bold mb-1.5">Omzet F&amp;B</div>
+                  <div className="text-xl font-extrabold font-mono tabular-nums text-gc-accent">
+                    Rp {MOCK_DAILY.totalFnb.toLocaleString("id-ID")}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-gc-soft/60 border border-gc-line p-4">
+                  <div className="text-xs text-gc-muted font-bold mb-1.5">Total Transaksi</div>
+                  <div className="text-xl font-extrabold font-mono tabular-nums text-gc-ink">{MOCK_DAILY.totalTrx}</div>
+                </div>
+                <div className="rounded-xl bg-gc-soft/60 border border-gc-line p-4">
+                  <div className="text-xs text-gc-muted font-bold mb-1.5">Jam Pemakaian PC</div>
+                  <div className="text-xl font-extrabold font-mono tabular-nums text-gc-ink">{MOCK_DAILY.pcUsageHours} jam</div>
                 </div>
               </div>
-              <div className="rounded-xl bg-zinc-950/40 border border-white/[0.04] p-5">
-                <div className="text-xs text-zinc-300 font-medium mb-2">Omzet F&B</div>
-                <div className="text-xl font-semibold tracking-tight text-cyan-400">
-                  Rp {MOCK_DAILY.totalFnb.toLocaleString("id-ID")}
+
+              <div className="mt-5 rounded-xl bg-gc-accent/10 border border-gc-accent/30 p-5">
+                <div className="text-xs text-gc-muted font-bold uppercase tracking-wider mb-1.5">Grand Total Hari Ini</div>
+                <div className="text-3xl font-extrabold font-mono tabular-nums text-gc-accent">
+                  Rp {(MOCK_DAILY.totalWarnet + MOCK_DAILY.totalFnb).toLocaleString("id-ID")}
                 </div>
               </div>
-              <div className="rounded-xl bg-zinc-950/40 border border-white/[0.04] p-5">
-                <div className="text-xs text-zinc-300 font-medium mb-2">Total Transaksi</div>
-                <div className="text-xl font-semibold">{MOCK_DAILY.totalTrx}</div>
-              </div>
-              <div className="rounded-xl bg-zinc-950/40 border border-white/[0.04] p-5">
-                <div className="text-xs text-zinc-300 font-medium mb-2">Jam Pemakaian PC</div>
-                <div className="text-xl font-semibold">{MOCK_DAILY.pcUsageHours} jam</div>
-              </div>
-            </div>
-
-            <div className="mt-6 rounded-xl bg-zinc-950/40 border border-white/[0.04] p-5">
-              <div className="text-xs text-zinc-300 font-medium mb-3">Grand Total Hari Ini</div>
-              <div className="text-3xl font-semibold tracking-tight text-gradient">
-                Rp {(MOCK_DAILY.totalWarnet + MOCK_DAILY.totalFnb).toLocaleString("id-ID")}
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

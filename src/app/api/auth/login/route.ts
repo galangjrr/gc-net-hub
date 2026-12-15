@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
-import { ADMIN_USERNAME, ADMIN_PASSWORD, createAdminSessionToken, hashStaffPassword } from "@/lib/auth";
+import {
+  ADMIN_USERNAME,
+  ADMIN_PASSWORD,
+  createAdminSessionToken,
+  hashStaffPassword,
+  verifyStaffPassword,
+  safeStringEqual,
+} from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 
 // In-Memory Rate Limiting Store (Memory-safe sliding window per IP)
@@ -69,15 +76,15 @@ export async function POST(req: Request) {
     let matchedUser = normalizedUser;
     let matchedRole = 'operator';
 
-    // 1. Primary GC Net Master Owner Credential
-    if (normalizedUser === "gcnet" && cleanPass === (ADMIN_PASSWORD || "gcnet1975")) {
+    // 1. Primary GC Net Master Owner Credential (fail-closed: wajib ada ADMIN_PASSWORD di env)
+    if (ADMIN_PASSWORD && normalizedUser === "gcnet" && safeStringEqual(cleanPass, ADMIN_PASSWORD.trim())) {
       isAuthenticated = true;
       matchedRole = 'super_admin';
     }
 
     // 2. Match against Environment Variables if custom set in Vercel
     if (!isAuthenticated && ADMIN_USERNAME && ADMIN_PASSWORD) {
-      if (normalizedUser === ADMIN_USERNAME.toLowerCase() && cleanPass === ADMIN_PASSWORD) {
+      if (normalizedUser === ADMIN_USERNAME.trim().toLowerCase() && safeStringEqual(cleanPass, ADMIN_PASSWORD.trim())) {
         isAuthenticated = true;
         matchedRole = 'admin';
       }
@@ -94,11 +101,19 @@ export async function POST(req: Request) {
           .maybeSingle();
 
         if (staffMember) {
-          const hashedInput = hashStaffPassword(cleanPass);
-          if (staffMember.password_hash === hashedInput || staffMember.password_hash === cleanPass) {
+          const check = verifyStaffPassword(cleanPass, staffMember.password_hash);
+          if (check.valid) {
             isAuthenticated = true;
             matchedUser = staffMember.full_name || staffMember.username;
             matchedRole = staffMember.role || 'operator';
+
+            // Upgrade otomatis legacy HMAC hash ke scrypt saat login berhasil
+            if (check.needsRehash && staffMember.id) {
+              await supabaseAdmin
+                .from("staff")
+                .update({ password_hash: hashStaffPassword(cleanPass) })
+                .eq("id", staffMember.id);
+            }
           }
         }
       } catch (_) {}
@@ -106,8 +121,9 @@ export async function POST(req: Request) {
 
     if (isAuthenticated) {
       resetAttempts(ip);
-      const maxAge = rememberMe ? 31536000 : 43200; // 1 year or 12 hours
+      const maxAge = rememberMe ? 2592000 : 43200; // 30 hari atau 12 jam
       const sessionToken = createAdminSessionToken(matchedUser, matchedRole, maxAge);
+      const isProd = process.env.NODE_ENV === "production";
 
       const response = NextResponse.json({ success: true, user: matchedUser, role: matchedRole });
 
@@ -116,7 +132,7 @@ export async function POST(req: Request) {
         path: "/",
         maxAge: maxAge,
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        secure: isProd,
         sameSite: "lax",
       });
 
@@ -125,14 +141,16 @@ export async function POST(req: Request) {
         path: "/",
         maxAge: maxAge,
         httpOnly: false,
+        secure: isProd,
         sameSite: "lax",
       });
 
       if (rememberMe) {
         response.cookies.set("admin_forever", "true", {
           path: "/",
-          maxAge: 31536000,
+          maxAge: 2592000,
           httpOnly: false,
+          secure: isProd,
           sameSite: "lax",
         });
       }

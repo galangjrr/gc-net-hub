@@ -57,6 +57,7 @@ export type Booking = {
   payment_status?: 'paid' | 'unpaid';
   payment_method?: 'online' | 'kasir';
   paid_at?: string | null;
+  paid_amount?: number | null;
   booking_type?: 'queue' | 'scheduled' | 'slot';
   scheduled_at?: string | null;
   start_time?: string | null;
@@ -117,7 +118,7 @@ export async function getDB(options?: { includeLogs?: boolean; includeRevenue?: 
     supabaseAdmin.from('inventory').select('id, name, price, stock, category').neq('category', 'staff_account'),
     supabaseAdmin.from('pcs').select('id, name, status, expected_empty_time, image, specs').order('id', { ascending: true }),
     supabaseAdmin.from('pakets').select('id, name, price, duration_minutes, fixed_start_time, fixed_end_time, days, is_custom').order('price', { ascending: true }),
-    supabaseAdmin.from('bookings').select('id, pc_id, paket_id, player_name, status, created_at, payment_status, payment_method, paid_at, member_id, booking_type, scheduled_at, start_time').order('created_at', { ascending: false }).limit(60),
+    supabaseAdmin.from('bookings').select('id, pc_id, paket_id, player_name, status, created_at, payment_status, payment_method, paid_at, paid_amount, member_id, booking_type, scheduled_at, start_time').order('created_at', { ascending: false }).limit(60),
     shouldFetchLogs 
       ? supabaseAdmin.from('logs').select('*').order('end_time', { ascending: false }).limit(200)
       : Promise.resolve({ data: [] })

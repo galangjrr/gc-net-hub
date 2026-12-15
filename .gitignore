@@ -42,7 +42,11 @@ yarn-error.log*
 
 # agent tooling
 .agents/
+.impeccable/
+.mcp.json
+graphify-out/
 skills-lock.json
+docs/mockup-*.html
 
 # typescript
 *.tsbuildinfo

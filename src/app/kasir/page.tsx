@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { ShoppingCart, Coffee, Utensils, Package, Trash2, Check, LayoutGrid, List, Monitor, User, Plus, Minus, X } from "lucide-react";
 import type { DatabaseSchema, InventoryItem } from "@/lib/db";
 import PinGuard from "@/components/PinGuard";
+import GcIcon from "@/components/gc-icon";
 
 export default function KasirPage() {
   const [db, setDb] = useState<DatabaseSchema | null>(null);
@@ -172,10 +173,25 @@ export default function KasirPage() {
     return "Lainnya";
   };
 
+  const getPosIconSrc = (item: InventoryItem) => {
+    const lower = item.name.toLowerCase();
+    if (/(kopi|coffee|good\s*day|kapal\s*api|cappuccino|latte|torabika|nescafe|luwak)/.test(lower)) {
+      return "/gcnet/icons/pos/pos-kopi.svg";
+    }
+    if (/(snack|chitato|keripik|wafer|biskuit|kacang|beng|tango|oreo|qtela|kusuka|nabati|ciki|roti)/.test(lower)) {
+      return "/gcnet/icons/pos/pos-snack.svg";
+    }
+    if (item.category === "food") return "/gcnet/icons/pos/pos-makanan.svg";
+    if (item.category === "drink") return "/gcnet/icons/pos/pos-minuman.svg";
+    return "/gcnet/icons/pos/pos-voucher.svg";
+  };
+
   if (!db) {
     return (
-      <div className="p-8 tracking-tight text-zinc-400 text-xs animate-pulse">
-        Memuat data kasir...
+      <div className="min-h-screen bg-gc-bg p-8 flex items-center justify-center">
+        <div className="font-mono tracking-wider uppercase text-gc-muted text-xs animate-pulse">
+          Memuat data kasir...
+        </div>
       </div>
     );
   }
@@ -191,23 +207,23 @@ export default function KasirPage() {
 
   return (
     <PinGuard>
-      <div className="min-h-screen bg-[#0d0e11] p-3 sm:p-5 md:p-6 pt-14 md:pt-6 text-zinc-100 space-y-4">
+      <div className="min-h-screen bg-gc-bg p-3 sm:p-5 md:p-6 pt-14 md:pt-6 text-gc-ink space-y-4">
         <div className="max-w-[1400px] 2xl:max-w-[1720px] mx-auto flex flex-col xl:flex-row gap-4 sm:gap-5 items-start">
           
           {/* Sisi Kiri: Katalog Barang */}
           <div className="flex-1 w-full space-y-4">
             
             {/* Header Toolbar */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 pb-3 sm:pb-3.5 border-b border-hairline/80">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 pb-3 sm:pb-3.5 border-b border-gc-line">
               <div className="flex items-center gap-3">
-                <div className="p-2 sm:p-2.5 bg-nvidia-green/10 border border-nvidia-green/30 rounded-lg text-nvidia-green shrink-0">
-                  <ShoppingCart size={22} className="sm:w-6 sm:h-6" />
+                <div className="p-2 sm:p-2.5 bg-gc-accent/10 border border-gc-accent/25 rounded-lg text-gc-accent shrink-0">
+                  <GcIcon src="/gcnet/icons/nav/nav-pos.svg" size={22} />
                 </div>
                 <div>
-                  <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-white tracking-tight">
+                  <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-gc-ink tracking-tight">
                     Meja Kasir dan Warung
                   </h1>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+                  <p className="text-xs text-gc-muted mt-0.5">
                     Penjualan makanan, minuman, dan inventaris kasir warnet
                   </p>
                 </div>
@@ -224,19 +240,19 @@ export default function KasirPage() {
                     placeholder="Cari barang kasir..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="w-full h-9 bg-[#16171b] border border-hairline pl-3 pr-7 text-xs text-zinc-100 rounded-lg outline-none focus:border-nvidia-green transition"
+                    className="w-full h-9 bg-gc-panel border border-gc-line hover:border-gc-line-focus pl-3 pr-7 text-xs text-gc-ink placeholder:text-gc-muted rounded-lg outline-none focus:border-gc-accent focus-visible:ring-2 focus-visible:ring-gc-accent/25 transition"
                   />
                   {search ? (
                     <button
                       onClick={() => setSearch("")}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white transition"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-gc-muted hover:text-gc-ink transition"
                       title="Bersihkan pencarian"
                     >
                       <X size={13} />
                     </button>
                   ) : (
-                    <kbd 
-                      className="hidden sm:inline-flex absolute right-2 top-1/2 -translate-y-1/2 px-1 py-0.2 text-[10px] font-semibold text-zinc-400 bg-white/5 border border-white/10 rounded pointer-events-none"
+                    <kbd
+                      className="hidden sm:inline-flex absolute right-2 top-1/2 -translate-y-1/2 px-1 py-0.5 text-[10px] font-mono font-semibold text-gc-muted bg-gc-soft border border-gc-line rounded pointer-events-none"
                       title="Shortcut keyboard tombol garis miring"
                     >
                       /
@@ -245,15 +261,15 @@ export default function KasirPage() {
                 </div>
 
                 {/* Filter Kategori */}
-                <div className="bg-[#16171b] border border-hairline/80 p-0.5 rounded-lg flex gap-1 overflow-x-auto">
+                <div className="bg-gc-panel border border-gc-line p-0.5 rounded-lg flex gap-1 overflow-x-auto">
                   {(["all", "food", "drink", "other"] as const).map((cat) => (
                     <button
                       key={cat}
                       onClick={() => setSelectedCategory(cat)}
                       className={`px-2.5 py-1 text-xs font-semibold rounded-md transition ${
                         selectedCategory === cat
-                          ? "bg-white/10 text-white border border-white/15 shadow-sm font-bold"
-                          : "text-zinc-400 hover:text-white"
+                          ? "bg-gc-accent text-gc-on-accent shadow-sm font-bold"
+                          : "text-gc-muted hover:text-gc-ink hover:bg-gc-soft"
                       }`}
                     >
                       {cat === "all" ? "Semua" : cat === "food" ? "Makanan" : cat === "drink" ? "Minuman" : "Lainnya"}
@@ -262,14 +278,14 @@ export default function KasirPage() {
                 </div>
 
                 {/* Tombol Pengalih Tampilan Kotak vs Baris */}
-                <div className="bg-[#16171b] border border-hairline/80 p-0.5 rounded-lg flex items-center gap-1">
+                <div className="bg-gc-panel border border-gc-line p-0.5 rounded-lg flex items-center gap-1">
                   <button
                     onClick={() => handleSetViewMode("grid")}
                     title="Tampilan Kotak Kompak"
                     className={`p-1.5 rounded-md transition ${
                       viewMode === "grid"
-                        ? "bg-nvidia-green text-black font-bold shadow-sm"
-                        : "text-zinc-400 hover:text-white"
+                        ? "bg-gc-accent text-gc-on-accent font-bold shadow-sm"
+                        : "text-gc-muted hover:text-gc-ink hover:bg-gc-soft"
                     }`}
                   >
                     <LayoutGrid size={15} />
@@ -279,8 +295,8 @@ export default function KasirPage() {
                     title="Tampilan Baris Cepat"
                     className={`p-1.5 rounded-md transition ${
                       viewMode === "list"
-                        ? "bg-nvidia-green text-black font-bold shadow-sm"
-                        : "text-zinc-400 hover:text-white"
+                        ? "bg-gc-accent text-gc-on-accent font-bold shadow-sm"
+                        : "text-gc-muted hover:text-gc-ink hover:bg-gc-soft"
                     }`}
                   >
                     <List size={15} />
@@ -288,17 +304,17 @@ export default function KasirPage() {
                 </div>
 
                 {/* Hint Bar Tombol Cepat Keyboard */}
-                <div className="hidden lg:flex items-center gap-2 text-[10px] text-zinc-400 bg-[#16171b] border border-hairline/80 px-2.5 py-1 rounded-lg">
+                <div className="hidden lg:flex items-center gap-2 text-[10px] text-gc-muted bg-gc-panel border border-gc-line px-2.5 py-1 rounded-lg">
                   <span className="flex items-center gap-1">
-                    <kbd className="px-1 py-0.2 bg-white/5 border border-white/10 rounded text-[9px] text-zinc-300 font-semibold">/</kbd> Cari
+                    <kbd className="px-1 py-0.5 bg-gc-soft border border-gc-line rounded text-[9px] text-gc-ink font-mono font-semibold">/</kbd> Cari
                   </span>
-                  <span className="text-zinc-600">•</span>
+                  <span className="text-gc-line-focus">•</span>
                   <span className="flex items-center gap-1">
-                    <kbd className="px-1 py-0.2 bg-white/5 border border-white/10 rounded text-[9px] text-zinc-300 font-semibold">F9</kbd> Bayar
+                    <kbd className="px-1 py-0.5 bg-gc-soft border border-gc-line rounded text-[9px] text-gc-ink font-mono font-semibold">F9</kbd> Bayar
                   </span>
-                  <span className="text-zinc-600">•</span>
+                  <span className="text-gc-line-focus">•</span>
                   <span className="flex items-center gap-1">
-                    <kbd className="px-1 py-0.2 bg-white/5 border border-white/10 rounded text-[9px] text-zinc-300 font-semibold">Esc</kbd> Reset
+                    <kbd className="px-1 py-0.5 bg-gc-soft border border-gc-line rounded text-[9px] text-gc-ink font-mono font-semibold">Esc</kbd> Reset
                   </span>
                 </div>
 
@@ -313,52 +329,49 @@ export default function KasirPage() {
                   const isOutOfStock = p.stock - inCart <= 0;
                   const isFood = p.category === "food";
                   const isDrink = p.category === "drink";
+                  const iconSrc = getPosIconSrc(p);
 
                   return (
                     <button
                       key={p.id}
                       disabled={isOutOfStock}
                       onClick={() => addToCart(p)}
-                      className={`relative text-left p-2.5 sm:p-3 rounded-lg border transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[98px] overflow-hidden ${
+                      className={`relative text-left p-2.5 sm:p-3 rounded-xl border transition-all flex flex-col justify-between min-h-[96px] sm:min-h-[102px] overflow-hidden ${
                         isOutOfStock
-                          ? "opacity-35 cursor-not-allowed bg-[#141518] border-white/5"
+                          ? "opacity-45 cursor-not-allowed bg-gc-soft border-gc-line"
                           : inCart > 0
-                          ? "bg-[#16171b] border-nvidia-green shadow-[0_0_12px_rgba(118,185,0,0.15)] ring-1 ring-nvidia-green/40"
-                          : isFood
-                          ? "bg-[#16171b] border-hairline hover:border-amber-500/60 hover:bg-amber-500/[0.03]"
-                          : isDrink
-                          ? "bg-[#16171b] border-hairline hover:border-cyan-500/60 hover:bg-cyan-500/[0.03]"
-                          : "bg-[#16171b] border-hairline hover:border-purple-500/60 hover:bg-purple-500/[0.03]"
+                          ? "bg-gc-panel border-gc-accent ring-1 ring-gc-accent/35 shadow-sm"
+                          : "bg-gc-panel border-gc-line hover:border-gc-line-focus hover:bg-gc-soft/50"
                       }`}
                     >
                       {/* Baris Atas: Kategori dan Stok */}
-                      <div className="flex items-center justify-between w-full">
+                      <div className="flex items-center justify-between w-full gap-1">
                         <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
                             isFood
-                              ? "bg-amber-500/10 text-amber-300 border border-amber-500/20"
+                              ? "bg-gc-postpay-fill text-gc-postpay border-gc-postpay/30"
                               : isDrink
-                              ? "bg-cyan-500/10 text-cyan-300 border border-cyan-500/20"
-                              : "bg-purple-500/10 text-purple-300 border border-purple-500/20"
+                              ? "bg-gc-accent/10 text-gc-accent border-gc-accent/25"
+                              : "bg-gc-soft text-gc-muted border-gc-line"
                           }`}
                         >
-                          {isFood ? <Utensils size={10} /> : isDrink ? <Coffee size={10} /> : <Package size={10} />}
+                          <GcIcon src={iconSrc} size={11} />
                           <span>{getCategoryLabel(p.category)}</span>
                         </span>
 
                         <div className="flex items-center gap-1">
                           {inCart > 0 && (
-                            <span className="bg-nvidia-green text-black font-black tabular-nums text-[10px] px-1.5 py-0.2 rounded-full shadow-sm">
+                            <span className="bg-gc-accent text-gc-on-accent font-mono font-black tabular-nums text-[10px] px-1.5 py-0.5 rounded-full shadow-sm">
                               x{inCart}
                             </span>
                           )}
                           <span
-                            className={`text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded ${
+                            className={`text-[10px] font-mono font-semibold tabular-nums px-1.5 py-0.5 rounded border ${
                               p.stock <= 3
-                                ? "bg-red-500/20 text-red-300 border border-red-500/30 font-bold"
+                                ? "bg-gc-red-soft text-gc-red border-gc-red/35 font-bold"
                                 : p.stock <= 5
-                                ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                : "bg-white/5 text-zinc-300 border border-white/10"
+                                ? "bg-gc-postpay-fill text-gc-postpay border-gc-postpay/35"
+                                : "bg-gc-soft text-gc-muted border-gc-line"
                             }`}
                           >
                             {isOutOfStock ? "Habis" : `Stok ${p.stock}`}
@@ -367,11 +380,11 @@ export default function KasirPage() {
                       </div>
 
                       {/* Baris Bawah: Judul Alami dan Harga */}
-                      <div className="mt-1.5">
-                        <h3 className="text-xs sm:text-sm font-semibold text-zinc-100 tracking-normal line-clamp-2 min-h-[2.2rem] leading-snug">
+                      <div className="mt-2">
+                        <h3 className="text-xs sm:text-sm font-semibold text-gc-ink tracking-normal line-clamp-2 min-h-[2.2rem] leading-snug">
                           {cleanName(p.name)}
                         </h3>
-                        <p className="text-nvidia-green font-bold text-xs sm:text-sm tabular-nums mt-0.5">
+                        <p className="text-gc-accent font-mono font-bold text-xs sm:text-sm tabular-nums mt-0.5">
                           <span className="text-[10px] font-semibold mr-0.5">Rp</span>
                           {p.price.toLocaleString("id-ID")}
                         </p>
@@ -390,48 +403,49 @@ export default function KasirPage() {
                   const isOutOfStock = p.stock - inCart <= 0;
                   const isFood = p.category === "food";
                   const isDrink = p.category === "drink";
+                  const iconSrc = getPosIconSrc(p);
 
                   return (
                     <div
                       key={p.id}
-                      className={`p-2 px-3 sm:px-3.5 bg-[#16171b] border rounded-lg flex items-center justify-between gap-2.5 transition-all ${
+                      className={`p-2 px-3 sm:px-3.5 bg-gc-panel border rounded-xl flex items-center justify-between gap-2.5 transition-all ${
                         isOutOfStock
-                          ? "opacity-40 border-hairline/40"
+                          ? "opacity-45 border-gc-line"
                           : inCart > 0
-                          ? "border-nvidia-green/60 bg-nvidia-green/[0.02]"
-                          : "border-hairline hover:border-white/20"
+                          ? "border-gc-accent ring-1 ring-gc-accent/25"
+                          : "border-gc-line hover:border-gc-line-focus"
                       }`}
                     >
                       {/* Kiri: Icon Kategori dan Nama */}
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div
-                          className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
                             isFood
-                              ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                              ? "bg-gc-postpay-fill text-gc-postpay border-gc-postpay/30"
                               : isDrink
-                              ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20"
-                              : "bg-purple-500/10 text-purple-400 border border-purple-500/20"
+                              ? "bg-gc-accent/10 text-gc-accent border-gc-accent/25"
+                              : "bg-gc-soft text-gc-muted border-gc-line"
                           }`}
                         >
-                          {isFood ? <Utensils size={13} /> : isDrink ? <Coffee size={13} /> : <Package size={13} />}
+                          <GcIcon src={iconSrc} size={15} />
                         </div>
 
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <h3 className="text-xs sm:text-sm font-semibold text-zinc-100 break-words line-clamp-1">
+                            <h3 className="text-xs sm:text-sm font-semibold text-gc-ink break-words line-clamp-1">
                               {cleanName(p.name)}
                             </h3>
                             <span
-                              className={`text-[10px] font-semibold tabular-nums px-1.5 py-0.2 rounded shrink-0 ${
+                              className={`text-[10px] font-mono font-semibold tabular-nums px-1.5 py-0.5 rounded shrink-0 border ${
                                 p.stock <= 3
-                                  ? "bg-red-500/20 text-red-300 border border-red-500/30 font-bold"
-                                  : "bg-white/5 text-zinc-300 border border-white/10"
+                                  ? "bg-gc-red-soft text-gc-red border-gc-red/35 font-bold"
+                                  : "bg-gc-soft text-gc-muted border-gc-line"
                               }`}
                             >
                               {isOutOfStock ? "Habis" : `Sisa ${p.stock}`}
                             </span>
                           </div>
-                          <span className="text-[11px] text-zinc-400 font-medium">
+                          <span className="text-[11px] text-gc-muted font-medium">
                             {getCategoryLabel(p.category)}
                           </span>
                         </div>
@@ -439,26 +453,26 @@ export default function KasirPage() {
 
                       {/* Kanan: Harga dan Kontrol Tambah */}
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <span className="text-nvidia-green font-bold text-xs sm:text-sm tabular-nums">
+                        <span className="text-gc-accent font-mono font-bold text-xs sm:text-sm tabular-nums">
                           <span className="text-[10px] font-semibold mr-0.5">Rp</span>
                           {p.price.toLocaleString("id-ID")}
                         </span>
 
                         {inCart > 0 ? (
-                          <div className="flex items-center gap-1 bg-[#0d0e11] border border-hairline px-1 py-0.5 rounded-md">
+                          <div className="flex items-center gap-1 bg-gc-soft border border-gc-line px-1 py-0.5 rounded-lg">
                             <button
                               onClick={() => decrementCart(p.id)}
-                              className="w-5 h-5 flex items-center justify-center text-zinc-300 hover:text-white rounded transition"
+                              className="w-5 h-5 flex items-center justify-center text-gc-ink hover:bg-gc-hover rounded transition"
                             >
                               <Minus size={11} />
                             </button>
-                            <span className="w-5 text-center tabular-nums font-bold text-xs text-nvidia-green">
+                            <span className="w-5 text-center font-mono tabular-nums font-bold text-xs text-gc-accent">
                               {inCart}
                             </span>
                             <button
                               onClick={() => addToCart(p)}
                               disabled={isOutOfStock}
-                              className="w-5 h-5 flex items-center justify-center text-zinc-300 hover:text-white disabled:opacity-30 rounded transition"
+                              className="w-5 h-5 flex items-center justify-center text-gc-ink hover:bg-gc-hover disabled:opacity-30 rounded transition"
                             >
                               <Plus size={11} />
                             </button>
@@ -467,7 +481,7 @@ export default function KasirPage() {
                           <button
                             disabled={isOutOfStock}
                             onClick={() => addToCart(p)}
-                            className="h-7 px-2.5 bg-[#0d0e11] hover:bg-nvidia-green hover:text-black border border-hairline disabled:opacity-30 rounded-md text-xs font-semibold transition"
+                            className="h-7 px-2.5 bg-gc-soft hover:bg-gc-accent hover:text-gc-on-accent text-gc-ink border border-gc-line disabled:opacity-30 rounded-lg text-xs font-semibold transition"
                           >
                             Tambah
                           </button>
@@ -480,7 +494,7 @@ export default function KasirPage() {
             )}
 
             {inventoryItems.length === 0 && (
-              <div className="text-zinc-400 text-xs p-8 text-center bg-[#16171b] border border-hairline rounded-xl">
+              <div className="text-gc-muted text-xs p-8 text-center bg-gc-panel border border-gc-line rounded-xl">
                 Tidak ada barang jualan yang cocok dengan pencarian.
               </div>
             )}
@@ -489,18 +503,18 @@ export default function KasirPage() {
 
           {/* Sisi Kanan: Keranjang Kasir & Konteks Pengantaran */}
           <div className="w-full xl:w-[340px] 2xl:w-[380px] shrink-0 xl:sticky xl:top-6">
-            <div className="bg-[#16171b] border border-hairline rounded-xl p-3.5 sm:p-4 flex flex-col justify-between shadow-xl space-y-3">
+            <div className="bg-gc-panel border border-gc-line rounded-xl p-3.5 sm:p-4 flex flex-col justify-between shadow-sm space-y-3">
               
               {/* Header Keranjang */}
-              <div className="flex items-center justify-between pb-2.5 border-b border-hairline">
-                <h2 className="font-bold text-xs sm:text-sm text-white flex items-center gap-2 tracking-tight">
-                  <ShoppingCart size={16} className="text-nvidia-green" />
+              <div className="flex items-center justify-between pb-2.5 border-b border-gc-line">
+                <h2 className="font-bold text-xs sm:text-sm text-gc-ink flex items-center gap-2 tracking-tight">
+                  <GcIcon src="/gcnet/icons/nav/nav-pos.svg" size={16} className="text-gc-accent" />
                   <span>Keranjang Kasir</span>
                 </h2>
                 {cart.length > 0 && (
                   <button
                     onClick={() => setCart([])}
-                    className="text-[11px] text-red-400 font-bold hover:underline"
+                    className="text-[11px] text-gc-red font-bold hover:underline"
                   >
                     Kosongkan
                   </button>
@@ -508,8 +522,8 @@ export default function KasirPage() {
               </div>
 
               {/* Konteks Target Pesanan Kasir */}
-              <div className="space-y-2 bg-[#0d0e11] border border-hairline p-2.5 rounded-lg">
-                <span className="text-[11px] font-semibold text-zinc-400 block">
+              <div className="space-y-2 bg-gc-soft border border-gc-line p-2.5 rounded-lg">
+                <span className="text-[11px] font-semibold text-gc-muted block">
                   Tujuan Pesanan
                 </span>
 
@@ -519,8 +533,8 @@ export default function KasirPage() {
                     onClick={() => setTargetType("walkin")}
                     className={`py-1.5 px-2 rounded-md text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
                       targetType === "walkin"
-                        ? "bg-white/10 text-white border border-white/20 shadow-sm font-bold"
-                        : "text-zinc-400 hover:text-white"
+                        ? "bg-gc-panel text-gc-ink border border-gc-line-focus shadow-sm font-bold"
+                        : "text-gc-muted hover:text-gc-ink"
                     }`}
                   >
                     <User size={13} />
@@ -531,24 +545,24 @@ export default function KasirPage() {
                     onClick={() => setTargetType("pc")}
                     className={`py-1.5 px-2 rounded-md text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
                       targetType === "pc"
-                        ? "bg-nvidia-green text-black font-bold shadow-sm"
-                        : "text-zinc-400 hover:text-white"
+                        ? "bg-gc-accent text-gc-on-accent font-bold shadow-sm"
+                        : "text-gc-muted hover:text-gc-ink"
                     }`}
                   >
-                    <Monitor size={13} />
+                    <GcIcon src="/gcnet/icons/nav/nav-komputer.svg" size={13} />
                     <span>Antar ke PC</span>
                   </button>
                 </div>
 
                 {targetType === "pc" && (
                   <div className="pt-0.5 space-y-1">
-                    <label className="text-[11px] text-zinc-400 font-medium block">
+                    <label className="text-[11px] text-gc-muted font-medium block">
                       Pilih Nomor PC
                     </label>
                     <select
                       value={selectedPc}
                       onChange={(e) => setSelectedPc(e.target.value)}
-                      className="w-full bg-[#16171b] border border-hairline p-1.5 rounded-md text-xs text-white focus:border-nvidia-green outline-none"
+                      className="w-full bg-gc-panel border border-gc-line p-1.5 rounded-md text-xs text-gc-ink focus:border-gc-accent outline-none"
                     >
                       <option value="">Pilih PC Pemesan</option>
                       {activePcs.map((pc) => (
@@ -563,19 +577,19 @@ export default function KasirPage() {
 
               {/* Daftar Barang di Keranjang */}
               {cart.length === 0 ? (
-                <div className="py-8 flex flex-col items-center justify-center text-zinc-400 font-medium text-xs space-y-1.5 border border-dashed border-white/10 rounded-lg">
-                  <ShoppingCart size={24} className="opacity-40" />
+                <div className="py-8 flex flex-col items-center justify-center text-gc-muted font-medium text-xs space-y-1.5 border border-dashed border-gc-line rounded-lg bg-gc-soft/40">
+                  <GcIcon src="/gcnet/icons/nav/nav-pos.svg" size={24} className="opacity-45" />
                   <span>Keranjang Masih Kosong</span>
                 </div>
               ) : (
-                <div className="max-h-[240px] overflow-y-auto divide-y divide-hairline pr-1 space-y-2 custom-scrollbar">
+                <div className="max-h-[240px] overflow-y-auto divide-y divide-gc-line pr-1 space-y-2 custom-scrollbar">
                   {cart.map((item) => (
                     <div key={item.product.id} className="pt-2 flex items-center justify-between gap-2">
                       <div className="flex-1 min-w-0 pr-1">
-                        <h4 className="font-semibold text-zinc-100 text-xs break-words line-clamp-1">
+                        <h4 className="font-semibold text-gc-ink text-xs break-words line-clamp-1">
                           {cleanName(item.product.name)}
                         </h4>
-                        <p className="text-nvidia-green font-bold text-xs tabular-nums mt-0.5">
+                        <p className="text-gc-accent font-mono font-bold text-xs tabular-nums mt-0.5">
                           <span className="text-[10px] font-semibold mr-0.5">Rp</span>
                           {(item.product.price * item.qty).toLocaleString("id-ID")}
                         </p>
@@ -584,23 +598,23 @@ export default function KasirPage() {
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           onClick={() => decrementCart(item.product.id)}
-                          className="w-5 h-5 flex items-center justify-center bg-[#0d0e11] border border-hairline text-zinc-300 hover:bg-white/10 font-bold text-xs transition rounded"
+                          className="w-5 h-5 flex items-center justify-center bg-gc-soft border border-gc-line text-gc-ink hover:bg-gc-hover font-bold text-xs transition rounded"
                         >
                           -
                         </button>
-                        <span className="w-5 text-center font-bold text-xs text-white">
+                        <span className="w-5 text-center font-mono tabular-nums font-bold text-xs text-gc-ink">
                           {item.qty}
                         </span>
                         <button
                           onClick={() => addToCart(item.product)}
                           disabled={item.qty >= item.product.stock}
-                          className="w-5 h-5 flex items-center justify-center bg-[#0d0e11] border border-hairline text-zinc-300 hover:bg-white/10 font-bold text-xs transition rounded disabled:opacity-30"
+                          className="w-5 h-5 flex items-center justify-center bg-gc-soft border border-gc-line text-gc-ink hover:bg-gc-hover font-bold text-xs transition rounded disabled:opacity-30"
                         >
                           +
                         </button>
                         <button
                           onClick={() => removeFromCart(item.product.id)}
-                          className="p-1 text-zinc-400 hover:text-red-400 transition ml-0.5"
+                          className="p-1 text-gc-muted hover:text-gc-red transition ml-0.5"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -611,12 +625,12 @@ export default function KasirPage() {
               )}
 
               {/* Total dan Tombol Bayar */}
-              <div className="pt-2.5 border-t border-hairline space-y-2.5">
+              <div className="pt-2.5 border-t border-gc-line space-y-2.5">
                 <div className="flex justify-between items-center">
-                  <span className="text-xs text-zinc-400 font-medium">
+                  <span className="text-xs text-gc-muted font-medium">
                     Total Pembayaran
                   </span>
-                  <span className="text-lg sm:text-xl font-black text-nvidia-green tabular-nums">
+                  <span className="text-lg sm:text-xl font-mono font-black text-gc-accent tabular-nums">
                     <span className="text-xs font-bold mr-0.5">Rp</span>
                     {total.toLocaleString("id-ID")}
                   </span>
@@ -625,10 +639,10 @@ export default function KasirPage() {
                 <button
                   disabled={cart.length === 0 || loading}
                   onClick={() => setShowConfirm(true)}
-                  className="w-full h-10 bg-nvidia-green hover:bg-[#88d600] disabled:opacity-40 text-black font-bold text-xs uppercase tracking-wider rounded-lg transition shadow-[0_0_15px_rgba(118,185,0,0.25)] flex items-center justify-center gap-2 active:scale-95"
+                  className="w-full h-10 bg-gc-accent hover:bg-gc-accent-hover disabled:opacity-40 text-gc-on-accent font-bold text-xs uppercase tracking-wider rounded-lg transition shadow-sm flex items-center justify-center gap-2 active:scale-95"
                 >
                   <span>{loading ? "Memproses..." : "Bayar Cash Lunas"}</span>
-                  <kbd className="px-1.5 py-0.2 text-[10px] bg-black/20 text-black/80 font-bold rounded border border-black/20" title="Shortcut keyboard F9">
+                  <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-gc-on-accent/15 text-gc-on-accent font-bold rounded border border-gc-on-accent/25" title="Shortcut keyboard F9">
                     F9
                   </kbd>
                 </button>
@@ -641,31 +655,31 @@ export default function KasirPage() {
 
         {/* Modal Konfirmasi Pembayaran Polished */}
         {showConfirm && (
-          <div className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="bg-[#121316] border border-white/15 rounded-2xl p-5 sm:p-6 w-full max-w-sm shadow-[0_0_50px_rgba(0,0,0,0.8)] space-y-4">
+          <div className="fixed inset-0 z-[100] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-gc-panel border border-gc-line rounded-2xl p-5 sm:p-6 w-full max-w-sm shadow-2xl space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-extrabold tracking-wider text-nvidia-green bg-nvidia-green/10 border border-nvidia-green/20 px-2.5 py-0.5 rounded-full uppercase">
+                  <span className="text-[10px] font-extrabold tracking-wider text-gc-accent bg-gc-accent/10 border border-gc-accent/25 px-2.5 py-0.5 rounded-full uppercase">
                     KASIR F&B
                   </span>
-                  <span className="text-xs font-mono font-bold text-zinc-400">
+                  <span className="text-xs font-mono tabular-nums font-bold text-gc-muted">
                     {cart.length} Item
                   </span>
                 </div>
-                <h2 className="text-base sm:text-lg font-black text-white tracking-tight uppercase">
+                <h2 className="text-base sm:text-lg font-black text-gc-ink tracking-tight uppercase">
                   Konfirmasi Pembayaran
                 </h2>
-                <div className="text-xs text-zinc-300 mt-1 flex items-center justify-between">
+                <div className="text-xs text-gc-muted mt-1 flex items-center justify-between">
                   <span>Tujuan Pesanan:</span>
-                  <strong className="text-white font-bold">{targetType === "pc" ? `Antar ke ${selectedPc || "Meja PC"}` : "Bawa Sendiri"}</strong>
+                  <strong className="text-gc-ink font-bold">{targetType === "pc" ? `Antar ke ${selectedPc || "Meja PC"}` : "Bawa Sendiri"}</strong>
                 </div>
               </div>
 
-              <div className="border border-white/10 divide-y divide-white/5 rounded-xl max-h-48 overflow-y-auto bg-black/50 custom-scrollbar">
+              <div className="border border-gc-line divide-y divide-gc-line rounded-xl max-h-48 overflow-y-auto bg-gc-soft/60 custom-scrollbar">
                 {cart.map((item) => (
                   <div key={item.product.id} className="flex justify-between items-center px-3 py-2 text-xs">
-                    <span className="text-zinc-200 font-medium">{cleanName(item.product.name)} ×{item.qty}</span>
-                    <span className="text-nvidia-green font-bold tabular-nums">
+                    <span className="text-gc-ink font-medium">{cleanName(item.product.name)} ×{item.qty}</span>
+                    <span className="text-gc-accent font-mono font-bold tabular-nums">
                       <span className="text-[10px] font-semibold mr-0.5">Rp</span>
                       {(item.product.price * item.qty).toLocaleString("id-ID")}
                     </span>
@@ -673,14 +687,14 @@ export default function KasirPage() {
                 ))}
               </div>
 
-              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.08] flex items-center justify-between">
-                <span className="text-xs text-zinc-300 font-bold uppercase">Total Tagihan:</span>
-                <span className="text-lg font-black text-white tabular-nums tracking-tight">
+              <div className="p-3 rounded-xl bg-gc-soft border border-gc-line flex items-center justify-between">
+                <span className="text-xs text-gc-muted font-bold uppercase">Total Tagihan:</span>
+                <span className="text-lg font-mono font-black text-gc-ink tabular-nums tracking-tight">
                   Rp {total.toLocaleString("id-ID")}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between text-[10px] text-zinc-400">
+              <div className="flex items-center justify-between text-[10px] text-gc-muted">
                 <span>Enter konfirmasi lunas</span>
                 <span>Esc batal</span>
               </div>
@@ -689,20 +703,20 @@ export default function KasirPage() {
                 <button
                   type="button"
                   onClick={() => setShowConfirm(false)}
-                  className="flex-1 h-10 bg-white/5 border border-white/10 hover:bg-white/10 text-zinc-300 hover:text-white rounded-xl font-bold text-xs uppercase flex items-center justify-center gap-1.5 transition"
+                  className="flex-1 h-10 bg-gc-soft border border-gc-line hover:bg-gc-hover text-gc-ink rounded-xl font-bold text-xs uppercase flex items-center justify-center gap-1.5 transition"
                 >
                   <span>Batal</span>
-                  <kbd className="px-1.5 py-0.5 bg-white/10 text-zinc-400 text-[9px] rounded font-semibold">Esc</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-gc-panel border border-gc-line text-gc-muted text-[9px] font-mono rounded font-semibold">Esc</kbd>
                 </button>
                 <button
                   type="button"
                   onClick={handleCheckout}
                   disabled={loading}
-                  className="flex-1 h-10 bg-nvidia-green hover:bg-[#88d600] disabled:opacity-50 text-black rounded-xl font-black text-xs uppercase flex items-center justify-center gap-1.5 transition shadow-[0_0_20px_rgba(118,185,0,0.3)]"
+                  className="flex-1 h-10 bg-gc-accent hover:bg-gc-accent-hover disabled:opacity-50 text-gc-on-accent rounded-xl font-black text-xs uppercase flex items-center justify-center gap-1.5 transition shadow-sm"
                 >
                   <Check size={15} />
                   <span>{loading ? "Memproses..." : "Lunas"}</span>
-                  <kbd className="px-1.5 py-0.5 bg-black/20 text-black text-[9px] rounded font-black">Enter</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-black/15 text-gc-on-accent text-[9px] font-mono rounded font-black">Enter</kbd>
                 </button>
               </div>
             </div>

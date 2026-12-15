@@ -13,7 +13,37 @@ import { onlinePrice } from "@/lib/paket";
 // ShopeePay comes back once Midtrans activates it and it has a price in PAY_CHANNELS.
 const METHODS: ChargeMethod[] = ["qris", "gopay"];
 
+type CachedChargePayload = {
+  order_id: string;
+  method: ChargeMethod;
+  amount: number;
+  qrDownloadUrl: string | null;
+  qrImageUrl: string | null;
+  deeplinkUrl: string | null;
+  expiresAt: number;
+};
+
+// Idempotency cache & in-flight lock per booking+method so page refreshes / retries reuse the exact same QR order
+const activeCharges = new Map<string, CachedChargePayload>();
+const inflightCharges = new Map<string, Promise<CachedChargePayload>>();
+
+const chargeHits = new Map<string, { count: number; resetAt: number }>();
+function allowCharge(ip: string): boolean {
+  const now = Date.now();
+  const rec = chargeHits.get(ip);
+  if (!rec || rec.resetAt <= now) {
+    chargeHits.set(ip, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  rec.count += 1;
+  return rec.count <= 15;
+}
+
 export async function POST(req: Request) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
+  if (!allowCharge(ip)) {
+    return NextResponse.json({ error: "Terlalu banyak permintaan pembayaran. Tunggu sebentar ya." }, { status: 429 });
+  }
   try {
     const { booking_id, method } = await req.json().catch(() => ({}));
     if (typeof booking_id !== "string" || !/^GC\d{4}$/.test(booking_id)) {
@@ -44,23 +74,49 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Harga paket tidak valid." }, { status: 400 });
     }
     const amount = onlinePrice(price, method === "gopay" ? "gopay" : "qris");
+    const cacheKey = `${booking.id}:${method}:${amount}`;
+    const nowMs = Date.now();
+    const cached = activeCharges.get(cacheKey);
+    if (cached && cached.expiresAt > nowMs + 15_000) {
+      return NextResponse.json(cached);
+    }
 
-    const orderId = makeOrderId(booking.id);
-    const charged = await chargeCore({
-      orderId,
-      amount,
-      itemId: paket.id,
-      itemName: paket.name,
-      customerName: booking.player_name,
-      customerEmail: booking.customer_email,
-      method,
-      callbackUrl: `${new URL(req.url).origin}/booking/${booking.id}`,
-      expiryMinutes: minutesLeft,
-    });
-    // Same-origin download link for the QR (Midtrans' image has no CORS), see /api/midtrans/qr.
-    const qr = charged.qrImageUrl ? parseQrUrl(charged.qrImageUrl) : null;
-    const qrDownloadUrl = qr ? `/api/midtrans/qr?kind=${qr.kind}&tx=${qr.tx}&booking=${booking.id}` : null;
-    return NextResponse.json({ order_id: orderId, method, amount, qrDownloadUrl, ...charged });
+    let pending = inflightCharges.get(cacheKey);
+    if (!pending) {
+      pending = (async () => {
+        const orderId = makeOrderId(booking.id);
+        const charged = await chargeCore({
+          orderId,
+          amount,
+          itemId: paket.id,
+          itemName: paket.name,
+          customerName: booking.player_name,
+          customerEmail: booking.customer_email,
+          method,
+          callbackUrl: `${new URL(req.url).origin}/booking/${booking.id}`,
+          expiryMinutes: minutesLeft,
+        });
+        const qr = charged.qrImageUrl ? parseQrUrl(charged.qrImageUrl) : null;
+        const qrDownloadUrl = qr ? `/api/midtrans/qr?kind=${qr.kind}&tx=${qr.tx}&booking=${booking.id}` : null;
+        const payload: CachedChargePayload = {
+          order_id: orderId,
+          method,
+          amount,
+          qrDownloadUrl,
+          qrImageUrl: charged.qrImageUrl,
+          deeplinkUrl: charged.deeplinkUrl,
+          expiresAt: expiresAt ?? nowMs + minutesLeft * 60_000,
+        };
+        activeCharges.set(cacheKey, payload);
+        return payload;
+      })().finally(() => {
+        inflightCharges.delete(cacheKey);
+      });
+      inflightCharges.set(cacheKey, pending);
+    }
+
+    const result = await pending;
+    return NextResponse.json(result);
   } catch (err) {
     console.error("[Midtrans Charge] Error:", err);
     return NextResponse.json({ error: "Gagal membuka pembayaran online. Coba lagi atau bayar tunai ke OP." }, { status: 502 });

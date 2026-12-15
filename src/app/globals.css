@@ -1,23 +1,143 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --color-nvidia-green: #76b900;
-  --color-nvidia-dark: #5a8d00;
-  --color-nvidia-pale: #bff230;
-  
-  --color-surface-dark: #000000;
-  --color-surface-soft: #1a1a1a;
-  
-  --color-hairline: #5e5e5e;
-  --color-hairline-soft: #333333;
-  
-  --color-warning: #df6500;
-  --color-error: #e52020;
+:root {
+  /* Tokyo Light (default, seragam dengan gcnet/ui/theme.slint) */
+  --gc-bg: #eeeff4;
+  --gc-panel: #fbfbfd;
+  --gc-soft: #e3e5ee;
+  --gc-hover: #d8dce8;
+  --gc-line: #d5d8e4;
+  --gc-line-focus: #b4bcd0;
+  --gc-ink: #343b58;
+  --gc-muted: #565c78;
+  --gc-rail: #e3e5ee;
+  --gc-rail-ink: #343b58;
+  --gc-accent: #34548a;
+  --gc-accent-hover: #294370;
+  --gc-accent-pale: #5e82c4;
+  --gc-on-accent: #ffffff;
+  --gc-marka: #f0b400;
+  --gc-red: #b3341f;
+  --gc-red-soft: #f2e3e2;
+  --gc-prepay: #4e7a3f;
+  --gc-prepay-fill: #e6ebe6;
+  --gc-postpay: #c58a1a;
+  --gc-postpay-fill: #f4ede1;
+  --gc-periwinkle: #a9c4fb;
+  --gc-sky: #a8dcf5;
+  --gc-blush: #f0cde0;
+}
+
+html.dark {
+  /* Tokyo Night (opsional lewat tombol tema) */
+  --gc-bg: #1a1b26;
+  --gc-panel: #24283b;
+  --gc-soft: #2f3449;
+  --gc-hover: #363c54;
+  --gc-line: #3b4261;
+  --gc-line-focus: #545c7e;
+  --gc-ink: #c0caf5;
+  --gc-muted: #9aa5ce;
+  --gc-rail: #16161e;
+  --gc-rail-ink: #a9b1d6;
+  --gc-accent: #7aa2f7;
+  --gc-accent-hover: #5e89e6;
+  --gc-accent-pale: #9cc8f7;
+  --gc-on-accent: #16161e;
+  --gc-marka: #e0af68;
+  --gc-red: #f7768e;
+  --gc-red-soft: #4a364a;
+  --gc-prepay: #9ece6a;
+  --gc-prepay-fill: #3a4643;
+  --gc-postpay: #e0af68;
+  --gc-postpay-fill: #464043;
+  --gc-periwinkle: #a9c4fb;
+  --gc-sky: #a8dcf5;
+  --gc-blush: #f0cde0;
+}
+
+@theme inline {
+  /* Token baru seragam gcnet */
+  --color-gc-bg: var(--gc-bg);
+  --color-gc-panel: var(--gc-panel);
+  --color-gc-soft: var(--gc-soft);
+  --color-gc-hover: var(--gc-hover);
+  --color-gc-line: var(--gc-line);
+  --color-gc-line-focus: var(--gc-line-focus);
+  --color-gc-ink: var(--gc-ink);
+  --color-gc-muted: var(--gc-muted);
+  --color-gc-rail: var(--gc-rail);
+  --color-gc-rail-ink: var(--gc-rail-ink);
+  --color-gc-accent: var(--gc-accent);
+  --color-gc-accent-hover: var(--gc-accent-hover);
+  --color-gc-accent-pale: var(--gc-accent-pale);
+  --color-gc-on-accent: var(--gc-on-accent);
+  --color-gc-marka: var(--gc-marka);
+  --color-gc-red: var(--gc-red);
+  --color-gc-red-soft: var(--gc-red-soft);
+  --color-gc-prepay: var(--gc-prepay);
+  --color-gc-prepay-fill: var(--gc-prepay-fill);
+  --color-gc-postpay: var(--gc-postpay);
+  --color-gc-postpay-fill: var(--gc-postpay-fill);
+  --color-gc-periwinkle: var(--gc-periwinkle);
+  --color-gc-sky: var(--gc-sky);
+  --color-gc-blush: var(--gc-blush);
+
+  /* Alias kompatibilitas token lama -> otomatis ikut Tokyo Light / Night */
+  --color-nvidia-green: var(--gc-accent);
+  --color-nvidia-dark: var(--gc-accent-hover);
+  --color-nvidia-pale: var(--gc-accent-pale);
+
+  --color-surface-dark: var(--gc-bg);
+  --color-surface-card: var(--gc-panel);
+  --color-surface-soft: var(--gc-soft);
+  --color-surface-hover: var(--gc-hover);
+
+  --color-hairline: var(--gc-line);
+  --color-hairline-soft: var(--gc-soft);
+  --color-hairline-focus: var(--gc-line-focus);
+
+  --color-warning: var(--gc-postpay);
+  --color-error: var(--gc-red);
+
+  --font-sans: var(--font-sans), "Nunito", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gc-marka);
+  outline-offset: 2px;
 }
 
 body {
-  font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  @apply bg-surface-dark text-white antialiased selection:bg-nvidia-green/30 selection:text-white;
+  font-family: var(--font-sans), "Nunito", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--gc-bg);
+  color: var(--gc-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body ::selection {
+  background-color: color-mix(in srgb, var(--gc-accent) 24%, transparent);
+  color: var(--gc-ink);
+}
+
+/* Crisp SVG & HiDPI Raster rendering (anti-jaggies) */
+img[src^="/gcnet/"] {
+  image-rendering: auto;
+  shape-rendering: geometricPrecision;
+}
+
+.gc-icon-mask {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 
 /* Universal Clickable Elements: Pointer Cursor & Interactive State */
@@ -44,90 +164,103 @@ input:disabled {
 
 @layer utilities {
   .nvidia-card {
-    @apply bg-surface-dark border border-hairline relative rounded-xl overflow-hidden;
+    background-color: var(--gc-panel);
+    border: 1px solid var(--gc-line);
+    color: var(--gc-ink);
+    @apply relative rounded-xl overflow-hidden;
   }
-  
+
   .nvidia-corner {
-    @apply absolute top-0 left-0 w-[10px] h-[10px] bg-nvidia-green z-10;
+    background-color: var(--gc-accent);
+    @apply absolute top-0 left-0 w-[10px] h-[10px] z-10;
   }
 
   .nvidia-button {
-    @apply bg-nvidia-green text-black font-bold px-4 py-2 sm:px-5 sm:py-2.5 h-9 sm:h-10 text-xs sm:text-sm rounded-lg transition-all hover:bg-nvidia-dark inline-flex items-center justify-center tracking-tight active:scale-95;
+    background-color: var(--gc-accent);
+    color: var(--gc-on-accent);
+    @apply font-bold px-4 py-2 sm:px-5 sm:py-2.5 h-9 sm:h-10 text-xs sm:text-sm rounded-lg transition-all inline-flex items-center justify-center tracking-tight active:scale-95;
+  }
+  .nvidia-button:hover {
+    background-color: var(--gc-accent-hover);
   }
 
   .nvidia-outline {
-    @apply bg-transparent text-white font-bold px-4 py-2 sm:px-5 sm:py-2.5 h-9 sm:h-10 text-xs sm:text-sm rounded-lg border border-white/20 transition-all hover:bg-white hover:text-black inline-flex items-center justify-center tracking-tight active:scale-95;
+    background-color: var(--gc-panel);
+    color: var(--gc-ink);
+    border: 1px solid var(--gc-line);
+    @apply font-bold px-4 py-2 sm:px-5 sm:py-2.5 h-9 sm:h-10 text-xs sm:text-sm rounded-lg transition-all inline-flex items-center justify-center tracking-tight active:scale-95;
+  }
+  .nvidia-outline:hover {
+    background-color: var(--gc-soft);
+    border-color: var(--gc-line-focus);
+  }
+
+  .tactical-input {
+    background-color: var(--gc-panel);
+    border: 1px solid var(--gc-line);
+    color: var(--gc-ink);
+    @apply w-full h-10 px-3 rounded-lg text-base sm:text-sm transition-colors disabled:opacity-50;
+  }
+  .tactical-input::placeholder {
+    color: var(--gc-muted);
+  }
+  .tactical-input:hover {
+    border-color: var(--gc-line-focus);
+  }
+  .tactical-input:focus {
+    outline: none;
+    border-color: var(--gc-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gc-accent) 25%, transparent);
   }
 }
 
 /* Minimal Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #333;
-  border-radius: 2px;
+  background: var(--gc-line);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #76b900;
+  background: var(--gc-accent);
 }
 
 /* High-Affordance Visible Scrollbar for Cards */
 .custom-card-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) rgba(255, 255, 255, 0.05);
+  scrollbar-color: var(--gc-line-focus) transparent;
 }
 .custom-card-scrollbar::-webkit-scrollbar {
   width: 6px;
 }
 .custom-card-scrollbar::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04);
+  background: transparent;
   border-radius: 9999px;
   margin: 4px 0;
 }
 .custom-card-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--gc-line-focus);
   border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  transition: all 0.2s ease;
 }
 .custom-card-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+  background: var(--gc-accent);
 }
 
-/* Immersive Scanline Effect */
-.scanlines {
-  background: linear-gradient(
-    to bottom,
-    rgba(255,255,255,0),
-    rgba(255,255,255,0) 50%,
-    rgba(0,0,0,0.2) 50%,
-    rgba(0,0,0,0.2)
-  );
-  background-size: 100% 4px;
-  position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  pointer-events: none;
-  z-index: 50;
-}
-
-/* ── Performance: CSS Animations (replacing JS intervals) ── */
-
-/* Floating animation for carousel cards */
+/* ── Performance: CSS Animations ── */
 @keyframes card-float {
-  0%, 100% { transform: translateY(-8px); }
-  50% { transform: translateY(8px); }
+  0%, 100% { transform: translateY(-6px); }
+  50% { transform: translateY(6px); }
 }
 .animate-card-float {
   animation: card-float 4s ease-in-out infinite;
   will-change: transform;
 }
 
-/* Spec card micro-float with variable delay via --float-delay */
 @keyframes spec-float {
   0%, 100% { transform: translateY(-4px); }
   50% { transform: translateY(4px); }
@@ -138,36 +271,43 @@ input:disabled {
   will-change: transform;
 }
 
-/* Holographic scan line sweep */
 @keyframes holo-scan {
-  0% { top: -10%; }
-  100% { top: 110%; }
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(1100%); }
 }
 .animate-holo-scan {
   animation: holo-scan var(--scan-duration, 1.5s) linear infinite;
   animation-delay: var(--scan-delay, 0s);
-  will-change: top;
+  will-change: transform;
 }
 
-/* Game icon ping-pong pulse (replaces JS setInterval pingPong) */
 @keyframes game-ping {
-  0%, 100% { opacity: 0.6; transform: scale(1) translateY(0); }
-  50% { opacity: 1; transform: scale(1.1) translateY(-16px); }
+  0%, 100% { opacity: 0.65; transform: scale(1) translateY(0); }
+  50% { opacity: 1; transform: scale(1.08) translateY(-12px); }
 }
 .animate-game-ping {
   animation: game-ping 3s ease-in-out infinite;
 }
 
-/* GPU compositing hint for heavy transform elements */
 .gpu-layer {
   will-change: transform, opacity;
 }
 
-/* Shimmer beam animation for progress bars */
 @keyframes shimmer {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(200%); }
 }
 .animate-shimmer {
   animation: shimmer 2.4s infinite ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-float,
+  .animate-spec-float,
+  .animate-holo-scan,
+  .animate-game-ping,
+  .animate-shimmer {
+    animation: none !important;
+    transform: none !important;
+  }
 }

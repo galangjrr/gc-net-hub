@@ -93,24 +93,63 @@ export function getAdminSession(req: Request): AdminSession | null {
 }
 
 /**
- * Hashing password staff dengan HMAC-SHA256
+ * Timing-safe string comparison helper
  */
-export function hashStaffPassword(password: string): string {
-  return crypto.createHmac("sha256", SESSION_SECRET).update(password.trim()).digest("hex");
+export function safeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 /**
- * Memverifikasi kecocokan Master Passkey Owner dengan crypto timingSafeEqual
+ * Hashing password staff dengan scrypt + random salt per akun
+ * Format: scrypt$<saltHex>$<derivedHex>
+ */
+export function hashStaffPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password.trim(), salt, 64).toString("hex");
+  return `scrypt$${salt}$${derived}`;
+}
+
+/**
+ * Verifikasi password staff (mendukung scrypt baru dan legacy HMAC-SHA256 hex)
+ * Mengembalikan { valid, needsRehash } agar legacy hash bisa di-upgrade otomatis saat login.
+ */
+export function verifyStaffPassword(password: string, storedHash: string | null | undefined): { valid: boolean; needsRehash: boolean } {
+  const clean = (password || "").trim();
+  if (!clean || !storedHash || typeof storedHash !== "string") {
+    return { valid: false, needsRehash: false };
+  }
+
+  if (storedHash.startsWith("scrypt$")) {
+    const parts = storedHash.split("$");
+    if (parts.length !== 3 || !parts[1] || !parts[2]) {
+      return { valid: false, needsRehash: false };
+    }
+    const derived = crypto.scryptSync(clean, parts[1], 64).toString("hex");
+    return { valid: safeStringEqual(derived, parts[2]), needsRehash: false };
+  }
+
+  // Backward compatibility untuk hash lama HMAC-SHA256 (64 char hex)
+  if (/^[0-9a-f]{64}$/i.test(storedHash)) {
+    const legacyHash = crypto.createHmac("sha256", SESSION_SECRET).update(clean).digest("hex");
+    const valid = safeStringEqual(legacyHash, storedHash.toLowerCase());
+    return { valid, needsRehash: valid };
+  }
+
+  return { valid: false, needsRehash: false };
+}
+
+/**
+ * Memverifikasi kecocokan Master Passkey Owner dengan crypto timingSafeEqual (fail-closed)
  */
 export function verifyOwnerPasskey(passkey: string): boolean {
-  const master = process.env.OWNER_PASSKEY || process.env.ADMIN_PASSWORD || "gcnetowner1975";
+  const master = (process.env.OWNER_PASSKEY || process.env.ADMIN_PASSWORD || "").trim();
   const cleanInput = (passkey || "").trim();
-  if (!cleanInput) return false;
+  if (!master || !cleanInput) return false;
 
-  const inputBuf = Buffer.from(cleanInput);
-  const masterBuf = Buffer.from(master.trim());
-  if (inputBuf.length !== masterBuf.length) return false;
-  return crypto.timingSafeEqual(inputBuf, masterBuf);
+  return safeStringEqual(cleanInput, master);
 }
 
 /**

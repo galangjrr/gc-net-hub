@@ -13,7 +13,35 @@ import { createSnapTransaction, makeOrderId } from "@/lib/midtrans";
 import { unpaidExpiresAt } from "@/lib/booking-rules";
 import { onlinePrice, PAY_CHANNELS, type PayChannel } from "@/lib/paket";
 
+type CachedSnapPayload = {
+  token: string;
+  order_id: string;
+  amount: number;
+  channel: PayChannel;
+  expiresAt: number;
+};
+
+// Idempotency cache & in-flight lock per booking+channel so retries reuse the same Snap order token
+const activeSnaps = new Map<string, CachedSnapPayload>();
+const inflightSnaps = new Map<string, Promise<CachedSnapPayload>>();
+
+const snapHits = new Map<string, { count: number; resetAt: number }>();
+function allowSnap(ip: string): boolean {
+  const now = Date.now();
+  const rec = snapHits.get(ip);
+  if (!rec || rec.resetAt <= now) {
+    snapHits.set(ip, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  rec.count += 1;
+  return rec.count <= 15;
+}
+
 export async function POST(req: Request) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
+  if (!allowSnap(ip)) {
+    return NextResponse.json({ error: "Terlalu banyak permintaan pembayaran. Tunggu sebentar ya." }, { status: 429 });
+  }
   try {
     const { booking_id, channel } = await req.json().catch(() => ({}));
     if (typeof booking_id !== "string" || !/^GC\d{4}$/.test(booking_id)) {
@@ -45,20 +73,45 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Harga paket tidak valid." }, { status: 400 });
     }
     const amount = onlinePrice(price, payChannel);
+    const cacheKey = `${booking.id}:${payChannel}:${amount}`;
+    const nowMs = Date.now();
+    const cached = activeSnaps.get(cacheKey);
+    if (cached && cached.expiresAt > nowMs + 15_000) {
+      return NextResponse.json(cached);
+    }
 
-    const orderId = makeOrderId(booking.id);
-    const snap = await createSnapTransaction({
-      orderId,
-      amount,
-      itemId: paket.id,
-      itemName: paket.name,
-      customerName: booking.player_name,
-      customerEmail: booking.customer_email,
-      finishUrl: `${new URL(req.url).origin}/booking/${booking.id}`,
-      expiryMinutes: minutesLeft,
-      enabledPayment: payChannel === "qris" ? "other_qris" : "gopay",
-    });
-    return NextResponse.json({ token: snap.token, order_id: orderId, amount, channel: payChannel });
+    let pending = inflightSnaps.get(cacheKey);
+    if (!pending) {
+      pending = (async () => {
+        const orderId = makeOrderId(booking.id);
+        const snap = await createSnapTransaction({
+          orderId,
+          amount,
+          itemId: paket.id,
+          itemName: paket.name,
+          customerName: booking.player_name,
+          customerEmail: booking.customer_email,
+          finishUrl: `${new URL(req.url).origin}/booking/${booking.id}`,
+          expiryMinutes: minutesLeft,
+          enabledPayment: payChannel === "qris" ? "other_qris" : "gopay",
+        });
+        const payload: CachedSnapPayload = {
+          token: snap.token,
+          order_id: orderId,
+          amount,
+          channel: payChannel,
+          expiresAt: expiresAt ?? nowMs + minutesLeft * 60_000,
+        };
+        activeSnaps.set(cacheKey, payload);
+        return payload;
+      })().finally(() => {
+        inflightSnaps.delete(cacheKey);
+      });
+      inflightSnaps.set(cacheKey, pending);
+    }
+
+    const result = await pending;
+    return NextResponse.json(result);
   } catch (err) {
     console.error("[Midtrans Snap] Error:", err);
     return NextResponse.json({ error: "Gagal membuka pembayaran online. Coba lagi atau bayar tunai ke OP." }, { status: 502 });

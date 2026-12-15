@@ -7,6 +7,7 @@ import useSound from "use-sound";
 import type { DatabaseSchema, Booking, PC, Paket } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import PinGuard from "@/components/PinGuard";
+import GcIcon from "@/components/gc-icon";
 
 export default function DataBookingPage() {
   const [db, setDb] = useState<DatabaseSchema | null>(null);
@@ -65,6 +66,13 @@ export default function DataBookingPage() {
   };
 
   const [openSchedId, setOpenSchedId] = useState<string | null>(null);
+  const pendingMutationsRef = useRef(0);
+  const mutationEpochRef = useRef(0);
+
+  const beginMutation = () => {
+    pendingMutationsRef.current += 1;
+    mutationEpochRef.current += 1;
+  };
 
   useEffect(() => {
     if (!openSchedId) return;
@@ -89,7 +97,7 @@ export default function DataBookingPage() {
       } catch (_) {}
     }
 
-    const prevDb = db;
+    beginMutation();
     // Optimistic UI update: langsung render di tabel 0ms tanpa nunggu network
     setDb(prev => {
       if (!prev) return prev;
@@ -126,13 +134,11 @@ export default function DataBookingPage() {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData?.error || "Gagal mengubah jadwal booking");
       }
-      await loadData();
     } catch (err: any) {
-      setDb(prevDb);
       alert(err?.message || "Gagal mengubah jadwal booking.");
-      await loadData();
     } finally {
       setLoadingId(null);
+      endMutation();
     }
   };
   const [isAlarmPlaying, setIsAlarmPlaying] = useState(false);
@@ -173,15 +179,20 @@ export default function DataBookingPage() {
     fixed_end_time?: string | null;
     is_custom?: boolean;
   }) => {
-    if (pkg.id.startsWith("custom-")) {
-      const mins = pkg.duration_minutes || Math.floor((pkg.price / 4000) * 60);
+    const formatMinutes = (mins: number) => {
       const h = Math.floor(mins / 60);
       const m = mins % 60;
-      const dur = h > 0 && m > 0 ? `${h} Jam ${m} Menit` : h > 0 ? `${h} Jam` : `${mins} Menit`;
+      if (h > 0 && m > 0) return `${h} Jam ${m} Menit`;
+      if (h > 0) return `${h} Jam`;
+      return `${mins} Menit`;
+    };
+
+    if (pkg.id.startsWith("custom-")) {
+      const mins = pkg.duration_minutes || Math.floor((pkg.price / 4000) * 60);
       return {
-        displayName: `Paket Pas Rp ${pkg.price.toLocaleString('id-ID')}`,
+        displayName: `Custom Rp ${pkg.price.toLocaleString('id-ID')}`,
         category: 'uang_pas' as const,
-        duration: dur,
+        duration: formatMinutes(mins),
         order: 999
       };
     }
@@ -201,29 +212,19 @@ export default function DataBookingPage() {
       return {
         displayName: pkg.name,
         category: 'jam' as const,
-        duration: `${h} Jam`,
+        duration: null as string | null,
         order: h
       };
     }
 
-    let slangName = pkg.name;
-    if (pkg.price === 3000) slangName = 'Paket Kilat';
-    else if (pkg.price === 5000) slangName = 'Paket Goceng';
-    else if (pkg.price === 6000) slangName = 'Paket Santai';
-    else if (pkg.price === 7000) slangName = 'Paket Puas';
-    else if (pkg.price === 9000) slangName = 'Paket Seru';
-    else if (pkg.price === 10000) slangName = 'Paket Ceban';
-    else if (pkg.price === 15000) slangName = 'Paket Marathon';
-
     const mins = pkg.duration_minutes || Math.round((pkg.price / 4000) * 60);
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    const dur = h > 0 && m > 0 ? `${h} Jam ${m} Menit` : h > 0 ? `${h} Jam` : `${mins} Menit`;
+    const dur = formatMinutes(mins);
+    const sameAsName = pkg.name.trim().toLowerCase() === dur.trim().toLowerCase();
 
     return {
-      displayName: slangName,
+      displayName: pkg.name,
       category: 'uang_pas' as const,
-      duration: dur,
+      duration: sameAsName ? null : dur,
       order: pkg.price
     };
   };
@@ -328,14 +329,19 @@ export default function DataBookingPage() {
   useEffect(() => { dbRef.current = db; }, [db]);
   const loadSeq = useRef(0);
 
-  const loadData = async () => {
+  const loadData = async (opts?: { force?: boolean } | unknown) => {
+    const force = Boolean(opts && typeof opts === 'object' && 'force' in opts && (opts as { force?: boolean }).force);
+    // Skip background poll / realtime refetch while a local mutation is in-flight
+    if (!force && pendingMutationsRef.current > 0) return;
+
     const seq = ++loadSeq.current;
+    const epoch = mutationEpochRef.current;
     try {
       const res = await fetch("/api/data", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        // a newer load started meanwhile (poll vs after-action re-sync): drop this stale response
-        if (seq !== loadSeq.current) return;
+        // Drop stale response if a newer load OR any local mutation started while this fetch was in-flight
+        if (seq !== loadSeq.current || epoch !== mutationEpochRef.current || pendingMutationsRef.current > 0) return;
         setDb(data);
 
         // Sound effect on new pending booking
@@ -351,10 +357,19 @@ export default function DataBookingPage() {
     } catch (_) {}
   };
 
+  const endMutation = () => {
+    pendingMutationsRef.current = Math.max(0, pendingMutationsRef.current - 1);
+    if (pendingMutationsRef.current === 0) {
+      void loadData({ force: true });
+    }
+  };
+
   useEffect(() => {
     loadData();
     // bookings are not readable with the public key (no realtime on them), so new bookings arrive through this poll
-    const interval = setInterval(loadData, 10000);
+    const interval = setInterval(() => {
+      void loadData();
+    }, 10000);
 
     // Fast 1-second ticker to check countdown expiry and trigger 10s buzzer alarm
     const timerTicker = setInterval(() => {
@@ -374,14 +389,20 @@ export default function DataBookingPage() {
       });
     }, 1000);
 
+    let realtimeTimer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase
       .channel('public:gc-booking-admin')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pcs' }, () => {
-        loadData();
+        if (pendingMutationsRef.current > 0) return;
+        if (realtimeTimer) clearTimeout(realtimeTimer);
+        realtimeTimer = setTimeout(() => {
+          void loadData();
+        }, 250);
       })
       .subscribe();
 
     return () => {
+      if (realtimeTimer) clearTimeout(realtimeTimer);
       supabase.removeChannel(channel);
       clearInterval(interval);
       clearInterval(timerTicker);
@@ -390,7 +411,7 @@ export default function DataBookingPage() {
 
   const executeAction = async (id: string, action: 'approve' | 'reject' | 'complete' | 'mark_paid', reason = '') => {
     setLoadingId(id);
-    const prevDb = db;
+    beginMutation();
 
     // Optimistic UI Update: 0ms latency update in React memory
     if (action === 'complete' || action === 'reject') {
@@ -433,13 +454,11 @@ export default function DataBookingPage() {
         body: JSON.stringify({ action, reason })
       });
       if (!res.ok) throw new Error("Gagal memproses aksi");
-      // Background silent re-sync
-      loadData();
     } catch (err) {
-      setDb(prevDb);
       alert("Gagal memproses aksi. Perubahan dikembalikan.");
     } finally {
       setLoadingId(null);
+      endMutation();
     }
   };
 
@@ -471,12 +490,19 @@ export default function DataBookingPage() {
         onConfirm: () => executeAction(id, 'mark_paid')
       });
     } else if (action === 'approve') {
+      const targetBooking = db?.bookings?.find(x => x.id === id);
+      const alreadyPaid = targetBooking?.payment_status === 'paid';
+      const paidOnline = alreadyPaid && targetBooking?.payment_method === 'online';
       setConfirmState({
         isOpen: true,
-        title: "Verifikasi Booking PC",
+        title: alreadyPaid ? "Konfirmasi Pemain Masuk" : "Verifikasi Bayar & Masuk",
         subtitle: (pcName || "Unit PC").toUpperCase(),
-        description: `Verifikasi pembayaran dan masukkan pemain ${playerName || ''} ke daftar booking terkonfirmasi.`,
-        confirmLabel: "Konfirmasi",
+        description: paidOnline
+          ? `Pembayaran ${playerName || 'pemain'} sudah lunas online${targetBooking?.paid_amount ? ` Rp${Number(targetBooking.paid_amount).toLocaleString('id-ID')}` : ''}. Masukkan ke antrean aktif?`
+          : alreadyPaid
+            ? `Pembayaran ${playerName || 'pemain'} sudah lunas tunai. Masukkan ke antrean aktif sekarang?`
+            : `Pastikan uang tunai dari ${playerName || 'pemain'} sudah diterima sebelum memasukkan ke daftar booking terkonfirmasi.`,
+        confirmLabel: alreadyPaid ? "Konfirmasi Masuk" : "Terima & Konfirmasi",
         confirmVariant: "primary",
         onConfirm: () => executeAction(id, 'approve')
       });
@@ -511,7 +537,7 @@ export default function DataBookingPage() {
       confirmLabel: "Hapus",
       confirmVariant: "danger",
       onConfirm: async () => {
-        const prevDb = db;
+        beginMutation();
         // Optimistic delete: remove instantly from UI
         setDb(prev => prev ? ({
           ...prev,
@@ -522,12 +548,11 @@ export default function DataBookingPage() {
         try {
           const res = await fetch(`/api/bookings/${id}`, { method: "DELETE" });
           if (!res.ok) throw new Error("Gagal menghapus antrean");
-          loadData();
         } catch (err: any) {
-          setDb(prevDb);
           alert(err?.message || "Gagal menghapus antrean");
         } finally {
           setLoadingId(null);
+          endMutation();
         }
       }
     });
@@ -583,16 +608,43 @@ export default function DataBookingPage() {
       } catch (_) {}
     }
 
-    // Optimistic UI for manual booking: show in table instantly
-    if (!editBookingId) {
-      const tempId = `GC-TEMP-${Date.now().toString().slice(-4)}`;
+    const currentEditId = editBookingId;
+    const nowIso = new Date().toISOString();
+    const tempId = !currentEditId ? `GC-TEMP-${Date.now().toString().slice(-4)}` : null;
+
+    beginMutation();
+    // Optimistic UI for manual booking & edit: show in table instantly
+    if (currentEditId) {
+      setDb(prev => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          bookings: prev.bookings.map(item =>
+            item.id === currentEditId
+              ? {
+                  ...item,
+                  pc_id: finalPcId,
+                  paket_id: finalPaketId,
+                  player_name: finalPlayerName,
+                  booking_type: isSched ? 'slot' : 'queue',
+                  start_time: isSched ? schedIso : null,
+                  scheduled_at: isSched ? schedIso : null,
+                }
+              : item
+          )
+        };
+      });
+    } else if (tempId) {
       const newBooking: Booking = {
         id: tempId,
         pc_id: finalPcId,
         paket_id: finalPaketId,
         player_name: finalPlayerName,
         status: 'active',
-        created_at: new Date().toISOString(),
+        created_at: nowIso,
+        payment_method: 'kasir',
+        payment_status: 'paid',
+        paid_at: nowIso,
         booking_type: isSched ? 'slot' : 'queue',
         start_time: isSched ? schedIso : null,
         scheduled_at: isSched ? schedIso : null,
@@ -621,8 +673,8 @@ export default function DataBookingPage() {
 
     setLoadingId("manual-loading");
     try {
-      if (editBookingId) {
-        const res = await fetch(`/api/bookings/${editBookingId}`, {
+      if (currentEditId) {
+        const res = await fetch(`/api/bookings/${currentEditId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -657,17 +709,40 @@ export default function DataBookingPage() {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData?.error || "Gagal menambah antrean");
         }
+        const createdBooking = await res.json().catch(() => null);
+        if (createdBooking?.id && tempId) {
+          setDb(prev => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              bookings: prev.bookings.map(item => item.id === tempId ? createdBooking : item)
+            };
+          });
+        }
       }
-      await loadData();
     } catch (err: any) {
+      if (tempId) {
+        setDb(prev => prev ? ({
+          ...prev,
+          bookings: prev.bookings.filter(item => item.id !== tempId)
+        }) : prev);
+      }
       alert(err?.message || "Gagal menyimpan antrean.");
-      await loadData();
     } finally {
       setLoadingId(null);
+      endMutation();
     }
   };
 
-  if (!db) return <div className="p-8 tracking-tight text-white/50 uppercase text-xs animate-pulse">MEMUAT DATA ANTREAN...</div>;
+  if (!db) {
+    return (
+      <div className="min-h-screen bg-gc-bg p-8 flex items-center justify-center">
+        <div className="text-gc-muted font-mono tracking-wider uppercase text-xs animate-pulse">
+          Memuat data antrean...
+        </div>
+      </div>
+    );
+  }
 
   const allBookings = db.bookings || [];
   const pendingCount = allBookings.filter(b => b.status === "pending").length;
@@ -722,42 +797,42 @@ export default function DataBookingPage() {
     const prevPlayerName = isLayered ? pcDirectBookings[queueIndex - 1]?.player_name : null;
 
     const cardBorderClass = isExpired
-      ? "border-red-500/50 group-hover:border-red-500/80"
+      ? "border-gc-red/60 group-hover:border-gc-red"
       : isWarning
-      ? "border-amber-500/40 group-hover:border-amber-500/70"
+      ? "border-gc-postpay/60 group-hover:border-gc-postpay"
       : isPending
-      ? "border-amber-500/30 group-hover:border-amber-500/50"
-      : "border-white/5 group-hover:border-white/20";
+      ? "border-gc-postpay/45 group-hover:border-gc-postpay/80"
+      : "border-gc-line group-hover:border-gc-line-focus";
 
     return (
       <motion.tr
         key={b.id}
         animate={isExpired ? {
-          backgroundColor: ["rgba(239, 68, 68, 0.08)", "rgba(239, 68, 68, 0.22)", "rgba(239, 68, 68, 0.08)"],
+          opacity: [1, 0.84, 1],
         } : {}}
         transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
-        className={`transition-all shadow-md group ${openSchedId === b.id ? 'relative z-50' : 'relative z-10'} ${
-          isExpired 
-            ? "bg-[#1d1214]" 
-            : isWarning 
-            ? "bg-[#1c1712] hover:bg-[#231b14]" 
+        className={`transition-all shadow-sm group ${openSchedId === b.id ? 'relative z-50' : 'relative z-10'} ${
+          isExpired
+            ? "bg-gc-red-soft/80"
+            : isWarning
+            ? "bg-gc-postpay-fill/75 hover:bg-gc-postpay-fill"
             : isPending
-            ? "bg-[#14151a] hover:bg-[#181a21]"
-            : "bg-[#111215] hover:bg-[#16171d]"
+            ? "bg-gc-panel hover:bg-gc-soft/60"
+            : "bg-gc-panel hover:bg-gc-soft/60"
         }`}
       >
         {/* 1. TARGET PC */}
         <td className={`py-2.5 xl:py-3 pl-5 pr-3 rounded-l-xl border-y border-l transition ${cardBorderClass}`}>
           <div className="flex flex-col items-start gap-0.5">
             <div className="flex items-center gap-2">
-              <Monitor size={15} className="text-nvidia-green shrink-0" />
-              <span className="font-bold text-xs sm:text-sm text-white tracking-wide">
+              <GcIcon src="/gcnet/icons/nav/nav-komputer.svg" size={16} className="text-gc-accent shrink-0" />
+              <span className="font-bold text-xs sm:text-sm text-gc-ink tracking-wide">
                 {(pc?.name || b.pc_id).toUpperCase()}
               </span>
             </div>
             {isLayered && (
-              <span className="text-[11px] font-semibold text-zinc-300 inline-flex items-center gap-1">
-                <Clock size={11} className="shrink-0 text-zinc-400" />
+              <span className="text-[11px] font-semibold text-gc-muted inline-flex items-center gap-1">
+                <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={11} className="shrink-0 text-gc-muted" />
                 Antre setelah {prevPlayerName}
               </span>
             )}
@@ -767,15 +842,15 @@ export default function DataBookingPage() {
         {/* 2. PAKET & TARIF */}
         <td className={`py-2.5 xl:py-3 px-3 border-y transition ${cardBorderClass}`}>
           <div className="flex flex-col">
-            <span className="font-bold text-white text-xs tracking-tight flex items-center gap-1.5">
+            <span className="font-bold text-gc-ink text-xs tracking-tight flex items-center gap-1.5">
               <span>{pkgTitle}</span>
               {pkg?.fixed_start_time && (
-                <span className="text-[10px] text-white px-1.5 py-0.2 rounded bg-white/10 border border-white/20 font-mono">
+                <span className="text-[10px] text-gc-accent px-1.5 py-0.5 rounded bg-gc-accent/10 border border-gc-accent/25 font-mono tabular-nums">
                   {pkg.fixed_start_time} - {pkg.fixed_end_time}
                 </span>
               )}
             </span>
-            <span className="text-xs font-bold tabular-nums mt-0.5 text-zinc-300">
+            <span className="text-xs font-mono font-bold tabular-nums mt-0.5 text-gc-accent">
               Rp {resolvedPrice.toLocaleString("id-ID")}
             </span>
           </div>
@@ -784,15 +859,15 @@ export default function DataBookingPage() {
         {/* 3. PEMAIN */}
         <td className={`py-2.5 xl:py-3 px-3 border-y transition ${cardBorderClass}`}>
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md border flex items-center justify-center text-white text-xs font-bold shrink-0 bg-surface-soft border-hairline/60">
+            <div className="w-6 h-6 rounded-md border flex items-center justify-center text-gc-ink text-xs font-bold shrink-0 bg-gc-soft border-gc-line">
               {b.player_name.slice(0, 1).toUpperCase()}
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="font-bold text-white text-xs xl:text-sm leading-tight truncate">
+              <span className="font-bold text-gc-ink text-xs xl:text-sm leading-tight truncate">
                 {b.player_name}
               </span>
               {b.member_id && (
-                <span className="text-[10px] text-nvidia-green font-semibold uppercase tracking-wider">
+                <span className="text-[10px] text-gc-accent font-bold uppercase tracking-wider">
                   Member
                 </span>
               )}
@@ -802,25 +877,35 @@ export default function DataBookingPage() {
 
         {/* 4. STATUS BOOKING */}
         <td className={`py-2.5 xl:py-3 px-3 border-y transition ${cardBorderClass}`}>
-          <div className="flex flex-col gap-0.5 items-start">
+          <div className="flex flex-col gap-1 items-start">
             {isPending ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold tracking-wide">
-                <Clock size={11} className="animate-spin" /> Menunggu Konfirmasi
-              </span>
+              b.payment_status === 'paid' ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gc-prepay-fill border border-gc-prepay/35 text-gc-prepay text-[11px] font-bold tracking-wide">
+                  <Check size={11} /> {b.payment_method === 'online' ? 'Lunas Online' : 'Lunas Tunai'}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gc-postpay-fill border border-gc-postpay/35 text-gc-postpay text-[11px] font-bold tracking-wide">
+                  <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={11} /> Belum Bayar
+                </span>
+              )
             ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 border border-white/20 text-white text-[11px] font-bold tracking-wide">
-                <Hourglass size={11} /> Menunggu Giliran
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gc-soft border border-gc-line text-gc-ink text-[11px] font-bold tracking-wide">
+                <Hourglass size={11} className="text-gc-accent" /> Menunggu Giliran
               </span>
             )}
-            <span className="text-[11px] text-zinc-400 pl-0.5 font-medium">
-              {b.payment_status !== 'paid' ? 'Belum Bayar, tunggu di kasir' : b.payment_method === 'online' ? 'Lunas Online' : 'Lunas Tunai'}
+            <span className="text-[11px] text-gc-muted pl-0.5 font-medium font-mono tabular-nums">
+              {b.payment_status !== 'paid'
+                ? 'Bayar di kasir'
+                : b.payment_method === 'online'
+                  ? (b.paid_amount ? `Masuk Rp${Number(b.paid_amount).toLocaleString('id-ID')}` : 'Lunas Online')
+                  : 'Kasir'}
             </span>
           </div>
         </td>
 
         {/* 5. WAKTU BOOKING */}
-        <td className={`py-2.5 xl:py-3 px-3 border-y transition text-xs font-bold tabular-nums text-zinc-300 ${cardBorderClass}`}>
-          {new Date(b.created_at).toLocaleTimeString("id-ID", { hour: '2-digit', minute: '2-digit' })} <span className="text-zinc-400 text-[11px] font-normal">WIB</span>
+        <td className={`py-2.5 xl:py-3 px-3 border-y transition text-xs font-mono font-bold tabular-nums text-gc-ink ${cardBorderClass}`}>
+          {new Date(b.created_at).toLocaleTimeString("id-ID", { hour: '2-digit', minute: '2-digit' })} <span className="text-gc-muted text-[11px] font-normal">WIB</span>
         </td>
 
         {/* 6. JAM MAIN (1-KLIK INSTAN POPOVER) */}
@@ -839,22 +924,22 @@ export default function DataBookingPage() {
               }}
               className={`px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer ${
                 isSched
-                  ? "bg-white/10 hover:bg-white/20 border-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.06)]"
-                  : "bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-white/60 hover:text-white"
+                  ? "bg-gc-accent/10 hover:bg-gc-accent/15 border-gc-accent/35 text-gc-accent"
+                  : "bg-gc-soft hover:bg-gc-hover border-gc-line text-gc-muted hover:text-gc-ink"
               }`}
               title="Klik untuk langsung ganti jadwal main"
             >
               {isSched ? (
                 <>
-                  <Clock size={11} className="text-zinc-400 shrink-0" />
+                  <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={12} className="text-gc-accent shrink-0" />
                   <span className="tabular-nums font-mono text-[11px]">{getScheduleDisplay(b, db)}</span>
-                  <ChevronDown size={10} className="opacity-60 shrink-0" />
+                  <ChevronDown size={10} className="opacity-70 shrink-0" />
                 </>
               ) : (
                 <>
-                  <Zap size={11} className="text-nvidia-green shrink-0" />
+                  <Zap size={11} className="text-gc-accent shrink-0" />
                   <span>Langsung</span>
-                  <ChevronDown size={10} className="opacity-40 shrink-0" />
+                  <ChevronDown size={10} className="opacity-60 shrink-0" />
                 </>
               )}
             </button>
@@ -863,14 +948,14 @@ export default function DataBookingPage() {
             {openSchedId === b.id && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute left-0 top-full mt-2 z-[100] w-64 bg-[#121318] border border-white/15 rounded-xl p-3 shadow-[0_20px_50px_rgba(0,0,0,0.95)] space-y-2.5 text-left animate-in fade-in zoom-in-95 duration-100"
+                className="absolute left-0 top-full mt-2 z-[100] w-64 bg-gc-panel border border-gc-line rounded-xl p-3 shadow-xl space-y-2.5 text-left animate-in fade-in zoom-in-95 duration-100"
               >
-                <div className="flex items-center justify-between text-xs font-bold text-white/50 uppercase tracking-wider">
+                <div className="flex items-center justify-between text-xs font-bold text-gc-muted uppercase tracking-wider">
                   <span>Atur Jam Main</span>
                   <button
                     type="button"
                     onClick={() => setOpenSchedId(null)}
-                    className="p-1 text-white/40 hover:text-white rounded-md transition"
+                    className="p-1 text-gc-muted hover:text-gc-ink hover:bg-gc-soft rounded-md transition"
                   >
                     <X size={13} />
                   </button>
@@ -882,19 +967,19 @@ export default function DataBookingPage() {
                     onClick={() => handleQuickApplySchedule(b, false, null)}
                     className={`w-full py-1.5 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-between ${
                       !isSched
-                        ? "bg-nvidia-green text-black shadow-sm"
-                        : "bg-white/[0.04] hover:bg-white/[0.08] text-white/80 border border-white/5"
+                        ? "bg-gc-accent text-gc-on-accent shadow-sm"
+                        : "bg-gc-soft hover:bg-gc-hover text-gc-ink border border-gc-line"
                     }`}
                   >
                     <span className="flex items-center gap-1.5">
-                      <Zap size={12} className={!isSched ? "text-black" : "text-nvidia-green"} />
+                      <Zap size={12} className={!isSched ? "text-gc-on-accent" : "text-gc-accent"} />
                       <span>Langsung Main</span>
                     </span>
-                    {!isSched && <Check size={12} className="text-black" />}
+                    {!isSched && <Check size={12} className="text-gc-on-accent" />}
                   </button>
 
-                  <div className="pt-2 border-t border-white/[0.08] space-y-1.5">
-                    <label className="text-[11px] font-semibold text-white/60 block">
+                  <div className="pt-2 border-t border-gc-line space-y-1.5">
+                    <label className="text-[11px] font-semibold text-gc-muted block">
                       Jadwal Jam Main
                     </label>
                     <div className="flex items-center gap-2">
@@ -907,14 +992,14 @@ export default function DataBookingPage() {
                             handleQuickApplySchedule(b, true, popoverTime);
                           }
                         }}
-                        className="flex-1 bg-[#181920] border border-white/15 focus:border-nvidia-green text-white font-mono text-xs font-bold px-2.5 py-1.5 rounded-lg outline-none transition"
+                        className="flex-1 bg-gc-soft border border-gc-line focus:border-gc-accent text-gc-ink font-mono tabular-nums text-xs font-bold px-2.5 py-1.5 rounded-lg outline-none transition"
                       />
                       <button
                         type="button"
                         onClick={() => {
                           if (popoverTime) handleQuickApplySchedule(b, true, popoverTime);
                         }}
-                        className="px-3 py-1.5 bg-nvidia-green hover:bg-[#88d600] text-black text-xs font-bold rounded-lg transition shadow-sm cursor-pointer"
+                        className="px-3 py-1.5 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-xs font-bold rounded-lg transition shadow-sm cursor-pointer"
                       >
                         Simpan
                       </button>
@@ -935,22 +1020,22 @@ export default function DataBookingPage() {
                   <button
                     disabled={loadingId === b.id}
                     onClick={() => handleAction(b.id, 'mark_paid', b.player_name)}
-                    className="h-8 px-2.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 text-xs font-bold rounded-lg transition inline-flex items-center gap-1.5"
+                    className="h-8 px-2.5 bg-gc-postpay-fill hover:bg-gc-postpay/20 border border-gc-postpay/40 text-gc-postpay text-xs font-bold rounded-lg transition inline-flex items-center gap-1.5"
                   >
                     <Banknote size={13} /> Terima Bayar
                   </button>
                 )}
                 <button
                   disabled={loadingId === b.id}
-                  onClick={() => handleAction(b.id, 'approve')}
-                  className="h-8 px-3 bg-nvidia-green hover:bg-[#88d600] text-black font-bold text-xs rounded-lg transition shadow-sm flex items-center gap-1.5"
+                  onClick={() => handleAction(b.id, 'approve', b.player_name, pc?.name || b.pc_id)}
+                  className="h-8 px-3 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold text-xs rounded-lg transition shadow-sm flex items-center gap-1.5"
                 >
-                  <Check size={13} /> Konfirmasi
+                  <Check size={13} /> {b.payment_status === 'paid' ? 'Konfirmasi Masuk' : 'Konfirmasi'}
                 </button>
                 <button
                   disabled={loadingId === b.id}
                   onClick={() => handleAction(b.id, 'reject')}
-                  className="h-8 px-2.5 bg-error/10 hover:bg-error/20 text-error border border-error/30 rounded-lg text-xs font-semibold transition"
+                  className="h-8 px-2.5 bg-gc-red-soft hover:bg-gc-red text-gc-red hover:text-white border border-gc-red/30 rounded-lg text-xs font-semibold transition"
                 >
                   Batal
                 </button>
@@ -959,7 +1044,7 @@ export default function DataBookingPage() {
               <>
                 <button
                   onClick={() => handleEditClick(b)}
-                  className="w-8 h-8 flex items-center justify-center bg-surface-soft hover:bg-white/10 text-white/60 hover:text-white border border-hairline/60 rounded-lg transition"
+                  className="w-8 h-8 flex items-center justify-center bg-gc-soft hover:bg-gc-hover text-gc-muted hover:text-gc-ink border border-gc-line rounded-lg transition"
                   title="Ubah Data Booking"
                 >
                   <Pencil size={13} />
@@ -968,7 +1053,7 @@ export default function DataBookingPage() {
                 <button
                   disabled={loadingId === b.id}
                   onClick={() => handleDelete(b.id, b.player_name)}
-                  className="w-8 h-8 flex items-center justify-center bg-surface-soft hover:bg-error/20 text-white/60 hover:text-error border border-hairline/60 rounded-lg transition"
+                  className="w-8 h-8 flex items-center justify-center bg-gc-soft hover:bg-gc-red-soft text-gc-muted hover:text-gc-red border border-gc-line hover:border-gc-red/35 rounded-lg transition"
                   title="Hapus Antrean"
                 >
                   <Trash2 size={13} />
@@ -977,10 +1062,10 @@ export default function DataBookingPage() {
                 {isLayered ? (
                   <button
                     disabled
-                    className="h-8 px-3 font-bold text-xs rounded-lg bg-surface-soft/90 text-white/40 border border-hairline/60 cursor-not-allowed flex items-center gap-1.5 shrink-0 transition"
+                    className="h-8 px-3 font-bold text-xs rounded-lg bg-gc-soft text-gc-muted border border-gc-line opacity-70 cursor-not-allowed flex items-center gap-1.5 shrink-0 transition"
                     title={`Nunggu ${prevPlayerName} mulai main`}
                   >
-                    <Lock size={12} className="shrink-0 text-white/40" />
+                    <Lock size={12} className="shrink-0 text-gc-muted" />
                     Lapis ke {queueIndex + 1}
                   </button>
                 ) : (
@@ -989,11 +1074,11 @@ export default function DataBookingPage() {
                     onClick={() => handleAction(b.id, 'complete', b.player_name, pc?.name)}
                     className={`h-8 px-3.5 font-bold text-xs rounded-lg transition flex items-center gap-1.5 shrink-0 shadow-sm ${
                       isSched
-                        ? "bg-white hover:bg-zinc-200 text-black font-bold shadow-[0_0_15px_rgba(255,255,255,0.2)]"
-                        : "bg-nvidia-green hover:bg-[#88d600] text-black"
+                        ? "bg-gc-panel hover:bg-gc-soft text-gc-accent border border-gc-accent/45"
+                        : "bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent"
                     }`}
                   >
-                    <Play size={12} className={isSched ? "fill-white" : "fill-black"} />
+                    <Play size={12} className="fill-current" />
                     <span>{isSched ? "Mulai Sesi" : "Tandai Masuk"}</span>
                   </button>
                 )}
@@ -1028,33 +1113,35 @@ export default function DataBookingPage() {
     return (
       <div
         key={b.id}
-        className={`bg-surface border p-3 sm:p-3.5 rounded-xl shadow-lg relative overflow-hidden space-y-2.5 ${
-          isPending 
-            ? "border-amber-500/40" 
-            : isExpired 
-            ? "border-red-500/60 shadow-[0_0_20px_rgba(239,68,68,0.2)]" 
-            : isWarning 
-            ? "border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.2)]" 
-            : "border-hairline"
+        className={`bg-gc-panel border p-3 sm:p-3.5 rounded-xl shadow-sm relative overflow-hidden space-y-2.5 ${
+          isPending
+            ? "border-gc-postpay/50"
+            : isExpired
+            ? "border-gc-red/60 bg-gc-red-soft/50"
+            : isWarning
+            ? "border-gc-postpay/60 bg-gc-postpay-fill/50"
+            : "border-gc-line"
         }`}
       >
         {/* Top Bar - High Visibility PC & Status */}
-        <div className="flex items-center justify-between gap-2 pb-1 border-b border-hairline/60">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-nvidia-green/15 border-nvidia-green/50 shadow-[0_0_12px_rgba(118,185,0,0.15)]">
-            <Monitor size={14} className="text-nvidia-green stroke-[2.5]" />
-            <span className="font-bold text-xs sm:text-sm text-white tracking-wider">
+        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-gc-line">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-gc-accent/10 border-gc-accent/35">
+            <GcIcon src="/gcnet/icons/nav/nav-komputer.svg" size={14} className="text-gc-accent" />
+            <span className="font-bold text-xs sm:text-sm text-gc-ink tracking-wider">
               {(pc?.name || b.pc_id).toUpperCase()}
             </span>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold uppercase tracking-wider ${b.payment_status === 'paid' ? 'bg-nvidia-green/15 text-nvidia-green border border-nvidia-green/30' : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'}`}>
-              {b.payment_status === 'paid' ? 'LUNAS' : 'BELUM BAYAR'}
+            <span className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider border ${b.payment_status === 'paid' ? 'bg-gc-prepay-fill text-gc-prepay border-gc-prepay/35' : 'bg-gc-postpay-fill text-gc-postpay border-gc-postpay/35'}`}>
+              {b.payment_status === 'paid' ? (b.payment_method === 'online' ? 'LUNAS ONLINE' : 'LUNAS TUNAI') : 'BELUM BAYAR'}
             </span>
             {isPending ? (
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
-                <Clock size={10} className="animate-spin" /> Verifikasi
-              </span>
+              b.payment_status !== 'paid' ? (
+                <span className="px-2 py-0.5 rounded-full bg-gc-postpay-fill border border-gc-postpay/40 text-gc-postpay text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
+                  <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={10} /> Kasir
+                </span>
+              ) : null
             ) : (
               <div className="relative sched-popover-container">
                 <button
@@ -1068,29 +1155,29 @@ export default function DataBookingPage() {
                       setPopoverTime(getDefaultScheduleTime(b));
                     }
                   }}
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1 transition active:scale-95 ${
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1 transition active:scale-95 border ${
                     isSched
-                      ? "bg-white/10 border border-white/20 text-white"
-                      : "bg-surface-soft border border-hairline/60 text-white/60"
+                      ? "bg-gc-accent/10 border-gc-accent/35 text-gc-accent"
+                      : "bg-gc-soft border-gc-line text-gc-muted"
                   }`}
                   title="Atur Jam Main"
                 >
-                  {isSched ? <Clock size={10} className="text-zinc-400" /> : <Zap size={10} className="text-nvidia-green" />}
-                  <span>{isSched ? getScheduleDisplay(b, db) : "Langsung"}</span>
-                  <ChevronDown size={9} className="opacity-50 ml-0.5" />
+                  {isSched ? <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={10} className="text-gc-accent" /> : <Zap size={10} className="text-gc-accent" />}
+                  <span className={isSched ? "font-mono tabular-nums" : ""}>{isSched ? getScheduleDisplay(b, db) : "Langsung"}</span>
+                  <ChevronDown size={9} className="opacity-60 ml-0.5" />
                 </button>
 
                 {openSchedId === b.id && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-full mt-2 z-50 w-60 bg-[#121318] border border-white/15 rounded-xl p-2.5 shadow-2xl space-y-2 text-left animate-in fade-in zoom-in-95 duration-100"
+                    className="absolute right-0 top-full mt-2 z-50 w-60 bg-gc-panel border border-gc-line rounded-xl p-2.5 shadow-xl space-y-2 text-left animate-in fade-in zoom-in-95 duration-100"
                   >
-                    <div className="flex items-center justify-between text-[11px] font-bold text-white/50 uppercase tracking-wider">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-gc-muted uppercase tracking-wider">
                       <span>Set Jam Main</span>
                       <button
                         type="button"
                         onClick={() => setOpenSchedId(null)}
-                        className="p-1 text-white/40 hover:text-white"
+                        className="p-1 text-gc-muted hover:text-gc-ink"
                       >
                         <X size={12} />
                       </button>
@@ -1100,7 +1187,7 @@ export default function DataBookingPage() {
                       type="button"
                       onClick={() => handleQuickApplySchedule(b, false, null)}
                       className={`w-full py-1.5 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-between ${
-                        !isSched ? "bg-nvidia-green text-black" : "bg-white/5 text-white/70"
+                        !isSched ? "bg-gc-accent text-gc-on-accent" : "bg-gc-soft text-gc-ink border border-gc-line"
                       }`}
                     >
                       <span className="flex items-center gap-1.5">
@@ -1110,8 +1197,8 @@ export default function DataBookingPage() {
                       {!isSched && <Check size={12} />}
                     </button>
 
-                    <div className="pt-2 border-t border-white/[0.08] space-y-1.5">
-                      <label className="text-[11px] font-semibold text-white/60 block">
+                    <div className="pt-2 border-t border-gc-line space-y-1.5">
+                      <label className="text-[11px] font-semibold text-gc-muted block">
                         Jadwal Jam Main
                       </label>
                       <div className="flex items-center gap-2">
@@ -1124,14 +1211,14 @@ export default function DataBookingPage() {
                               handleQuickApplySchedule(b, true, popoverTime);
                             }
                           }}
-                          className="flex-1 bg-[#181920] border border-white/15 focus:border-nvidia-green text-white font-mono text-xs font-bold px-2.5 py-1.5 rounded-lg outline-none transition"
+                          className="flex-1 bg-gc-soft border border-gc-line focus:border-gc-accent text-gc-ink font-mono tabular-nums text-xs font-bold px-2.5 py-1.5 rounded-lg outline-none transition"
                         />
                         <button
                           type="button"
                           onClick={() => {
                             if (popoverTime) handleQuickApplySchedule(b, true, popoverTime);
                           }}
-                          className="px-3 py-1.5 bg-nvidia-green hover:bg-[#88d600] text-black text-xs font-bold rounded-lg transition shadow-sm cursor-pointer"
+                          className="px-3 py-1.5 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-xs font-bold rounded-lg transition shadow-sm cursor-pointer"
                         >
                           Simpan
                         </button>
@@ -1145,21 +1232,19 @@ export default function DataBookingPage() {
         </div>
 
         {/* Player & Highlighted Paket Box */}
-        <div className="grid grid-cols-2 gap-2 bg-surface-dark p-2.5 sm:p-3 rounded-lg border border-hairline text-xs">
+        <div className="grid grid-cols-2 gap-2 bg-gc-bg p-2.5 sm:p-3 rounded-lg border border-gc-line text-xs">
           <div className="flex flex-col justify-center">
-            <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block mb-1">Pemain & Booking</span>
+            <span className="text-[10px] text-gc-muted font-bold uppercase tracking-wider block mb-1">Pemain & Booking</span>
             <div className="flex items-center gap-2">
-              <div className={`w-5 h-5 rounded border flex items-center justify-center text-[10px] font-bold ${
-                isSched ? "bg-white/[0.04] border-white/20 text-white" : "bg-surface border-hairline text-zinc-200"
-              }`}>
+              <div className="w-5 h-5 rounded border flex items-center justify-center text-[10px] font-bold bg-gc-panel border-gc-line text-gc-ink">
                 {b.player_name.slice(0, 1).toUpperCase()}
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="font-bold text-white text-xs truncate">{b.player_name}</span>
+                <span className="font-bold text-gc-ink text-xs truncate">{b.player_name}</span>
                 {b.member_id && (
-                  <span className="text-[9px] text-nvidia-green font-semibold uppercase tracking-wider">Member</span>
+                  <span className="text-[9px] text-gc-accent font-bold uppercase tracking-wider">Member</span>
                 )}
-                <span className={`text-[11px] font-semibold ${isSched ? "text-white" : "text-nvidia-green"}`}>{pkgTitle}</span>
+                <span className="text-[11px] font-semibold text-gc-accent">{pkgTitle}</span>
               </div>
             </div>
             <button
@@ -1168,24 +1253,24 @@ export default function DataBookingPage() {
                 e.stopPropagation();
                 setOpenSchedId(openSchedId === b.id ? null : b.id);
               }}
-              className={`text-[11px] font-semibold mt-1 flex items-center gap-1 text-left ${isSched ? "text-zinc-300" : "text-zinc-400"}`}
+              className="text-[11px] font-semibold mt-1 flex items-center gap-1 text-left text-gc-muted"
             >
-              {isSched ? <Clock size={10} className="text-zinc-400" /> : <Zap size={10} className="text-nvidia-green" />}
-              <span>Jam Main: {isSched ? getScheduleDisplay(b, db) : "Langsung"}</span>
+              {isSched ? <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={10} className="text-gc-accent" /> : <Zap size={10} className="text-gc-accent" />}
+              <span className={isSched ? "font-mono tabular-nums" : ""}>Jam Main: {isSched ? getScheduleDisplay(b, db) : "Langsung"}</span>
             </button>
           </div>
 
-          <div className="flex flex-col justify-center text-right px-2.5 py-1.5 rounded-lg bg-surface border border-hairline/60">
-            <span className="text-[11px] text-zinc-300 font-bold uppercase tracking-wider flex items-center justify-end gap-1 mb-0.5">
-              <span className={`w-1.5 h-1.5 rounded-full ${isSched ? "bg-white" : "bg-nvidia-green"}`}></span>
+          <div className="flex flex-col justify-center text-right px-2.5 py-1.5 rounded-lg bg-gc-panel border border-gc-line">
+            <span className="text-[11px] text-gc-muted font-bold uppercase tracking-wider flex items-center justify-end gap-1 mb-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-gc-accent"></span>
               {pkgTitle}
             </span>
-            <span className={`font-bold text-sm tabular-nums ${isSched ? "text-white" : "text-nvidia-green"}`}>
+            <span className="font-mono font-bold text-sm tabular-nums text-gc-accent">
               Rp {resolvedPrice.toLocaleString("id-ID")}
             </span>
             {isLayered && (
-              <span className="text-[11px] text-zinc-300 font-semibold flex items-center justify-end gap-1 mt-0.5">
-                <Clock size={9} className="shrink-0" />
+              <span className="text-[11px] text-gc-muted font-semibold flex items-center justify-end gap-1 mt-0.5">
+                <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={9} className="shrink-0" />
                 Antre setelah {prevPlayerName}
               </span>
             )}
@@ -1199,22 +1284,22 @@ export default function DataBookingPage() {
               <button
                 disabled={loadingId === b.id}
                 onClick={() => handleAction(b.id, 'mark_paid', b.player_name)}
-                className="flex-1 h-9 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-lg text-xs font-bold uppercase flex items-center justify-center gap-1"
+                className="flex-1 h-9 bg-gc-postpay-fill border border-gc-postpay/40 text-gc-postpay rounded-lg text-xs font-bold uppercase flex items-center justify-center gap-1"
               >
                 <Banknote size={13} /> Terima Bayar
               </button>
             )}
             <button
               disabled={loadingId === b.id}
-              onClick={() => handleAction(b.id, 'approve')}
-              className="flex-1 h-9 bg-nvidia-green text-black font-bold rounded-lg text-xs uppercase shadow-[0_0_15px_rgba(118,185,0,0.3)] flex items-center justify-center gap-1.5"
+              onClick={() => handleAction(b.id, 'approve', b.player_name, pc?.name || b.pc_id)}
+              className="flex-1 h-9 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold rounded-lg text-xs uppercase flex items-center justify-center gap-1.5"
             >
-              <Check size={13} /> Konfirmasi
+              <Check size={13} /> {b.payment_status === 'paid' ? 'Konfirmasi Masuk' : 'Konfirmasi'}
             </button>
             <button
               disabled={loadingId === b.id}
               onClick={() => handleAction(b.id, 'reject')}
-              className="h-9 px-3 bg-error/10 text-error border border-error/30 rounded-lg text-xs font-bold"
+              className="h-9 px-3 bg-gc-red-soft text-gc-red border border-gc-red/30 rounded-lg text-xs font-bold"
             >
               Batal
             </button>
@@ -1224,14 +1309,14 @@ export default function DataBookingPage() {
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => handleEditClick(b)}
-                className="flex-1 h-8 bg-surface-dark hover:bg-white/10 text-white/70 hover:text-white border border-hairline/60 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                className="flex-1 h-8 bg-gc-soft hover:bg-gc-hover text-gc-ink border border-gc-line rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition"
               >
                 <Pencil size={12} /> Ubah
               </button>
               <button
                 disabled={loadingId === b.id}
                 onClick={() => handleDelete(b.id, b.player_name)}
-                className="flex-1 h-8 bg-surface-dark hover:bg-error/20 text-white/60 hover:text-error border border-hairline/60 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                className="flex-1 h-8 bg-gc-soft hover:bg-gc-red-soft text-gc-muted hover:text-gc-red border border-gc-line hover:border-gc-red/35 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition"
               >
                 <Trash2 size={12} /> Hapus
               </button>
@@ -1240,9 +1325,9 @@ export default function DataBookingPage() {
             {isLayered ? (
               <button
                 disabled
-                className="w-full h-9 font-bold rounded-lg text-xs bg-surface-dark text-white/40 border border-hairline/60 cursor-not-allowed flex items-center justify-center gap-1.5"
+                className="w-full h-9 font-bold rounded-lg text-xs bg-gc-soft text-gc-muted border border-gc-line opacity-70 cursor-not-allowed flex items-center justify-center gap-1.5"
               >
-                <Lock size={12} className="shrink-0 text-white/40" />
+                <Lock size={12} className="shrink-0 text-gc-muted" />
                 Lapis ke {queueIndex + 1} • Nunggu {prevPlayerName}
               </button>
             ) : (
@@ -1251,11 +1336,11 @@ export default function DataBookingPage() {
                 onClick={() => handleAction(b.id, 'complete', b.player_name, pc?.name)}
                 className={`w-full h-9 font-bold rounded-lg text-xs uppercase transition flex items-center justify-center gap-1.5 shadow-sm ${
                   isSched
-                    ? "bg-white hover:bg-zinc-200 text-black font-bold shadow-[0_0_15px_rgba(255,255,255,0.2)]"
-                    : "bg-nvidia-green hover:bg-[#88d600] text-black"
+                    ? "bg-gc-panel hover:bg-gc-soft text-gc-accent border border-gc-accent/45"
+                    : "bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent"
                 }`}
               >
-                <Play size={12} className={isSched ? "fill-white" : "fill-black"} />
+                <Play size={12} className="fill-current" />
                 <span>{isSched ? "Mulai Sesi" : "Tandai Masuk"}</span>
               </button>
             )}
@@ -1267,36 +1352,42 @@ export default function DataBookingPage() {
 
   return (
     <PinGuard>
-      <div className="min-h-screen bg-surface-dark p-3 sm:p-5 md:p-6 pt-14 md:pt-6 text-white space-y-5 pb-28">
+      <div className="min-h-screen bg-gc-bg p-3 sm:p-5 md:p-6 pt-14 md:pt-6 text-gc-ink space-y-5 pb-28">
         <div className="w-full max-w-6xl 2xl:max-w-[1360px] mx-auto space-y-4 sm:space-y-5">
           
           {/* Header Section */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-hairline pb-3 sm:pb-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-gc-line pb-3 sm:pb-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 sm:p-2.5 bg-nvidia-green/10 border border-nvidia-green/30 rounded-lg text-nvidia-green shrink-0">
-                <Database size={22} className="sm:w-6 sm:h-6" />
+              <div className="p-2 sm:p-2.5 bg-gc-accent/10 border border-gc-accent/25 rounded-lg text-gc-accent shrink-0">
+                <GcIcon src="/gcnet/icons/nav/nav-transaksi.svg" size={22} />
               </div>
               <div>
                 <div className="flex items-center gap-2.5">
-                  <h1 className="text-lg sm:text-xl md:text-2xl font-bold uppercase tracking-tight text-white">
+                  <h1 className="text-lg sm:text-xl md:text-2xl font-bold uppercase tracking-tight text-gc-ink">
                     Antrean Booking PC
                   </h1>
                   <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-nvidia-green opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-nvidia-green"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-gc-accent opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-gc-accent"></span>
                   </span>
                 </div>
-                <p className="text-xs text-white/50 tracking-tight mt-0.5">
-                  Pantau antrean booking PC, konfirmasi pembayaran, dan panggil pemain saat giliran main tiba
+                <p className="text-xs text-gc-muted tracking-tight mt-0.5">
+                  Kelola antrean dan konfirmasi masuk PC
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+              <a
+                href="/admin/pembayaran"
+                className="h-9 px-3 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-soft hover:border-gc-line-focus text-xs font-bold text-gc-accent inline-flex items-center gap-1.5 transition"
+              >
+                <Banknote size={14} /> Bukti Bayar
+              </a>
               {isAlarmPlaying && (
                 <button
                   onClick={handleStopAlarm}
-                  className="flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-lg transition animate-bounce shadow-[0_0_15px_rgba(239,68,68,0.5)]"
+                  className="flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-gc-red hover:opacity-90 text-white font-bold text-xs uppercase tracking-wider rounded-lg transition animate-bounce shadow-sm"
                 >
                   <VolumeX size={14} />
                   Matikan Alarm 10 Detik
@@ -1304,7 +1395,7 @@ export default function DataBookingPage() {
               )}
               <button
                 onClick={loadData}
-                className="p-2 bg-surface hover:bg-white/10 border border-hairline rounded-lg text-white/70 hover:text-white transition"
+                className="p-2 bg-gc-panel hover:bg-gc-soft border border-gc-line hover:border-gc-line-focus rounded-lg text-gc-muted hover:text-gc-ink transition"
                 title="Segarkan Data"
               >
                 <RotateCw size={16} />
@@ -1312,7 +1403,7 @@ export default function DataBookingPage() {
             </div>
           </div>
 
-          {/* Action Toolbar: Tambah Booking + Filter Tabs + Category Pills + Search Bar */}
+          {/* Action Toolbar: Tambah Booking + Filter Tabs + Search Bar */}
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               <button
@@ -1325,26 +1416,26 @@ export default function DataBookingPage() {
                   setManualScheduleTime("15:00");
                   setShowManual(true);
                 }}
-                className="flex items-center gap-2 h-9 sm:h-10 px-3.5 sm:px-4 bg-nvidia-green text-black hover:bg-[#88d600] font-bold text-xs uppercase tracking-wider rounded-lg transition shadow-[0_0_15px_rgba(118,185,0,0.25)] shrink-0 active:scale-95"
+                className="flex items-center gap-2 h-9 sm:h-10 px-3.5 sm:px-4 bg-gc-accent text-gc-on-accent hover:bg-gc-accent-hover font-bold text-xs uppercase tracking-wider rounded-lg transition shadow-sm shrink-0 active:scale-95"
               >
                 <Plus size={15} className="stroke-[2.5]" />
                 <span>Tambah Booking</span>
-                <kbd className="hidden sm:inline-block px-1.5 py-0.2 text-[10px] font-mono bg-black/20 text-black/80 rounded border border-black/20">F2</kbd>
+                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-gc-on-accent/15 text-gc-on-accent rounded border border-gc-on-accent/25">F2</kbd>
               </button>
 
               {/* Status Filter Tabs */}
-              <div className="bg-surface border border-hairline/80 p-1 rounded-lg flex items-center gap-1 overflow-x-auto shrink-0 shadow-inner">
+              <div className="bg-gc-panel border border-gc-line p-1 rounded-lg flex items-center gap-1 overflow-x-auto shrink-0">
                 <button
                   onClick={() => setFilterTab('all')}
                   className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-md text-xs font-semibold tracking-wide transition flex items-center gap-1.5 shrink-0 ${
                     filterTab === 'all'
-                      ? "bg-white/10 text-white border border-white/15 shadow-sm"
-                      : "text-white/50 hover:text-white hover:bg-white/5 border border-transparent"
+                      ? "bg-gc-accent text-gc-on-accent shadow-sm"
+                      : "text-gc-muted hover:text-gc-ink hover:bg-gc-soft border border-transparent"
                   }`}
                 >
                   <span>Semua Antrean</span>
-                  <span className={`px-1.5 py-0.2 rounded font-bold text-[10px] ${
-                    filterTab === 'all' ? "bg-white/20 text-white" : "bg-white/5 text-white/40"
+                  <span className={`px-1.5 py-0.5 rounded font-mono font-bold tabular-nums text-[10px] ${
+                    filterTab === 'all' ? "bg-black/15 text-gc-on-accent" : "bg-gc-soft text-gc-muted"
                   }`}>
                     {allBookings.length}
                   </span>
@@ -1353,14 +1444,14 @@ export default function DataBookingPage() {
                   onClick={() => setFilterTab('pending')}
                   className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-md text-xs font-semibold tracking-wide transition flex items-center gap-1.5 shrink-0 ${
                     filterTab === 'pending'
-                      ? "bg-amber-500/15 text-amber-300 border border-amber-500/30 shadow-sm"
-                      : "text-white/50 hover:text-white hover:bg-white/5 border border-transparent"
+                      ? "bg-gc-postpay-fill text-gc-postpay border border-gc-postpay/40 shadow-sm"
+                      : "text-gc-muted hover:text-gc-ink hover:bg-gc-soft border border-transparent"
                   }`}
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full bg-amber-400 ${pendingCount > 0 ? "animate-pulse" : ""}`}></span>
+                  <span className={`w-1.5 h-1.5 rounded-full bg-gc-postpay ${pendingCount > 0 ? "animate-pulse" : ""}`}></span>
                   <span>Menunggu Verifikasi</span>
-                  <span className={`px-1.5 py-0.2 rounded font-bold text-[10px] ${
-                    filterTab === 'pending' ? "bg-amber-400/20 text-amber-300" : "bg-white/5 text-white/40"
+                  <span className={`px-1.5 py-0.5 rounded font-mono font-bold tabular-nums text-[10px] ${
+                    filterTab === 'pending' ? "bg-gc-postpay/20 text-gc-postpay" : "bg-gc-soft text-gc-muted"
                   }`}>
                     {pendingCount}
                   </span>
@@ -1369,14 +1460,14 @@ export default function DataBookingPage() {
                   onClick={() => setFilterTab('active')}
                   className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-md text-xs font-semibold tracking-wide transition flex items-center gap-1.5 shrink-0 ${
                     filterTab === 'active'
-                      ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shadow-sm"
-                      : "text-white/50 hover:text-white hover:bg-white/5 border border-transparent"
+                      ? "bg-gc-prepay-fill text-gc-prepay border border-gc-prepay/40 shadow-sm"
+                      : "text-gc-muted hover:text-gc-ink hover:bg-gc-soft border border-transparent"
                   }`}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-gc-prepay"></span>
                   <span>Antrean Aktif</span>
-                  <span className={`px-1.5 py-0.2 rounded font-bold text-[10px] ${
-                    filterTab === 'active' ? "bg-emerald-400/20 text-emerald-300" : "bg-white/5 text-white/40"
+                  <span className={`px-1.5 py-0.5 rounded font-mono font-bold tabular-nums text-[10px] ${
+                    filterTab === 'active' ? "bg-gc-prepay/20 text-gc-prepay" : "bg-gc-soft text-gc-muted"
                   }`}>
                     {activeCount}
                   </span>
@@ -1391,9 +1482,9 @@ export default function DataBookingPage() {
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Cari pemain atau PC..."
-                className="w-full h-9 sm:h-10 bg-surface border border-hairline px-3 pl-8 sm:pl-9 rounded-lg text-xs text-white placeholder:text-white/40 focus:border-nvidia-green outline-none"
+                className="w-full h-9 sm:h-10 bg-gc-panel border border-gc-line hover:border-gc-line-focus px-3 pl-8 sm:pl-9 rounded-lg text-xs text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none transition"
               />
-              <Search size={14} className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-white/40" />
+              <Search size={14} className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-gc-muted" />
             </div>
           </div>
 
@@ -1401,14 +1492,14 @@ export default function DataBookingPage() {
           <div className="hidden lg:block overflow-visible min-h-[520px] pb-44">
             <table className="w-full min-w-[1020px] text-left text-xs whitespace-nowrap border-separate border-spacing-y-3">
               <thead>
-                <tr className="text-white/40 text-[11px] xl:text-xs uppercase tracking-wider font-bold">
-                  <th className="pb-1 pl-6 pr-4 font-bold text-white/60 w-[20%]">Target PC</th>
-                  <th className="pb-1 px-4 font-bold text-white/60 w-[15%]">Paket / Tarif</th>
-                  <th className="pb-1 px-4 font-bold text-white/60 w-[15%]">Pemain</th>
-                  <th className="pb-1 px-4 font-bold text-white/60 w-[14%]">Status Booking</th>
-                  <th className="pb-1 px-4 font-bold text-white/60 w-[11%]">Waktu Booking</th>
-                  <th className="pb-1 px-4 font-bold text-white/60 w-[12%]">Jam Main</th>
-                  <th className="pb-1 pr-6 pl-4 text-right font-bold text-white/60 w-[13%]">Aksi</th>
+                <tr className="text-gc-muted text-[11px] xl:text-xs uppercase tracking-wider font-bold">
+                  <th className="pb-1 pl-6 pr-4 font-bold text-gc-muted w-[20%]">Target PC</th>
+                  <th className="pb-1 px-4 font-bold text-gc-muted w-[15%]">Paket / Tarif</th>
+                  <th className="pb-1 px-4 font-bold text-gc-muted w-[15%]">Pemain</th>
+                  <th className="pb-1 px-4 font-bold text-gc-muted w-[14%]">Status Booking</th>
+                  <th className="pb-1 px-4 font-bold text-gc-muted w-[11%]">Waktu Booking</th>
+                  <th className="pb-1 px-4 font-bold text-gc-muted w-[12%]">Jam Main</th>
+                  <th className="pb-1 pr-6 pl-4 text-right font-bold text-gc-muted w-[13%]">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -1416,8 +1507,20 @@ export default function DataBookingPage() {
 
                 {filteredBookings.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-16 text-center text-white/30 text-xs uppercase tracking-widest font-bold bg-[#111215] rounded-2xl border border-white/5">
-                      Tidak ada data antrean.
+                    <td colSpan={7} className="py-14 text-center bg-gc-panel rounded-2xl border border-gc-line">
+                      <div className="flex flex-col items-center justify-center gap-3">
+                        <img
+                          src="/gcnet/images/empty/empty-select-pc.png"
+                          alt="Tidak ada data antrean"
+                          width={96}
+                          height={96}
+                          className="w-24 h-24 object-contain"
+                        />
+                        <div className="space-y-1">
+                          <p className="text-sm font-bold text-gc-ink">Belum ada antrean booking</p>
+                          <p className="text-xs text-gc-muted">Tekan F2 atau klik Tambah Booking untuk mencatat pemain baru.</p>
+                        </div>
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -1430,8 +1533,18 @@ export default function DataBookingPage() {
             {filteredBookings.map((b) => renderMobileCard(b))}
 
             {filteredBookings.length === 0 && (
-              <div className="p-8 text-center text-white/30 text-xs uppercase tracking-widest font-bold bg-surface border border-hairline rounded-xl">
-                Tidak ada data antrean.
+              <div className="p-8 text-center bg-gc-panel border border-gc-line rounded-xl flex flex-col items-center justify-center gap-3">
+                <img
+                  src="/gcnet/images/empty/empty-select-pc.png"
+                  alt="Tidak ada data antrean"
+                  width={96}
+                  height={96}
+                  className="w-24 h-24 object-contain"
+                />
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-gc-ink">Belum ada antrean booking</p>
+                  <p className="text-xs text-gc-muted">Klik Tambah Booking untuk mencatat pemain baru.</p>
+                </div>
               </div>
             )}
           </div>
@@ -1445,105 +1558,83 @@ export default function DataBookingPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+              onClick={() => {
+                setShowManual(false);
+                setEditBookingId(null);
+              }}
+              className="fixed inset-0 z-[100] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
             >
               <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-[#0f1013] border border-white/10 w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl shadow-[0_30px_90px_rgba(0,0,0,0.95)] overflow-hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-label={editBookingId ? "Ubah Data Booking" : "Booking Kasir Langsung"}
+                initial={{ scale: 0.97, opacity: 0, y: 8 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.97, opacity: 0, y: 8 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                onClick={e => e.stopPropagation()}
+                className="bg-gc-panel border border-gc-line w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden"
               >
                 {/* Modal Header */}
-                <div className="flex items-center justify-between px-6 sm:px-8 py-5 border-b border-white/[0.08] bg-white/[0.02]">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-2xl bg-nvidia-green/15 border border-nvidia-green/30 flex items-center justify-center text-nvidia-green shrink-0 shadow-[0_0_15px_rgba(118,185,0,0.2)]">
-                      {editBookingId ? <Pencil size={20} /> : <Plus size={20} />}
-                    </div>
-                    <div>
-                      <h2 className="text-base sm:text-lg font-bold uppercase tracking-tight text-white flex items-center gap-2">
-                        {editBookingId ? "Ubah Data Booking" : "Booking Kasir Langsung"}
-                      </h2>
-                      <p className="text-xs text-white/50 mt-0.5">
-                        {editBookingId ? "Perbarui informasi PC dan durasi paket billing" : "Pilih unit PC dan durasi paket billing untuk langsung memulai sesi bermain"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <div className="hidden sm:flex items-center gap-1.5">
-                      <span className="text-[11px] font-mono text-white/40 bg-white/[0.06] border border-white/10 px-2 py-1 rounded-lg">
-                        F2 Buka
-                      </span>
-                      <span className="text-[11px] font-mono text-white/40 bg-white/[0.06] border border-white/10 px-2 py-1 rounded-lg">
-                        Enter Lanjut
-                      </span>
-                      <span className="text-[11px] font-mono text-white/40 bg-white/[0.06] border border-white/10 px-2 py-1 rounded-lg">
-                        ESC Tutup
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowManual(false);
-                        setEditBookingId(null);
-                      }}
-                      className="text-white/40 hover:text-white p-2 rounded-xl hover:bg-white/[0.08] transition"
-                    >
-                      <X size={20} />
-                    </button>
-                  </div>
+                <div className="flex items-center justify-between px-6 py-4 border-b border-gc-line">
+                  <h2 className="text-base font-bold tracking-tight text-gc-ink">
+                    {editBookingId ? "Ubah Booking" : "Booking Kasir"}
+                  </h2>
+                  <button
+                    type="button"
+                    aria-label="Tutup modal"
+                    onClick={() => {
+                      setShowManual(false);
+                      setEditBookingId(null);
+                    }}
+                    className="text-gc-muted hover:text-gc-ink p-1.5 rounded-lg hover:bg-gc-soft transition focus-visible:outline-2 focus-visible:outline-gc-marka focus-visible:outline-offset-2"
+                  >
+                    <X size={18} />
+                  </button>
                 </div>
 
                 {/* Modal Body */}
-                <div className="p-4 sm:p-6 overflow-y-auto space-y-4 custom-scrollbar">
-                  {/* Baris 1: Nama Pemain & Unit PC (2 Kolom Lebar) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                <div className="px-6 py-5 overflow-y-auto space-y-5 custom-scrollbar">
+                  {/* Baris 1: Nama Pemain, Unit PC, & Waktu Mulai */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Nama Pemain */}
                     <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-xs font-bold text-white/70 uppercase tracking-wider flex items-center gap-1.5">
-                          <User size={13} className="text-nvidia-green" />
-                          1. Nama Pemain
-                        </label>
-                        <span className="text-[10px] text-white/40 font-mono">Enter auto-ID</span>
-                      </div>
-                      <div className="relative">
-                        <input
-                          ref={playerInputRef}
-                          type="text"
-                          value={manualData.playerName}
-                          onChange={e => setManualData({ ...manualData, playerName: e.target.value })}
-                          onKeyDown={e => {
-                            if (e.key === "Enter" || e.key === "Tab") {
-                              e.preventDefault();
-                              if (!manualData.playerName.trim()) {
-                                const nextNum = getNextUserNum();
-                                setManualData(prev => ({ ...prev, playerName: `User ${nextNum}` }));
-                              }
-                              setTimeout(() => {
-                                pcInputRef.current?.focus();
-                              }, 10);
+                      <label className="block text-[11px] font-bold text-gc-muted uppercase tracking-[0.06em] mb-2">
+                        Nama Pemain
+                      </label>
+                      <input
+                        ref={playerInputRef}
+                        type="text"
+                        value={manualData.playerName}
+                        onChange={e => setManualData({ ...manualData, playerName: e.target.value })}
+                        onKeyDown={e => {
+                          if (e.key === "Enter" || e.key === "Tab") {
+                            e.preventDefault();
+                            if (!manualData.playerName.trim()) {
+                              const nextNum = getNextUserNum();
+                              setManualData(prev => ({ ...prev, playerName: `User ${nextNum}` }));
                             }
-                          }}
-                          placeholder={`Contoh User ${getNextUserNum()} atau lewati langsung`}
-                          className="w-full h-9 sm:h-10 bg-[#15161a] border border-white/10 px-3.5 rounded-lg text-xs sm:text-sm text-white placeholder:text-white/35 focus:border-nvidia-green focus:ring-1 focus:ring-nvidia-green/30 outline-none transition"
-                        />
-                      </div>
+                            setTimeout(() => {
+                              pcInputRef.current?.focus();
+                            }, 10);
+                          }
+                        }}
+                        placeholder={`Kosongkan untuk User ${getNextUserNum()}`}
+                        className="w-full h-10 bg-gc-soft border border-gc-line hover:border-gc-line-focus px-3 rounded-lg text-base sm:text-sm text-gc-ink placeholder:text-gc-muted focus-visible:outline-none focus-visible:border-gc-accent focus-visible:ring-2 focus-visible:ring-gc-accent/25 transition"
+                      />
                     </div>
 
                     {/* Unit PC */}
                     <div className="relative">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-xs font-bold text-white/70 uppercase tracking-wider flex items-center gap-1.5">
-                          <Monitor size={13} className="text-nvidia-green" />
-                          2. Pilih Unit PC
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="text-[11px] font-bold text-gc-muted uppercase tracking-[0.06em]">
+                          Unit PC
                         </label>
-                        {manualData.pcId ? (
-                          <span className="text-[11px] text-nvidia-green font-semibold flex items-center gap-1">
+                        {manualData.pcId && (
+                          <span className="text-[11px] text-gc-accent font-semibold flex items-center gap-1">
                             <CheckCircle2 size={12} />
-                            PC: {manualData.searchPc}
+                            {manualData.searchPc}
                           </span>
-                        ) : (
-                          <span className="text-[10px] text-white/40 font-mono">Ketik nama unit</span>
                         )}
                       </div>
                       <input
@@ -1577,11 +1668,11 @@ export default function DataBookingPage() {
                           }
                         }}
                         onFocus={() => setShowPcList(true)}
-                        placeholder="Ketik nama PC contoh MOYA atau TOM..."
-                        className="w-full h-9 sm:h-10 bg-[#15161a] border border-white/10 px-3.5 rounded-lg text-xs sm:text-sm text-white placeholder:text-white/35 focus:border-nvidia-green focus:ring-1 focus:ring-nvidia-green/30 outline-none transition"
+                        placeholder="Ketik nama PC..."
+                        className="w-full h-10 bg-gc-soft border border-gc-line hover:border-gc-line-focus px-3 rounded-lg text-base sm:text-sm text-gc-ink placeholder:text-gc-muted focus-visible:outline-none focus-visible:border-gc-accent focus-visible:ring-2 focus-visible:ring-gc-accent/25 transition"
                       />
                       {showPcList && (
-                        <div className="absolute z-[150] left-0 right-0 top-full mt-1.5 bg-[#191a20] border border-white/15 max-h-52 overflow-y-auto rounded-xl shadow-2xl divide-y divide-white/[0.06] custom-scrollbar">
+                        <div className="absolute z-[150] left-0 right-0 top-full mt-1.5 bg-gc-panel border border-gc-line max-h-52 overflow-y-auto rounded-xl shadow-xl divide-y divide-gc-line custom-scrollbar">
                           {db?.pcs?.filter(p => p.name.toLowerCase().includes(manualData.searchPc.toLowerCase()) || p.id.toLowerCase().includes(manualData.searchPc.toLowerCase())).map(pc => {
                             const isOccupied = pc.status === "occupied" || (pc.expected_empty_time && new Date(pc.expected_empty_time).getTime() > Date.now());
                             const isSelected = manualData.pcId === pc.id || manualData.searchPc.toLowerCase() === pc.name.toLowerCase();
@@ -1594,19 +1685,16 @@ export default function DataBookingPage() {
                                   setShowPcList(false);
                                   paketInputRef.current?.focus();
                                 }}
-                                className={`w-full text-left px-3.5 py-2 text-xs flex items-center justify-between transition hover:bg-white/[0.08] ${
-                                  isSelected ? "bg-nvidia-green/20 text-nvidia-green font-bold" : "text-white"
+                                className={`w-full text-left px-3.5 py-2.5 text-xs flex items-center justify-between transition hover:bg-gc-soft ${
+                                  isSelected ? "bg-gc-accent/10 text-gc-accent font-bold" : "text-gc-ink"
                                 }`}
                               >
-                                <div className="flex items-center gap-2.5">
-                                  <span className="font-bold text-xs sm:text-sm">{pc.name}</span>
-                                  <span className={`text-[10px] px-2 py-0.2 rounded font-semibold ${
-                                    isOccupied ? "bg-amber-500/20 text-amber-300 border border-amber-500/30" : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                  }`}>
-                                    {isOccupied ? "Sedang Main" : "Kosong"}
-                                  </span>
-                                </div>
-                                <span className="text-[10px] text-white/40 uppercase font-mono">Pilih (Enter ↵)</span>
+                                <span className="font-semibold text-sm">{pc.name}</span>
+                                <span className={`text-[11px] px-2 py-0.5 rounded font-semibold ${
+                                  isOccupied ? "bg-gc-postpay-fill text-gc-postpay" : "bg-gc-prepay-fill text-gc-prepay"
+                                }`}>
+                                  {isOccupied ? "Dipakai" : "Kosong"}
+                                </span>
                               </button>
                             );
                           })}
@@ -1615,53 +1703,39 @@ export default function DataBookingPage() {
                     </div>
                   </div>
 
-                  {/* Waktu Mulai Main (Langsung vs Jam Tertentu) */}
+                  {/* Baris 2: Waktu Mulai (ringkas, tanpa card berlapis) */}
                   {(() => {
                     const chosenPkt = db?.pakets?.find(p => p.id === selectedPaket);
                     const isFixedPkt = Boolean(chosenPkt?.fixed_start_time);
 
                     return (
-                      <div className="p-3 sm:p-3.5 rounded-2xl bg-[#14151a] border border-white/[0.08] space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="text-xs font-bold text-white/70 uppercase tracking-wider flex items-center gap-1.5">
-                            <Clock size={14} className="text-nvidia-green" />
-                            <span>Waktu Mulai Main</span>
-                          </label>
-                          {isFixedPkt ? (
-                            <span className="text-[11px] font-bold text-white bg-white/10 border border-white/20 px-2.5 py-0.5 rounded-md flex items-center gap-1.5">
-                              <Moon size={11} /> Jadwal Terkunci Otomatis
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-white/40">
-                              {manualIsScheduled ? `Dijadwalkan jam ${manualScheduleTime} WIB` : "Langsung masuk antrean aktif"}
-                            </span>
-                          )}
-                        </div>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                        <label className="text-[11px] font-bold text-gc-muted uppercase tracking-[0.06em]">
+                          Waktu Mulai
+                        </label>
 
                         {isFixedPkt ? (
-                          <div className="p-3 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <Clock size={14} className="text-zinc-400 shrink-0" />
-                              <span>Paket {chosenPkt?.name} berjalan pada jam khusus</span>
-                            </div>
-                            <span className="font-bold tabular-nums text-white bg-white/10 px-2.5 py-1 rounded-lg border border-white/20">
+                          <div className="inline-flex items-center gap-2 text-xs text-gc-ink bg-gc-soft border border-gc-line px-3 py-2 rounded-lg">
+                            <Moon size={13} className="text-gc-muted" />
+                            <span>Jadwal otomatis</span>
+                            <span className="font-mono font-bold tabular-nums text-gc-accent">
                               {chosenPkt?.fixed_start_time} - {chosenPkt?.fixed_end_time} WIB
                             </span>
                           </div>
                         ) : (
-                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                            <div className="grid grid-cols-2 gap-2 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="inline-flex p-1 rounded-lg bg-gc-soft border border-gc-line">
                               <button
                                 type="button"
                                 onClick={() => setManualIsScheduled(false)}
-                                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
+                                className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 ${
                                   !manualIsScheduled
-                                    ? "bg-nvidia-green text-black shadow-sm"
-                                    : "bg-surface border border-hairline text-white/60 hover:text-white"
+                                    ? "bg-gc-accent text-gc-on-accent shadow-sm"
+                                    : "text-gc-muted hover:text-gc-ink border border-transparent"
                                 }`}
                               >
-                                <Zap size={14} />
-                                <span>Langsung Main</span>
+                                <Zap size={13} />
+                                <span>Langsung</span>
                               </button>
                               <button
                                 type="button"
@@ -1669,27 +1743,25 @@ export default function DataBookingPage() {
                                   setManualIsScheduled(true);
                                   if (!manualScheduleTime) setManualScheduleTime(getDefaultScheduleTime());
                                 }}
-                                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
+                                className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 ${
                                   manualIsScheduled
-                                    ? "bg-white text-black shadow-sm"
-                                    : "bg-surface border border-hairline text-white/60 hover:text-white"
+                                    ? "bg-gc-accent text-gc-on-accent shadow-sm"
+                                    : "text-gc-muted hover:text-gc-ink border border-transparent"
                                 }`}
                               >
-                                <Clock size={14} />
+                                <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={13} />
                                 <span>Jam Tertentu</span>
                               </button>
                             </div>
 
                             {manualIsScheduled && (
-                              <div className="flex items-center gap-2">
-                                <label className="text-xs text-white/50 font-medium">Jam:</label>
-                                <input
-                                  type="time"
-                                  value={manualScheduleTime || getDefaultScheduleTime()}
-                                  onChange={e => setManualScheduleTime(e.target.value)}
-                                  className="bg-[#181920] border border-white/15 focus:border-nvidia-green text-white font-mono text-sm font-bold px-3 py-2 rounded-xl outline-none transition"
-                                />
-                              </div>
+                              <input
+                                type="time"
+                                aria-label="Jam mulai"
+                                value={manualScheduleTime || getDefaultScheduleTime()}
+                                onChange={e => setManualScheduleTime(e.target.value)}
+                                className="h-9 bg-gc-soft border border-gc-line focus-visible:outline-none focus-visible:border-gc-accent text-gc-ink font-mono tabular-nums text-sm font-bold px-3 rounded-lg transition"
+                              />
                             )}
                           </div>
                         )}
@@ -1697,18 +1769,16 @@ export default function DataBookingPage() {
                     );
                   })()}
 
-                  {/* Baris 2: Pilihan Paket Billing (Logis, Kompak, Tanpa Redundansi) */}
+                  {/* Baris 3: Pilihan Paket Billing */}
                   {(() => {
                     const query = searchPaket.toLowerCase().trim();
                     const parsedPrice = parseInt(query.replace(/\D/g, '')) || 0;
 
-                    // 1. Process all packages with operational metadata
                     const rawList = (db?.pakets || []).filter(p => !p.is_custom).map(pkg => ({
                       ...pkg,
                       meta: getPaketMeta(pkg)
                     }));
 
-                    // 2. Instant custom price item if typed number >= 3000
                     let customItem: any = null;
                     if (query && parsedPrice >= 3000 && !rawList.some(p => p.price === parsedPrice)) {
                       const calcMins = Math.floor((parsedPrice / 4000) * 60);
@@ -1717,12 +1787,12 @@ export default function DataBookingPage() {
                       const durStr = h > 0 && m > 0 ? `${h} Jam ${m} Menit` : h > 0 ? `${h} Jam` : `${calcMins} Menit`;
                       customItem = {
                         id: `custom-${parsedPrice}`,
-                        name: `Paket Pas Rp ${parsedPrice.toLocaleString('id-ID')}`,
+                        name: `Custom Rp ${parsedPrice.toLocaleString('id-ID')}`,
                         price: parsedPrice,
                         duration_minutes: calcMins,
                         is_custom: true,
                         meta: {
-                          displayName: `Paket Pas Rp ${parsedPrice.toLocaleString('id-ID')}`,
+                          displayName: `Custom Rp ${parsedPrice.toLocaleString('id-ID')}`,
                           category: 'uang_pas' as const,
                           duration: durStr,
                           order: 999
@@ -1730,23 +1800,18 @@ export default function DataBookingPage() {
                       };
                     }
 
-                    // 3. Strict Hierarchy:
-                    // 1. Jam Reguler (sorted 1 Jam -> 2 Jam -> 3 Jam -> 4 Jam -> 5 Jam)
                     const jamGroup = rawList
                       .filter(p => p.meta.category === 'jam')
                       .sort((a, b) => a.meta.order - b.meta.order);
 
-                    // 2. Uang Pas (sorted by price 3k, 5k, 6k, 7k, 9k, 10k, 15k)
                     const uangPasGroup = rawList
                       .filter(p => p.meta.category === 'uang_pas')
                       .sort((a, b) => a.price - b.price);
 
-                    // 3. Spesial & Malam (sorted by price)
                     const spesialGroup = rawList
                       .filter(p => p.meta.category === 'spesial')
                       .sort((a, b) => a.price - b.price);
 
-                    // Filter function for search input
                     const matchesQuery = (item: any) => {
                       if (!query) return true;
                       return (
@@ -1762,14 +1827,12 @@ export default function DataBookingPage() {
                     const filteredUangPas = uangPasGroup.filter(matchesQuery);
                     const filteredSpesial = spesialGroup.filter(matchesQuery);
 
-                    // Master ordered list for keyboard navigation (matches visual hierarchy)
                     const keyboardList: any[] = [];
                     if (customItem) keyboardList.push(customItem);
                     keyboardList.push(...filteredJam);
                     keyboardList.push(...filteredUangPas);
                     keyboardList.push(...filteredSpesial);
 
-                    // Compact Tile Renderer (Zero fluff, zero marketing text, zero redundant capsule)
                     const renderTile = (pkg: any) => {
                       const isSelected = selectedPaket === pkg.id;
                       return (
@@ -1780,29 +1843,25 @@ export default function DataBookingPage() {
                             setSelectedPaket(pkg.id);
                             submitBtnRef.current?.focus();
                           }}
-                          className={`px-3.5 py-2.5 rounded-xl border text-left transition flex items-center justify-between gap-3 ${
+                          className={`px-3.5 py-2.5 rounded-xl border text-left transition flex items-center justify-between gap-3 focus-visible:outline-2 focus-visible:outline-gc-marka focus-visible:outline-offset-1 ${
                             isSelected
-                              ? "bg-nvidia-green/15 border-nvidia-green ring-1 ring-nvidia-green/50 shadow-[0_0_12px_rgba(118,185,0,0.15)]"
-                              : "bg-[#15161a] border-white/[0.08] hover:border-white/20 hover:bg-white/[0.03]"
+                              ? "bg-gc-accent/10 border-gc-accent text-gc-ink"
+                              : "bg-gc-soft/60 border-gc-line hover:border-gc-line-focus hover:bg-gc-hover/60"
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {isSelected ? (
-                              <CheckCircle2 size={16} className="text-nvidia-green shrink-0 drop-shadow-[0_0_6px_rgba(118,185,0,0.8)]" />
-                            ) : (
-                              <span className="w-3.5 h-3.5 rounded-full border border-white/20 shrink-0" />
-                            )}
-                            <div className="min-w-0">
-                              <div className="text-xs font-bold text-white break-words">
-                                {pkg.meta.displayName}
-                              </div>
-                              <div className="text-xs text-zinc-300 font-medium flex items-center gap-1">
-                                <Clock size={12} className="text-zinc-400 shrink-0" />
-                                <span>{pkg.meta.duration}</span>
-                              </div>
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-gc-ink truncate">
+                              {pkg.meta.displayName}
                             </div>
+                            {pkg.meta.duration && (
+                              <div className="text-[11px] text-gc-muted mt-0.5 truncate">
+                                {pkg.meta.duration}
+                              </div>
+                            )}
                           </div>
-                          <div className="text-xs sm:text-sm font-black text-nvidia-green tabular-nums shrink-0">
+                          <div className={`text-sm font-mono font-bold tabular-nums shrink-0 ${
+                            isSelected ? "text-gc-accent" : "text-gc-ink"
+                          }`}>
                             Rp {pkg.price.toLocaleString("id-ID")}
                           </div>
                         </button>
@@ -1810,129 +1869,141 @@ export default function DataBookingPage() {
                     };
 
                     return (
-                      <div className="space-y-3 pt-1">
-                        <div className="flex items-center justify-between gap-2.5">
-                          <label className="text-xs font-bold text-white/70 uppercase tracking-wider flex items-center gap-1.5">
-                            <Clock size={14} className="text-nvidia-green" />
-                            3. Pilihan Paket Billing
+                      <div className="space-y-3 border-t border-gc-line pt-5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                          <label className="text-[11px] font-bold text-gc-muted uppercase tracking-[0.06em]">
+                            Paket Billing
                           </label>
-                          <span className="text-[11px] text-white/40 font-mono hidden sm:inline-block">
-                            Pilih via klik atau panah ↑ ↓ Enter
-                          </span>
+                          <div className="relative w-full sm:w-72">
+                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gc-muted pointer-events-none" />
+                            <input
+                              ref={paketInputRef}
+                              type="text"
+                              value={searchPaket}
+                              onChange={e => {
+                                const val = e.target.value;
+                                setSearchPaket(val);
+                                const q = val.toLowerCase().trim();
+                                if (!q) {
+                                  setSelectedPaket(null);
+                                  return;
+                                }
+                                const parsed = parseInt(q.replace(/\D/g, '')) || 0;
+                                const matches = rawList.filter(p =>
+                                  p.name.toLowerCase().includes(q) ||
+                                  p.meta.displayName.toLowerCase().includes(q) ||
+                                  p.price.toString().includes(q)
+                                );
+
+                                if (matches.length > 0) {
+                                  setSelectedPaket(matches[0].id);
+                                } else if (parsed >= 3000) {
+                                  setSelectedPaket(`custom-${parsed}`);
+                                } else {
+                                  setSelectedPaket(null);
+                                }
+                              }}
+                              onKeyDown={e => {
+                                if (e.key === "ArrowDown") {
+                                  e.preventDefault();
+                                  const idx = keyboardList.findIndex(p => p.id === selectedPaket);
+                                  const nextIdx = idx < 0 ? 0 : Math.min(idx + 1, keyboardList.length - 1);
+                                  if (keyboardList[nextIdx]) {
+                                    setSelectedPaket(keyboardList[nextIdx].id);
+                                  }
+                                } else if (e.key === "ArrowUp") {
+                                  e.preventDefault();
+                                  const idx = keyboardList.findIndex(p => p.id === selectedPaket);
+                                  if (idx > 0) {
+                                    setSelectedPaket(keyboardList[idx - 1].id);
+                                  }
+                                } else if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  // Jika belum ngetik & belum pilih paket, jangan loncat fokus (cegah salah Enter 3x jadi lost)
+                                  if (!selectedPaket && !searchPaket.trim()) {
+                                    return;
+                                  }
+                                  if (!selectedPaket && keyboardList.length > 0) {
+                                    setSelectedPaket(keyboardList[0].id);
+                                  }
+                                  setTimeout(() => {
+                                    if (!manualData.pcId && !manualData.searchPc.trim()) {
+                                      pcInputRef.current?.focus();
+                                    } else {
+                                      submitBtnRef.current?.focus();
+                                    }
+                                  }, 10);
+                                } else if (e.key === "Tab" && !e.shiftKey) {
+                                  if (selectedPaket && (manualData.pcId || manualData.searchPc.trim())) {
+                                    e.preventDefault();
+                                    submitBtnRef.current?.focus();
+                                  }
+                                }
+                              }}
+                              placeholder="Cari paket atau ketik nominal..."
+                              className="w-full h-9 bg-gc-soft border border-gc-line hover:border-gc-line-focus pl-8 pr-8 rounded-lg text-base sm:text-xs text-gc-ink placeholder:text-gc-muted focus-visible:outline-none focus-visible:border-gc-accent focus-visible:ring-2 focus-visible:ring-gc-accent/25 transition"
+                            />
+                            {searchPaket && (
+                              <button
+                                type="button"
+                                aria-label="Hapus pencarian"
+                                onClick={() => setSearchPaket("")}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gc-muted hover:text-gc-ink p-1"
+                              >
+                                <X size={13} />
+                              </button>
+                            )}
+                          </div>
                         </div>
 
-                        {/* Search Bar Input */}
-                        <div className="relative">
-                          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" />
-                          <input
-                            ref={paketInputRef}
-                            type="text"
-                            value={searchPaket}
-                            onChange={e => {
-                              const val = e.target.value;
-                              setSearchPaket(val);
-                              const q = val.toLowerCase().trim();
-                              const parsed = parseInt(q.replace(/\D/g, '')) || 0;
-                              const matches = keyboardList.filter(p => !p.is_custom && (p.name.toLowerCase().includes(q) || p.price.toString().includes(q)));
-
-                              if (matches.length > 0) {
-                                setSelectedPaket(matches[0].id);
-                              } else if (parsed >= 3000) {
-                                setSelectedPaket(`custom-${parsed}`);
-                              }
-                            }}
-                            onKeyDown={e => {
-                              if (e.key === "ArrowDown") {
-                                e.preventDefault();
-                                const idx = keyboardList.findIndex(p => p.id === selectedPaket);
-                                if (idx < keyboardList.length - 1) {
-                                  setSelectedPaket(keyboardList[idx + 1].id);
-                                }
-                              } else if (e.key === "ArrowUp") {
-                                e.preventDefault();
-                                const idx = keyboardList.findIndex(p => p.id === selectedPaket);
-                                if (idx > 0) {
-                                  setSelectedPaket(keyboardList[idx - 1].id);
-                                }
-                              } else if (e.key === "Enter" || e.key === "Tab") {
-                                e.preventDefault();
-                                if (!selectedPaket && keyboardList.length > 0) {
-                                  setSelectedPaket(keyboardList[0].id);
-                                }
-                                setTimeout(() => {
-                                  submitBtnRef.current?.focus();
-                                }, 10);
-                              }
-                            }}
-                            placeholder="Cari paket atau ketik nominal (contoh: 5000, 2 jam, malam, 10000)..."
-                            className="w-full h-9 sm:h-10 bg-[#15161a] border border-white/10 pl-9 pr-8 rounded-lg text-xs sm:text-sm text-white placeholder:text-white/35 focus:border-nvidia-green focus:ring-1 focus:ring-nvidia-green/40 outline-none transition"
-                          />
-                          {searchPaket && (
-                            <button
-                              type="button"
-                              onClick={() => setSearchPaket("")}
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white p-1"
-                            >
-                              <X size={13} />
-                            </button>
-                          )}
-                        </div>
-
-                        {/* List Paket Terkelompok: 1. Jam Reguler -> 2. Uang Pas -> 3. Spesial & Malam */}
-                        <div className="max-h-[300px] overflow-y-auto space-y-3 pr-1.5 custom-scrollbar">
+                        {/* List Paket Terkelompok */}
+                        <div className="max-h-[280px] overflow-y-auto space-y-4 pr-1 custom-scrollbar">
                           {keyboardList.length === 0 ? (
-                            <div className="py-8 text-center bg-white/[0.02] border border-white/[0.06] rounded-xl">
-                              <p className="text-xs text-white/50 font-semibold">Tidak ada paket yang cocok.</p>
-                              <p className="text-[11px] text-white/30 mt-0.5">Ketik nominal uang langsung seperti 5000 atau 10000 untuk paket pas.</p>
+                            <div className="py-8 text-center bg-gc-soft/60 border border-gc-line rounded-xl">
+                              <p className="text-xs text-gc-ink font-medium">Tidak ada paket yang cocok.</p>
+                              <p className="text-[11px] text-gc-muted mt-1">Ketik nominal minimal 3000 untuk buat paket custom.</p>
                             </div>
                           ) : (
                             <>
                               {customItem && (
-                                <div>
-                                  <div className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                                    <Sparkles size={12} className="shrink-0" />
-                                    <span>Paket Uang Pas Kustom</span>
+                                <div className="space-y-2">
+                                  <div className="text-[11px] font-bold text-gc-accent uppercase tracking-[0.06em]">
+                                    Nominal Custom
                                   </div>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                                     {renderTile(customItem)}
                                   </div>
                                 </div>
                               )}
 
                               {filteredJam.length > 0 && (
-                                <div>
-                                  <div className="text-[11px] font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                                    <Clock size={12} className="shrink-0" />
-                                    <span>Jam Reguler</span>
-                                    <span className="text-white/40 font-normal">({filteredJam.length})</span>
+                                <div className="space-y-2">
+                                  <div className="text-[11px] font-bold text-gc-muted uppercase tracking-[0.06em]">
+                                    Reguler
                                   </div>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                                     {filteredJam.map(renderTile)}
                                   </div>
                                 </div>
                               )}
 
                               {filteredUangPas.length > 0 && (
-                                <div>
-                                  <div className="text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                                    <Zap size={12} className="shrink-0" />
-                                    <span>Uang Pas</span>
-                                    <span className="text-white/40 font-normal">({filteredUangPas.length})</span>
+                                <div className="space-y-2">
+                                  <div className="text-[11px] font-bold text-gc-muted uppercase tracking-[0.06em]">
+                                    Uang Pas
                                   </div>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                                     {filteredUangPas.map(renderTile)}
                                   </div>
                                 </div>
                               )}
 
                               {filteredSpesial.length > 0 && (
-                                <div>
-                                  <div className="text-[11px] font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                                    <Moon size={12} className="shrink-0" />
-                                    <span>Spesial & Malam</span>
-                                    <span className="text-white/40 font-normal">({filteredSpesial.length})</span>
+                                <div className="space-y-2">
+                                  <div className="text-[11px] font-bold text-gc-muted uppercase tracking-[0.06em]">
+                                    Paket Spesial
                                   </div>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                                     {filteredSpesial.map(renderTile)}
                                   </div>
                                 </div>
@@ -1945,12 +2016,12 @@ export default function DataBookingPage() {
                   })()}
                 </div>
 
-                {/* Modal Footer / Sticky Summary Bar */}
+                {/* Modal Footer */}
                 {(() => {
                   const selectedPaketObj = (db?.pakets || []).find(p => p.id === selectedPaket) || (
                     selectedPaket?.startsWith("custom-") ? {
                       id: selectedPaket,
-                      name: `Paket Kustom Rp ${parseInt(selectedPaket.replace("custom-", "")).toLocaleString("id-ID")}`,
+                      name: `Custom Rp ${parseInt(selectedPaket.replace("custom-", "")).toLocaleString("id-ID")}`,
                       price: parseInt(selectedPaket.replace("custom-", "")),
                       is_custom: true
                     } : null
@@ -1958,41 +2029,27 @@ export default function DataBookingPage() {
                   const selectedPaketMeta = selectedPaketObj ? getPaketMeta(selectedPaketObj) : null;
 
                   return (
-                    <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-t border-white/[0.08] bg-[#0c0d0f] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      {/* Ringkasan Pilihan */}
+                    <div className="px-6 py-4 border-t border-gc-line bg-gc-soft/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
                         {selectedPaketObj ? (
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-nvidia-green/15 border border-nvidia-green/30 flex items-center justify-center text-nvidia-green shrink-0">
-                              <CheckCircle2 size={16} />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="text-xs sm:text-sm font-bold text-white flex items-center justify-between gap-2 flex-wrap">
-                                <span className="break-words">{selectedPaketMeta?.displayName || selectedPaketObj.name}</span>
-                                <span className="text-nvidia-green font-black tabular-nums shrink-0">
-                                  Rp {selectedPaketObj.price.toLocaleString("id-ID")}
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-zinc-300 font-medium leading-relaxed mt-0.5">
-                                {selectedPaketMeta?.duration} • {
-                                  selectedPaketObj.fixed_start_time
-                                    ? `Sesi ${selectedPaketObj.fixed_start_time} - ${selectedPaketObj.fixed_end_time} WIB`
-                                    : manualIsScheduled
-                                    ? `Mulai Jam ${manualScheduleTime} WIB`
-                                    : 'Langsung Main'
-                                } • PC: <span className="text-white font-semibold">{manualData.searchPc || "Belum dipilih"}</span>
-                              </p>
-                            </div>
+                          <div className="flex items-center gap-3 flex-wrap">
+                            <span className="text-sm font-bold text-gc-ink">
+                              {selectedPaketMeta?.displayName || selectedPaketObj.name}
+                            </span>
+                            <span className="text-sm font-mono font-bold text-gc-accent tabular-nums">
+                              Rp {selectedPaketObj.price.toLocaleString("id-ID")}
+                            </span>
+                            <span className="text-xs text-gc-muted">
+                              {manualData.searchPc ? `PC ${manualData.searchPc}` : "PC belum dipilih"}
+                            </span>
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 text-white/40 text-xs">
-                            <Clock size={15} />
-                            <span>Pilih paket billing di atas atau ketik nominal untuk lanjut</span>
-                          </div>
+                          <span className="text-xs text-gc-muted">
+                            Pilih paket untuk lanjut
+                          </span>
                         )}
                       </div>
 
-                      {/* Tombol Aksi */}
                       <div className="flex items-center gap-2.5 shrink-0">
                         <button
                           type="button"
@@ -2000,9 +2057,9 @@ export default function DataBookingPage() {
                             setShowManual(false);
                             setEditBookingId(null);
                           }}
-                          className="h-9 sm:h-10 px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-xs font-bold uppercase tracking-wider text-white/70 transition"
+                          className="h-10 px-4 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-hover hover:border-gc-line-focus text-xs font-bold text-gc-ink transition active:scale-[0.98]"
                         >
-                          Batal (ESC)
+                          Batal
                         </button>
                         <button
                           ref={submitBtnRef}
@@ -2012,10 +2069,17 @@ export default function DataBookingPage() {
                             if (e.key === "Enter") {
                               e.preventDefault();
                               handleManualSubmit();
+                            } else if (e.key === "Backspace" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+                              e.preventDefault();
+                              paketInputRef.current?.focus();
+                            } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                              e.preventDefault();
+                              setSearchPaket(e.key);
+                              paketInputRef.current?.focus();
                             }
                           }}
                           disabled={loadingId === 'manual-loading' || (!selectedPaket && !manualData.searchPc)}
-                          className="h-9 sm:h-10 px-5 rounded-lg bg-nvidia-green hover:bg-[#88d600] disabled:opacity-40 disabled:hover:bg-nvidia-green text-black font-bold text-xs uppercase tracking-wider transition shadow-[0_0_20px_rgba(118,185,0,0.3)] active:scale-95 flex items-center gap-2"
+                          className="h-10 px-5 rounded-lg bg-gc-accent hover:bg-gc-accent-hover disabled:opacity-40 disabled:hover:bg-gc-accent text-gc-on-accent font-bold text-xs transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gc-marka focus-visible:ring-offset-2 focus-visible:ring-offset-gc-panel flex items-center gap-2"
                         >
                           {loadingId === 'manual-loading' ? (
                             <>
@@ -2023,10 +2087,7 @@ export default function DataBookingPage() {
                               <span>Menyimpan...</span>
                             </>
                           ) : (
-                            <>
-                              <span>{editBookingId ? 'Simpan Perubahan' : 'Simpan & Main'}</span>
-                              <span className="text-[10px] font-mono opacity-70">↵</span>
-                            </>
+                            <span>{editBookingId ? 'Simpan Perubahan' : 'Simpan & Main'}</span>
                           )}
                         </button>
                       </div>
@@ -2046,7 +2107,7 @@ export default function DataBookingPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[130] flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
+              className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
               onClick={closeConfirm}
             >
               <motion.div
@@ -2055,14 +2116,14 @@ export default function DataBookingPage() {
                 exit={{ scale: 0.95, opacity: 0, y: 10 }}
                 transition={{ type: "spring", stiffness: 350, damping: 28 }}
                 onClick={e => e.stopPropagation()}
-                className="bg-[#121316] border border-white/15 rounded-xl p-4 sm:p-5 max-w-[360px] w-full shadow-[0_0_40px_rgba(0,0,0,0.8)] space-y-3"
+                className="bg-gc-panel border border-gc-line rounded-xl p-4 sm:p-5 max-w-[360px] w-full shadow-2xl space-y-3"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5 min-w-0">
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
                       confirmState.confirmVariant === 'danger'
-                        ? 'bg-red-500/15 border border-red-500/30 text-red-400'
-                        : 'bg-nvidia-green/15 border border-nvidia-green/30 text-nvidia-green'
+                        ? 'bg-gc-red-soft border border-gc-red/35 text-gc-red'
+                        : 'bg-gc-accent/10 border border-gc-accent/30 text-gc-accent'
                     }`}>
                       {confirmState.confirmVariant === 'danger' ? (
                         <AlertTriangle size={15} />
@@ -2072,37 +2133,37 @@ export default function DataBookingPage() {
                     </div>
                     <div className="min-w-0">
                       {confirmState.subtitle && (
-                        <span className="text-[9px] font-bold tracking-wider text-nvidia-green uppercase bg-nvidia-green/10 border border-nvidia-green/20 px-2 py-0.5 rounded inline-block mb-1">
+                        <span className="text-[9px] font-bold tracking-wider text-gc-accent uppercase bg-gc-accent/10 border border-gc-accent/25 px-2 py-0.5 rounded inline-block mb-1">
                           {confirmState.subtitle}
                         </span>
                       )}
-                      <h3 className="text-xs sm:text-sm font-bold text-white uppercase tracking-tight leading-snug">
+                      <h3 className="text-xs sm:text-sm font-bold text-gc-ink uppercase tracking-tight leading-snug">
                         {confirmState.title}
                       </h3>
                     </div>
                   </div>
                   <button
                     onClick={closeConfirm}
-                    className="w-6 h-6 rounded-md bg-white/5 hover:bg-white/10 text-white/50 hover:text-white border border-white/10 flex items-center justify-center transition shrink-0"
+                    className="w-6 h-6 rounded-md bg-gc-soft hover:bg-gc-hover text-gc-muted hover:text-gc-ink border border-gc-line flex items-center justify-center transition shrink-0"
                   >
                     <X size={13} />
                   </button>
                 </div>
 
-                <div className="p-2.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-xs text-zinc-300 leading-relaxed">
+                <div className="p-2.5 rounded-lg bg-gc-soft/70 border border-gc-line text-xs text-gc-ink leading-relaxed">
                   {confirmState.description}
                 </div>
 
-                <div className="flex items-center justify-between pt-1.5 border-t border-white/[0.06]">
-                  <div className="flex items-center gap-1.5 text-[9px] text-zinc-400">
-                    <span className="flex items-center gap-1"><kbd className="px-1 py-0.2 bg-white/10 rounded font-semibold text-zinc-300">Enter</kbd> Ya</span>
-                    <span className="flex items-center gap-1"><kbd className="px-1 py-0.2 bg-white/10 rounded font-semibold text-zinc-300">Esc</kbd> Batal</span>
+                <div className="flex items-center justify-between pt-1.5 border-t border-gc-line">
+                  <div className="flex items-center gap-1.5 text-[9px] text-gc-muted">
+                    <span className="flex items-center gap-1"><kbd className="px-1 py-0.5 bg-gc-soft border border-gc-line rounded font-mono font-semibold text-gc-ink">Enter</kbd> Ya</span>
+                    <span className="flex items-center gap-1"><kbd className="px-1 py-0.5 bg-gc-soft border border-gc-line rounded font-mono font-semibold text-gc-ink">Esc</kbd> Batal</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={closeConfirm}
-                      className="h-8 px-3 bg-white/5 border border-white/10 hover:bg-white/10 rounded-lg text-xs font-bold uppercase text-zinc-300 hover:text-white transition"
+                      className="h-8 px-3 bg-gc-soft border border-gc-line hover:bg-gc-hover rounded-lg text-xs font-bold uppercase text-gc-ink transition"
                     >
                       Batal
                     </button>
@@ -2116,8 +2177,8 @@ export default function DataBookingPage() {
                       }}
                       className={`h-8 px-3.5 rounded-lg text-xs font-bold uppercase transition focus:ring-2 focus:outline-none shadow-sm ${
                         confirmState.confirmVariant === 'danger'
-                          ? 'bg-red-600 hover:bg-red-500 text-white focus:ring-red-500/50 shadow-[0_0_12px_rgba(239,68,68,0.3)]'
-                          : 'bg-nvidia-green hover:bg-[#88d600] text-black focus:ring-nvidia-green/50 shadow-[0_0_12px_rgba(118,185,0,0.3)]'
+                          ? 'bg-gc-red hover:opacity-90 text-white focus:ring-gc-red/40'
+                          : 'bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent focus:ring-gc-marka'
                       }`}
                     >
                       {confirmState.confirmLabel}

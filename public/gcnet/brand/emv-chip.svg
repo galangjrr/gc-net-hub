@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 42" width="56" height="42" fill="none">
+  <defs>
+    <linearGradient id="emv-foil" x1="0" y1="0" x2="56" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f9e6b3"/>
+      <stop offset="45%" stop-color="#e7c36a"/>
+      <stop offset="100%" stop-color="#c69838"/>
+    </linearGradient>
+    <linearGradient id="emv-shine" x1="0" y1="0" x2="56" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.25"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="54" height="40" rx="7" fill="url(#emv-foil)" stroke="#a87c24" stroke-width="1.2"/>
+  <rect x="1" y="1" width="54" height="40" rx="7" fill="url(#emv-shine)"/>
+  <!-- EMV Contact Lines -->
+  <path d="M18 1 V41 M38 1 V41 M1 14 H18 M38 14 H55 M1 28 H18 M38 28 H55" stroke="#8f671a" stroke-width="1.15" stroke-opacity="0.72"/>
+  <rect x="18" y="12" width="20" height="18" rx="4" fill="none" stroke="#8f671a" stroke-width="1.15" stroke-opacity="0.72"/>
+</svg>

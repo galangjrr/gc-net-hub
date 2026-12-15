@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="pastelBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5873ad"/>
+      <stop offset="50%" stop-color="#3d4f7c"/>
+      <stop offset="100%" stop-color="#2d3756"/>
+    </linearGradient>
+    <linearGradient id="gradG" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#d7e6ff"/>
+    </linearGradient>
+    <linearGradient id="gradC" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d7e6ff"/>
+      <stop offset="100%" stop-color="#a7d4fa"/>
+    </linearGradient>
+    <radialGradient id="auraGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#a8dcf5" stop-opacity="0.42"/>
+      <stop offset="55%" stop-color="#7ea4e8" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#2d3756" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheenGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#e8f3ff" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="badgeClip">
+      <rect x="16" y="16" width="480" height="480" rx="124" ry="124"/>
+    </clipPath>
+    <style>
+      .aura {
+        transform-origin: 256px 256px;
+        animation: breatheAura 3.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+      }
+      .ring-pulse {
+        stroke-dasharray: 280 1440;
+        animation: orbitRing 5.0s linear infinite;
+      }
+      .gc-group {
+        transform-origin: 256px 270px;
+        animation: floatGC 3.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+      }
+      .ear-left {
+        transform-origin: 126px 156px;
+        animation: wiggleLeft 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      .ear-right {
+        transform-origin: 386px 156px;
+        animation: wiggleRight 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      .sheen-bar {
+        animation: sweepSheen 4.0s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      @keyframes breatheAura {
+        0%, 100% { opacity: 0.4; transform: scale(0.94); }
+        50%      { opacity: 0.9; transform: scale(1.08); }
+      }
+      @keyframes orbitRing {
+        0%   { stroke-dashoffset: 0; }
+        100% { stroke-dashoffset: -1720; }
+      }
+      @keyframes floatGC {
+        0%, 100% { transform: translateY(0px) scale(1); }
+        50%      { transform: translateY(-4px) scale(1.012); }
+      }
+      @keyframes wiggleLeft {
+        0%, 72%, 100% { transform: rotate(0deg); }
+        78%           { transform: rotate(-9deg); }
+        84%           { transform: rotate(4deg); }
+        90%           { transform: rotate(-3deg); }
+      }
+      @keyframes wiggleRight {
+        0%, 76%, 100% { transform: rotate(0deg); }
+        82%           { transform: rotate(9deg); }
+        88%           { transform: rotate(-4deg); }
+        94%           { transform: rotate(3deg); }
+      }
+      @keyframes sweepSheen {
+        0%   { transform: translateX(-420px) skewX(-22deg); opacity: 0; }
+        15%  { opacity: 1; }
+        55%  { transform: translateX(620px) skewX(-22deg); opacity: 0.82; }
+        60%, 100% { transform: translateX(620px) skewX(-22deg); opacity: 0; }
+      }
+    </style>
+  </defs>
+
+  <rect x="16" y="16" width="480" height="480" rx="124" ry="124" fill="url(#pastelBg)" stroke="#8ca8e0" stroke-width="5"/>
+
+  <g clip-path="url(#badgeClip)">
+    <circle class="aura" cx="256" cy="256" r="220" fill="url(#auraGrad)"/>
+
+    <rect x="34" y="34" width="444" height="444" rx="106" ry="106" fill="none" stroke="#c7dcff" stroke-opacity="0.28" stroke-width="2"/>
+    <rect class="ring-pulse" x="34" y="34" width="444" height="444" rx="106" ry="106" fill="none" stroke="#b5e0f7" stroke-width="3.5" stroke-linecap="round"/>
+
+    <g class="gc-group">
+      <!-- Left Soft Cat Ear -->
+      <g class="ear-left" filter="url(#softGlow)">
+        <path fill="url(#gradG)" d="M92,166c-6-34,2-64,18-66c18-2,38,16,54,44C142,158,108,172,92,166z"/>
+        <path fill="#f0cde0" d="M106,152c-4-18,1-32,9-34c9,0,21,10,29,24C130,150,116,156,106,152z"/>
+      </g>
+      <!-- Right Soft Cat Ear -->
+      <g class="ear-right" filter="url(#softGlow)">
+        <path fill="url(#gradC)" d="M420,166c6-34-2-64-18-66c-18-2-38,16-54,44C370,158,404,172,420,166z"/>
+        <path fill="#f0cde0" d="M406,152c4-18-1-32-9-34c-9,0-21,10-29,24C382,150,396,156,406,152z"/>
+      </g>
+      <!-- Soft Rounded Nunito G -->
+      <path fill="url(#gradG)" filter="url(#softGlow)"
+        d="M170.4,377.88c-21.42,0-39.51-4-54.27-12.02c-14.76-8.01-26.05-19.3-33.88-33.88S70.5,300.3,70.5,280.67c0-15.12,2.29-28.71,6.88-40.77c4.59-12.06,11.21-22.45,19.85-31.19c8.64-8.73,19.26-15.34,31.86-19.84c12.6-4.5,26.82-6.75,42.66-6.75c9.72,0,19.44,0.99,29.16,2.97c9.72,1.98,19.08,5.58,28.08,10.8c3.78,2.34,6.34,5.18,7.69,8.5c1.35,3.33,1.71,6.8,1.08,10.4c-0.63,3.6-2.07,6.8-4.32,9.58c-2.25,2.79-5.13,4.64-8.64,5.54c-3.51,0.9-7.52,0.18-12.02-2.16c-5.94-3.24-12.29-5.67-19.04-7.29s-14-2.43-21.73-2.43c-12.78,0-23.45,2.43-32,7.29c-8.55,4.86-14.98,11.93-19.3,21.19c-4.32,9.27-6.48,20.66-6.48,34.16c0,20.34,4.9,35.73,14.71,46.17c9.81,10.44,24.34,15.66,43.6,15.66c6.3,0,12.91-0.67,19.84-2.03c6.93-1.35,13.72-3.1,20.39-5.26l-7.83,17.28v-52.11h-24.3c-5.4,0-9.54-1.35-12.42-4.05c-2.88-2.7-4.32-6.48-4.32-11.34c0-4.68,1.44-8.32,4.32-10.94c2.88-2.61,7.02-3.92,12.42-3.92h42.12c5.4,0,9.54,1.44,12.42,4.32c2.88,2.88,4.32,6.93,4.32,12.15v62.91c0,4.86-0.94,8.87-2.83,12.02c-1.89,3.15-4.91,5.45-9.04,6.88c-8.1,2.88-17.19,5.18-27.27,6.88C190.28,377.02,180.29,377.88,170.4,377.88z"/>
+      <!-- Soft Rounded Nunito C -->
+      <path fill="url(#gradC)" filter="url(#softGlow)"
+        d="M378.24,377.88c-20.34,0-37.85-4-52.52-12.02c-14.67-8.01-25.88-19.39-33.62-34.15c-7.74-14.76-11.61-32.04-11.61-51.84c0-14.76,2.2-28.17,6.62-40.23c4.41-12.06,10.84-22.41,19.3-31.05c8.46-8.64,18.77-15.21,30.92-19.71c12.15-4.5,25.79-6.75,40.91-6.75c9.36,0,18.63,1.08,27.81,3.24c9.18,2.16,17.19,5.31,24.03,9.45c4.5,2.7,7.56,5.9,9.18,9.58c1.62,3.69,2.11,7.38,1.49,11.07c-0.63,3.69-2.16,6.93-4.59,9.72c-2.43,2.79-5.45,4.59-9.04,5.4c-3.6,0.81-7.65-0.04-12.15-2.57c-5.4-3.24-11.03-5.58-16.88-7.02c-5.85-1.44-11.93-2.16-18.23-2.16c-12.06,0-22.19,2.39-30.38,7.16c-8.19,4.77-14.31,11.61-18.36,20.52s-6.08,20.03-6.08,33.35c0,12.96,2.03,24.03,6.08,33.21c4.05,9.18,10.17,16.16,18.36,20.92c8.19,4.77,18.31,7.16,30.38,7.16c5.76,0,11.65-0.72,17.69-2.16c6.03-1.44,11.83-3.69,17.42-6.75c4.68-2.34,8.82-3.19,12.42-2.57c3.6,0.63,6.62,2.25,9.04,4.86c2.43,2.61,4,5.76,4.73,9.45c0.72,3.69,0.36,7.29-1.08,10.8c-1.44,3.51-4.14,6.53-8.1,9.04c-6.84,4.5-15.03,7.96-24.57,10.39C397.85,376.66,388.13,377.88,378.24,377.88z"/>
+    </g>
+
+    <rect class="sheen-bar" x="0" y="0" width="160" height="512" fill="url(#sheenGrad)"/>
+  </g>
+</svg>

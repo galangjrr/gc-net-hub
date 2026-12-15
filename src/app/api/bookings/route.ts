@@ -202,6 +202,28 @@ export async function POST(req: Request) {
     await supabaseAdmin.from('bookings').delete().eq('payment_status', 'unpaid').neq('status', 'active').eq('payment_method', 'online').lt('created_at', cutoff.online);
     await supabaseAdmin.from('bookings').delete().eq('payment_status', 'unpaid').neq('status', 'active').eq('payment_method', 'kasir').lt('created_at', cutoff.kasir);
 
+    // Idempotency guard for public checkout: if an identical unpaid pending booking was just created
+    // within the last 60s (double-tap / network retry), return it instead of creating a duplicate.
+    if (!is_admin_manual) {
+      const dedupSinceIso = new Date(Date.now() - 60_000).toISOString();
+      const { data: recentDup } = await supabaseAdmin
+        .from('bookings')
+        .select('*')
+        .eq('pc_id', pc_id)
+        .eq('paket_id', paket_id)
+        .eq('player_name', finalPlayerName)
+        .eq('payment_method', paymentMethod)
+        .eq('payment_status', 'unpaid')
+        .eq('status', 'pending')
+        .gte('created_at', dedupSinceIso)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (recentDup) {
+        return NextResponse.json(recentDup);
+      }
+    }
+
     // 8. Insert Booking Payload (Format: GC + 4 angka unik, contoh: GC1001)
     let bookingId = `GC${Math.floor(1000 + Math.random() * 9000)}`;
     for (let i = 0; i < 8; i++) {

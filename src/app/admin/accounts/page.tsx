@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { User, Key, ShieldCheck, Plus, Trash2, Pencil, CheckCircle2, XCircle, ArrowLeft, Lock } from "lucide-react";
+import { User, Key, Plus, Trash2, Pencil, ArrowLeft, Lock } from "lucide-react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 import PinGuard from "@/components/PinGuard";
+import GcIcon from "@/components/gc-icon";
 
 interface Account {
   id: string;
@@ -198,10 +199,10 @@ export default function AccountsManagementPage() {
   if (loading) {
     return (
       <PinGuard>
-        <div className="min-h-screen bg-surface-dark flex items-center justify-center p-4">
+        <div className="min-h-screen bg-gc-bg flex items-center justify-center p-4">
           <div className="flex flex-col items-center gap-3">
-            <div className="w-8 h-8 rounded-full border-2 border-nvidia-green border-t-transparent animate-spin" />
-            <span className="text-xs text-zinc-400 font-medium">Memeriksa Hak Otoritas Pemilik...</span>
+            <div className="w-8 h-8 rounded-full border-2 border-gc-accent border-t-transparent animate-spin" />
+            <span className="text-xs text-gc-muted font-semibold">Memeriksa Hak Otoritas Pemilik...</span>
           </div>
         </div>
       </PinGuard>
@@ -211,33 +212,32 @@ export default function AccountsManagementPage() {
   if (!isOwnerUnlocked) {
     return (
       <PinGuard>
-        <div className="min-h-screen bg-surface-dark text-white flex items-center justify-center p-4">
-          <div className="nvidia-card p-8 w-full max-w-md relative overflow-hidden space-y-6">
-            <div className="absolute -right-4 -top-4 opacity-5 pointer-events-none">
+        <div className="min-h-screen bg-gc-bg text-gc-ink flex items-center justify-center p-4">
+          <div className="bg-gc-panel border border-gc-line rounded-2xl p-6 sm:p-8 w-full max-w-md relative overflow-hidden space-y-6 shadow-sm">
+            <div className="absolute -right-4 -top-4 opacity-5 pointer-events-none text-gc-ink">
               <Lock size={140} />
             </div>
-            <div className="nvidia-corner" />
 
-            <div className="flex items-center gap-3.5 border-b border-hairline/60 pb-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-                <Key size={24} />
+            <div className="flex items-center gap-3.5 border-b border-gc-line pb-4">
+              <div className="w-12 h-12 rounded-xl bg-gc-postpay-fill border border-gc-postpay/35 text-gc-postpay flex items-center justify-center shrink-0">
+                <Key size={22} />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white uppercase tracking-tight">
+                <h2 className="text-lg font-extrabold text-gc-ink tracking-tight">
                   Brankas Akun Staf
                 </h2>
-                <p className="text-xs text-zinc-400">
-                  Otoritas Tingkat Dua Pemilik GC-Net
+                <p className="text-xs text-gc-muted">
+                  Otoritas Tingkat Dua Pemilik GC Net
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-zinc-300 leading-relaxed">
+            <p className="text-xs text-gc-muted leading-relaxed">
               Halaman ini mengelola hak akses seluruh staf kasir dan admin warnet. Masukkan Master Passkey Pemilik untuk membuka brankas.
             </p>
 
             {passkeyError && (
-              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2">
+              <div role="alert" className="p-3 rounded-xl bg-gc-red-soft border border-gc-red/30 text-gc-red text-xs font-semibold flex items-center gap-2">
                 <Lock size={14} className="shrink-0" />
                 <span>{passkeyError}</span>
               </div>
@@ -245,7 +245,7 @@ export default function AccountsManagementPage() {
 
             <form onSubmit={handleVerifyPasskey} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
+                <label className="text-[11px] font-bold text-gc-muted uppercase tracking-wider block">
                   Master Passkey Pemilik
                 </label>
                 <input
@@ -253,19 +253,19 @@ export default function AccountsManagementPage() {
                   value={passkeyInput}
                   onChange={(e) => setPasskeyInput(e.target.value)}
                   placeholder="Masukkan passkey rahasia pemilik"
-                  className="w-full px-4 py-3 rounded-xl bg-black border border-hairline focus:border-nvidia-green text-white text-sm outline-none transition placeholder:text-zinc-600"
+                  className="w-full px-4 py-3 rounded-lg bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus focus:border-gc-accent text-gc-ink text-sm outline-none transition placeholder:text-gc-muted"
                   autoFocus
                   required
                 />
-                <span className="text-[10px] text-zinc-500 block">
-                  Diatur secara terisolasi pada variabel OWNER_PASSKEY di file env server.
+                <span className="text-[11px] text-gc-muted block">
+                  Diatur secara terisolasi pada variabel <code className="font-mono">OWNER_PASSKEY</code> di file env server.
                 </span>
               </div>
 
               <div className="pt-2 flex items-center justify-between gap-3">
                 <Link
                   href="/data-booking"
-                  className="px-4 py-2.5 rounded-xl border border-hairline text-zinc-400 hover:text-white text-xs font-bold transition flex items-center gap-1.5"
+                  className="px-4 py-2.5 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-soft text-gc-muted hover:text-gc-ink text-xs font-bold transition flex items-center gap-1.5"
                 >
                   <ArrowLeft size={14} />
                   <span>Kembali</span>
@@ -274,10 +274,10 @@ export default function AccountsManagementPage() {
                 <button
                   type="submit"
                   disabled={isVerifyingPasskey || !passkeyInput.trim()}
-                  className="nvidia-button flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider disabled:opacity-50"
+                  className="bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-bold text-xs tracking-wide transition disabled:opacity-50"
                 >
                   {isVerifyingPasskey ? (
-                    <div className="w-4 h-4 rounded-full border-2 border-black border-t-transparent animate-spin" />
+                    <div className="w-4 h-4 rounded-full border-2 border-gc-on-accent border-t-transparent animate-spin" />
                   ) : (
                     <>
                       <Key size={14} />
@@ -295,29 +295,34 @@ export default function AccountsManagementPage() {
 
   return (
     <PinGuard>
-      <div className="min-h-screen bg-surface-dark text-white p-4 md:p-8 pt-16 md:pt-8 space-y-6 pb-32">
+      <div className="min-h-screen bg-gc-bg text-gc-ink p-4 md:p-8 pt-16 md:pt-8 space-y-6 pb-32">
         <div className="max-w-[1400px] 2xl:max-w-[1720px] mx-auto space-y-6">
           
           {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-hairline pb-4 xl:pb-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gc-line pb-4 xl:pb-6">
             <div className="flex items-center gap-3 xl:gap-4">
-              <Link href="/data-booking" className="p-2.5 xl:p-3 hover:bg-surface border border-hairline rounded-xl text-zinc-400 hover:text-white transition">
-                <ArrowLeft size={22} />
+              <Link
+                href="/data-booking"
+                aria-label="Kembali ke Antrean Booking"
+                className="p-2.5 bg-gc-panel hover:bg-gc-soft border border-gc-line rounded-xl text-gc-muted hover:text-gc-ink transition"
+              >
+                <ArrowLeft size={20} />
               </Link>
-              <div className="p-3 bg-nvidia-green/10 border border-nvidia-green/30 rounded-xl text-nvidia-green shrink-0">
-                <ShieldCheck size={32} />
+              <div className="p-2.5 bg-gc-accent/12 border border-gc-accent/25 rounded-xl text-gc-accent shrink-0">
+                <GcIcon src="/gcnet/icons/nav/nav-setting.svg" size={24} />
               </div>
               <div>
-                <h1 className="text-2xl md:text-3xl 2xl:text-4xl font-bold uppercase tracking-tight text-white flex items-center gap-3">
-                  Manajemen Akun Login
+                <h1 className="text-xl md:text-2xl 2xl:text-3xl font-extrabold tracking-tight text-gc-ink">
+                  Manajemen Akun Staf
                 </h1>
-                <p className="text-xs xl:text-sm text-zinc-300 font-medium tracking-tight mt-1">
+                <p className="text-xs xl:text-sm text-gc-muted font-medium mt-0.5">
                   Kelola hak akses kasir, operator, dan admin warnet
                 </p>
               </div>
             </div>
 
             <button
+              type="button"
               onClick={() => {
                 setFormUsername("");
                 setFormPassword("");
@@ -326,79 +331,92 @@ export default function AccountsManagementPage() {
                 setErrorMsg("");
                 setShowAddModal(true);
               }}
-              className="nvidia-button flex items-center justify-center gap-2 px-4 xl:px-5 py-2.5 xl:py-3 rounded-xl font-bold text-xs xl:text-sm uppercase tracking-wider shrink-0"
+              className="bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent flex items-center justify-center gap-2 px-4 xl:px-5 py-2.5 rounded-lg font-bold text-xs xl:text-sm tracking-wide shrink-0 transition active:scale-[0.98]"
             >
-              <Plus size={18} />
-              Tambah Akun Staff
+              <Plus size={17} />
+              Tambah Akun Staf
             </button>
           </div>
 
-          {/* Accounts Grid / Table */}
-          {loading ? (
-            <div className="p-12 text-center text-zinc-300 font-medium text-xs xl:text-sm uppercase tracking-wider animate-pulse">
-              Memuat data akun...
+          {/* Accounts Grid */}
+          {accounts.length === 0 ? (
+            <div className="bg-gc-panel border border-gc-line rounded-xl p-10 text-center flex flex-col items-center gap-2.5">
+              <img
+                src="/gcnet/images/empty/empty-select-pc.png"
+                alt="Belum ada akun staf"
+                width={92}
+                height={92}
+                className="w-[92px] h-[92px] object-contain"
+              />
+              <p className="text-sm font-bold text-gc-ink">Belum ada akun staf terdaftar</p>
+              <p className="text-xs text-gc-muted">Tambahkan akun operator atau admin baru lewat tombol di atas.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 xl:gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 xl:gap-5">
               {accounts.map(acc => (
                 <div
                   key={acc.id}
-                  className={`bg-surface border p-5 xl:p-6 rounded-xl flex flex-col justify-between relative overflow-hidden transition shadow-xl ${
-                    acc.active ? "border-hairline hover:border-nvidia-green/40" : "border-error/30 opacity-60"
+                  className={`bg-gc-panel border p-5 xl:p-6 rounded-xl flex flex-col justify-between relative overflow-hidden transition ${
+                    acc.active ? "border-gc-line hover:border-gc-line-focus" : "border-gc-red/35 opacity-75"
                   }`}
                 >
                   <div>
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2.5 xl:p-3 bg-surface-dark border border-hairline rounded-xl text-nvidia-green shrink-0">
-                          <User size={22} />
+                    <div className="flex items-start justify-between gap-2 mb-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2.5 bg-gc-soft border border-gc-line rounded-xl text-gc-accent shrink-0">
+                          <User size={20} />
                         </div>
-                        <div>
-                          <h3 className="font-bold text-sm xl:text-base text-white tracking-tight">{acc.fullName || acc.username}</h3>
-                          <span className="text-xs xl:text-sm text-zinc-400 font-medium">@{acc.username}</span>
+                        <div className="min-w-0">
+                          <h3 className="font-extrabold text-sm xl:text-base text-gc-ink tracking-tight truncate">
+                            {acc.fullName || acc.username}
+                          </h3>
+                          <span className="text-xs text-gc-muted font-mono font-semibold">@{acc.username}</span>
                         </div>
                       </div>
 
                       <span
-                        className={`text-[10px] xl:text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full border ${
+                        className={`text-[10px] xl:text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border shrink-0 ${
                           acc.role === "super_admin"
-                            ? "bg-purple-500/10 text-purple-300 border-purple-500/30 font-black"
+                            ? "bg-gc-accent text-gc-on-accent border-gc-accent"
                             : acc.role === "owner"
-                            ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                            ? "bg-gc-postpay-fill text-gc-postpay border-gc-postpay/35"
                             : acc.role === "admin"
-                            ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/30"
-                            : "bg-nvidia-green/10 text-nvidia-green border-nvidia-green/30"
+                            ? "bg-gc-accent/12 text-gc-accent border-gc-accent/30"
+                            : "bg-gc-prepay-fill text-gc-prepay border-gc-prepay/30"
                         }`}
                       >
                         {acc.role === "super_admin" ? "Super Admin" : acc.role}
                       </span>
                     </div>
 
-                    <div className="text-xs xl:text-sm text-zinc-300 font-medium uppercase tracking-wider space-y-1 mb-5">
+                    <div className="text-xs text-gc-muted font-semibold uppercase tracking-wider space-y-1 mb-5">
                       <div className="flex items-center gap-2">
                         <span>Status:</span>
-                        <span className={acc.active ? "text-emerald-400 font-bold" : "text-error font-bold"}>
+                        <span className={acc.active ? "text-gc-prepay font-bold" : "text-gc-red font-bold"}>
                           {acc.active ? "Aktif" : "Dinonaktifkan"}
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 pt-4 border-t border-hairline">
+                  <div className="flex items-center gap-2.5 pt-4 border-t border-gc-line">
                     <button
+                      type="button"
                       onClick={() => openEdit(acc)}
-                      className="flex-1 flex items-center justify-center gap-2 py-2.5 xl:py-3 bg-surface-dark hover:bg-white/10 text-white text-xs xl:text-sm font-bold rounded-xl transition border border-hairline"
+                      className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-gc-soft hover:bg-gc-hover text-gc-ink text-xs xl:text-sm font-bold rounded-lg transition border border-gc-line"
                     >
-                      <Pencil size={15} />
+                      <Pencil size={14} />
                       Ubah Akun
                     </button>
                     {acc.username.toLowerCase() !== "gcnet" && acc.role !== "super_admin" && (
                       <button
+                        type="button"
                         onClick={() => handleDelete(acc)}
-                        className="p-2.5 xl:p-3 bg-error/10 hover:bg-error text-error hover:text-white rounded-xl transition border border-error/30 shrink-0"
+                        className="p-2.5 bg-gc-red-soft hover:bg-gc-red text-gc-red hover:text-gc-on-accent rounded-lg transition border border-gc-red/30 shrink-0"
                         title="Hapus Akun"
+                        aria-label={`Hapus akun ${acc.username}`}
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={15} />
                       </button>
                     )}
                   </div>
@@ -414,65 +432,65 @@ export default function AccountsManagementPage() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                className="fixed inset-0 z-50 bg-gc-ink/45 backdrop-blur-sm flex items-center justify-center p-4"
               >
                 <motion.div
                   initial={{ scale: 0.95 }}
                   animate={{ scale: 1 }}
                   exit={{ scale: 0.95 }}
-                  className="bg-surface border border-hairline p-6 xl:p-8 rounded-2xl max-w-md xl:max-w-lg w-full space-y-5 shadow-2xl relative text-white"
+                  className="bg-gc-panel border border-gc-line p-6 xl:p-7 rounded-2xl max-w-md xl:max-w-lg w-full space-y-5 shadow-2xl relative text-gc-ink"
                 >
-                  <h2 className="text-lg xl:text-xl font-bold uppercase tracking-tight text-white flex items-center gap-2.5">
-                    <Plus size={20} className="text-nvidia-green" />
+                  <h2 className="text-lg xl:text-xl font-extrabold tracking-tight text-gc-ink flex items-center gap-2.5">
+                    <Plus size={20} className="text-gc-accent" />
                     Tambah Akun Baru
                   </h2>
 
                   {errorMsg && (
-                    <div className="p-3 bg-error/10 border border-error/30 text-error text-xs rounded-xl font-bold">
+                    <div role="alert" className="p-3 bg-gc-red-soft border border-gc-red/30 text-gc-red text-xs rounded-lg font-bold">
                       {errorMsg}
                     </div>
                   )}
 
                   <div className="space-y-4">
                     <div>
-                      <label className="text-xs font-bold text-zinc-300 uppercase block mb-1.5">Username Login</label>
+                      <label className="text-xs font-bold text-gc-muted uppercase block mb-1.5">Username Login</label>
                       <input
                         type="text"
                         value={formUsername}
                         onChange={e => setFormUsername(e.target.value)}
                         placeholder="contoh: kasir_pagi"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted font-mono focus:border-gc-accent outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-zinc-300 uppercase block mb-1.5">Password</label>
+                      <label className="text-xs font-bold text-gc-muted uppercase block mb-1.5">Password</label>
                       <input
                         type="password"
                         value={formPassword}
                         onChange={e => setFormPassword(e.target.value)}
                         placeholder="Minimal 6 karakter"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-zinc-300 uppercase block mb-1.5">Nama Lengkap atau Panggilan</label>
+                      <label className="text-xs font-bold text-gc-muted uppercase block mb-1.5">Nama Lengkap atau Panggilan</label>
                       <input
                         type="text"
                         value={formFullName}
                         onChange={e => setFormFullName(e.target.value)}
                         placeholder="contoh: Budi Kasir Siang"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-zinc-300 uppercase block mb-1.5">Role atau Jabatan</label>
+                      <label className="text-xs font-bold text-gc-muted uppercase block mb-1.5">Role atau Jabatan</label>
                       <select
                         value={formRole}
                         onChange={e => setFormRole(e.target.value as any)}
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink focus:border-gc-accent outline-none"
                       >
                         <option value="operator">Operator Kasir: Shift Harian</option>
                         <option value="admin">Admin: Akses Penuh Manajemen dan Rekap</option>
@@ -484,14 +502,16 @@ export default function AccountsManagementPage() {
 
                   <div className="flex gap-3 pt-3">
                     <button
+                      type="button"
                       onClick={() => setShowAddModal(false)}
-                      className="flex-1 py-3 bg-surface-dark hover:bg-white/10 rounded-xl text-xs xl:text-sm font-bold uppercase text-white/60 border border-hairline transition"
+                      className="flex-1 py-2.5 bg-gc-panel hover:bg-gc-soft rounded-lg text-xs xl:text-sm font-bold text-gc-muted hover:text-gc-ink border border-gc-line transition"
                     >
                       Batal
                     </button>
                     <button
+                      type="button"
                       onClick={handleCreate}
-                      className="flex-1 py-3 bg-nvidia-green text-black hover:bg-nvidia-green/90 rounded-xl text-xs xl:text-sm font-bold uppercase transition"
+                      className="flex-1 py-2.5 bg-gc-accent text-gc-on-accent hover:bg-gc-accent-hover rounded-lg text-xs xl:text-sm font-bold transition"
                     >
                       Simpan Akun
                     </button>
@@ -508,38 +528,38 @@ export default function AccountsManagementPage() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                className="fixed inset-0 z-50 bg-gc-ink/45 backdrop-blur-sm flex items-center justify-center p-4"
               >
                 <motion.div
                   initial={{ scale: 0.95 }}
                   animate={{ scale: 1 }}
                   exit={{ scale: 0.95 }}
-                  className="bg-surface border border-hairline p-6 xl:p-8 rounded-2xl max-w-md xl:max-w-lg w-full space-y-5 shadow-2xl relative text-white"
+                  className="bg-gc-panel border border-gc-line p-6 xl:p-7 rounded-2xl max-w-md xl:max-w-lg w-full space-y-5 shadow-2xl relative text-gc-ink"
                 >
-                  <h2 className="text-lg xl:text-xl font-bold uppercase tracking-tight text-white flex items-center gap-2.5">
-                    <Pencil size={20} className="text-cyan-400" />
-                    Ubah Akun @{selectedAcc.username}
+                  <h2 className="text-lg xl:text-xl font-extrabold tracking-tight text-gc-ink flex items-center gap-2.5">
+                    <Pencil size={18} className="text-gc-accent" />
+                    Ubah Akun <span className="font-mono">@{selectedAcc.username}</span>
                   </h2>
 
                   {errorMsg && (
-                    <div className="p-3 bg-error/10 border border-error/30 text-error text-xs rounded-xl font-bold">
+                    <div role="alert" className="p-3 bg-gc-red-soft border border-gc-red/30 text-gc-red text-xs rounded-lg font-bold">
                       {errorMsg}
                     </div>
                   )}
 
                   <div className="space-y-4">
                     <div>
-                      <label className="text-xs font-bold text-zinc-300 uppercase block mb-1.5">Nama Lengkap</label>
+                      <label className="text-xs font-bold text-gc-muted uppercase block mb-1.5">Nama Lengkap</label>
                       <input
                         type="text"
                         value={formFullName}
                         onChange={e => setFormFullName(e.target.value)}
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink focus:border-gc-accent outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-zinc-300 uppercase block mb-1.5">
+                      <label className="text-xs font-bold text-gc-muted uppercase block mb-1.5">
                         Ganti Password, kosongkan jika tidak diubah
                       </label>
                       <input
@@ -547,17 +567,17 @@ export default function AccountsManagementPage() {
                         value={formPassword}
                         onChange={e => setFormPassword(e.target.value)}
                         placeholder="Masukkan password baru"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-zinc-300 uppercase block mb-1.5">Role atau Jabatan</label>
+                      <label className="text-xs font-bold text-gc-muted uppercase block mb-1.5">Role atau Jabatan</label>
                       <select
                         value={formRole}
                         onChange={e => setFormRole(e.target.value as any)}
                         disabled={selectedAcc.username.toLowerCase() === "gcnet" || selectedAcc.role === "super_admin"}
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none disabled:opacity-50"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink focus:border-gc-accent outline-none disabled:opacity-50"
                       >
                         <option value="operator">Operator Kasir</option>
                         <option value="admin">Admin</option>
@@ -567,15 +587,15 @@ export default function AccountsManagementPage() {
                     </div>
 
                     {selectedAcc.username.toLowerCase() !== "gcnet" && selectedAcc.role !== "super_admin" && (
-                      <div className="flex items-center gap-2.5 pt-2">
+                      <div className="flex items-center gap-2.5 pt-1">
                         <input
                           type="checkbox"
                           id="chkActive"
                           checked={formActive}
                           onChange={e => setFormActive(e.target.checked)}
-                          className="w-4 h-4 rounded text-nvidia-green"
+                          className="w-4 h-4 rounded accent-gc-accent"
                         />
-                        <label htmlFor="chkActive" className="text-xs xl:text-sm font-semibold text-white/80 cursor-pointer">
+                        <label htmlFor="chkActive" className="text-xs xl:text-sm font-bold text-gc-ink cursor-pointer">
                           Akun Aktif
                         </label>
                       </div>
@@ -584,14 +604,16 @@ export default function AccountsManagementPage() {
 
                   <div className="flex gap-3 pt-3">
                     <button
+                      type="button"
                       onClick={() => setShowEditModal(false)}
-                      className="flex-1 py-3 bg-surface-dark hover:bg-white/10 rounded-xl text-xs xl:text-sm font-bold uppercase text-white/60 border border-hairline transition"
+                      className="flex-1 py-2.5 bg-gc-panel hover:bg-gc-soft rounded-lg text-xs xl:text-sm font-bold text-gc-muted hover:text-gc-ink border border-gc-line transition"
                     >
                       Batal
                     </button>
                     <button
+                      type="button"
                       onClick={handleUpdate}
-                      className="flex-1 py-3 bg-cyan-500 text-black hover:bg-cyan-400 rounded-xl text-xs xl:text-sm font-bold uppercase transition"
+                      className="flex-1 py-2.5 bg-gc-accent text-gc-on-accent hover:bg-gc-accent-hover rounded-lg text-xs xl:text-sm font-bold transition"
                     >
                       Simpan Perubahan
                     </button>

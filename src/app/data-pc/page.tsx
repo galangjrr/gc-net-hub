@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Plus, Pencil, Trash2, Monitor, Cpu, HardDrive, Search, X, Check, ShieldAlert } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, X, Check, ShieldAlert } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import type { DatabaseSchema, PC, PCSpecs } from "@/lib/db";
+import type { DatabaseSchema, PC } from "@/lib/db";
+import GcIcon from "@/components/gc-icon";
 
 export default function DataPC() {
   const [db, setDb] = useState<DatabaseSchema | null>(null);
@@ -221,39 +222,48 @@ export default function DataPC() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-surface-dark p-8 tracking-tight text-white/50 uppercase text-xs xl:text-sm animate-pulse flex items-center justify-center">
-        Memuat Data PC dan Spesifikasi Hardware...
+      <div className="min-h-screen bg-gc-bg p-4 sm:p-6 md:p-8 pt-16 md:pt-8">
+        <div className="w-full max-w-[1680px] mx-auto space-y-4 animate-pulse">
+          <div className="h-14 rounded-xl bg-gc-panel border border-gc-line" />
+          <div className="h-14 rounded-xl bg-gc-panel border border-gc-line" />
+          <div className="space-y-2.5">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-24 rounded-xl bg-gc-panel border border-gc-line" />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-surface-dark p-3 sm:p-5 md:p-6 pt-14 md:pt-6 text-white space-y-4 sm:space-y-5 pb-28">
+    <div className="min-h-screen bg-gc-bg p-3 sm:p-5 md:p-6 pt-14 md:pt-6 text-gc-ink space-y-4 sm:space-y-5 pb-28">
       <div className="w-full max-w-[1680px] 2xl:max-w-[2200px] mx-auto space-y-4 sm:space-y-5">
         
         {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-hairline pb-3 sm:pb-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-gc-line pb-3 sm:pb-4">
           <div className="flex items-center gap-3">
-            <div className="p-2 sm:p-2.5 bg-nvidia-green/10 border border-nvidia-green/30 rounded-lg text-nvidia-green shrink-0">
-              <Monitor size={22} className="sm:w-6 sm:h-6" />
+            <div className="p-2.5 bg-gc-accent/12 border border-gc-accent/25 rounded-xl text-gc-accent shrink-0">
+              <GcIcon src="/gcnet/icons/nav/nav-komputer.svg" size={22} />
             </div>
             <div>
-              <h1 className="text-lg sm:text-xl md:text-2xl font-bold uppercase tracking-tight text-white flex items-center gap-2.5">
-                Data PC & Spesifikasi
+              <h1 className="text-lg sm:text-xl md:text-2xl font-extrabold tracking-tight text-gc-ink flex items-center gap-2.5">
+                Data PC &amp; Spesifikasi
               </h1>
-              <p className="text-xs text-white/50 tracking-tight mt-0.5">
+              <p className="text-xs text-gc-muted mt-0.5">
                 Daftar unit PC warnet dan rincian spesifikasi hardware
               </p>
             </div>
           </div>
           
           <div className="flex items-center gap-2.5 self-start md:self-auto">
-            <span className="bg-surface border border-hairline px-3 py-1.5 rounded-lg text-xs font-bold tabular-nums text-white/80 shadow-sm">
+            <span className="bg-gc-panel border border-gc-line px-3 py-2 rounded-lg text-xs font-bold font-mono tabular-nums text-gc-ink">
               Total: {totalCount} Unit PC
             </span>
             <button 
+              type="button"
               onClick={openAdd}
-              className="nvidia-button flex items-center gap-2 h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg font-bold text-xs uppercase tracking-wider shrink-0"
+              className="bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent flex items-center gap-2 h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg font-bold text-xs tracking-wide shrink-0 transition active:scale-[0.98]"
             >
               <Plus size={16} />
               Tambah Unit PC
@@ -262,20 +272,23 @@ export default function DataPC() {
         </div>
 
         {/* Search Bar */}
-        <div className="bg-surface border border-hairline p-3 xl:p-4 rounded-xl shadow-lg">
+        <div className="bg-gc-panel border border-gc-line p-3 xl:p-4 rounded-xl">
           <div className="relative w-full">
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" />
+            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gc-muted pointer-events-none" />
             <input 
               type="text" 
               placeholder="Cari PC berdasarkan nama, ID, prosesor CPU, GPU, monitor, keyboard, atau storage..."
+              aria-label="Cari PC berdasarkan nama, ID, atau spesifikasi"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full bg-surface-dark border border-hairline pl-11 pr-10 py-2.5 xl:py-3 rounded-xl text-xs xl:text-sm text-white placeholder:text-white/40 focus:border-nvidia-green outline-none"
+              className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus pl-11 pr-10 py-2.5 xl:py-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none transition"
             />
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition"
+                aria-label="Hapus pencarian"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gc-muted hover:text-gc-ink transition"
               >
                 <X size={16} />
               </button>
@@ -284,47 +297,47 @@ export default function DataPC() {
         </div>
 
         {/* Desktop Table View */}
-        <div className="hidden md:block bg-surface border border-hairline rounded-xl overflow-hidden shadow-2xl">
-          <div className="overflow-x-auto custom-scrollbar">
+        <div className="hidden md:block bg-gc-panel border border-gc-line rounded-xl overflow-hidden">
+          <div className="overflow-x-auto custom-card-scrollbar">
             <table className="w-full text-left text-xs xl:text-sm">
-              <thead className="bg-surface-soft text-white/50 text-[10px] xl:text-xs uppercase font-bold border-b border-hairline">
+              <thead className="bg-gc-soft text-gc-muted text-[11px] xl:text-xs uppercase tracking-wider font-bold border-b border-gc-line">
                 <tr>
-                  <th className="px-5 xl:px-6 py-4 font-bold border-b border-hairline w-[16%]">Unit PC</th>
-                  <th className="px-5 xl:px-6 py-4 font-bold border-b border-hairline w-[25%]">Mesin dan Hardware Inti</th>
-                  <th className="px-5 xl:px-6 py-4 font-bold border-b border-hairline w-[27%]">Peripheral dan Layar</th>
-                  <th className="px-5 xl:px-6 py-4 font-bold border-b border-hairline w-[16%]">Storage dan Jaringan</th>
-                  <th className="px-5 xl:px-6 py-4 font-bold border-b border-hairline text-right w-[16%]">Aksi</th>
+                  <th scope="col" className="px-5 xl:px-6 py-3.5 font-bold w-[16%]">Unit PC</th>
+                  <th scope="col" className="px-5 xl:px-6 py-3.5 font-bold w-[25%]">Mesin dan Hardware Inti</th>
+                  <th scope="col" className="px-5 xl:px-6 py-3.5 font-bold w-[27%]">Peripheral dan Layar</th>
+                  <th scope="col" className="px-5 xl:px-6 py-3.5 font-bold w-[16%]">Storage dan Jaringan</th>
+                  <th scope="col" className="px-5 xl:px-6 py-3.5 font-bold text-right w-[16%]">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-hairline bg-surface">
+              <tbody className="divide-y divide-gc-line bg-gc-panel">
                 {filteredPcs.map(pc => (
-                  <tr key={pc.id} className="hover:bg-white/[0.02] transition-colors">
+                  <tr key={pc.id} className="hover:bg-gc-soft/50 transition-colors">
                     {/* ID dan Nama Unit */}
-                    <td className="px-5 xl:px-6 py-5 align-top">
+                    <td className="px-5 xl:px-6 py-4 align-top">
                       <div className="flex flex-col gap-1">
-                        <span className="font-bold text-white text-base xl:text-lg uppercase tracking-tight">
+                        <span className="font-extrabold text-gc-ink text-base xl:text-lg tracking-tight">
                           {pc.name || pc.id}
                         </span>
-                        <span className="text-xs xl:text-sm text-nvidia-green font-bold uppercase tracking-wide tabular-nums">
+                        <span className="text-xs text-gc-accent font-bold uppercase tracking-wide font-mono tabular-nums">
                           ID: {pc.id}
                         </span>
                       </div>
                     </td>
 
-                    {/* Mesin dan Hardware Inti (Tanpa Truncate) */}
-                    <td className="px-5 xl:px-6 py-5 align-top">
+                    {/* Mesin dan Hardware Inti */}
+                    <td className="px-5 xl:px-6 py-4 align-top">
                       <div className="space-y-1.5">
-                        <div className="text-white font-semibold text-xs xl:text-sm leading-snug">
+                        <div className="text-gc-ink font-bold text-xs xl:text-sm leading-snug">
                           {pc.specs?.cpu || "CPU belum diatur"}
                         </div>
-                        <div className="text-white/80 text-xs xl:text-sm leading-snug">
+                        <div className="text-gc-ink/85 text-xs xl:text-sm leading-snug">
                           GPU: {pc.specs?.gpu || "-"}
                         </div>
-                        <div className="text-white/60 text-xs flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
-                          <span className="text-white/70 tabular-nums font-medium">RAM: {pc.specs?.ram || "-"}</span>
+                        <div className="text-gc-muted text-xs flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+                          <span className="font-mono tabular-nums font-medium">RAM: {pc.specs?.ram || "-"}</span>
                           {pc.specs?.mainboard && (
                             <>
-                              <span className="text-white/30">•</span>
+                              <span className="text-gc-line-focus">•</span>
                               <span>MBD: {pc.specs.mainboard}</span>
                             </>
                           )}
@@ -332,20 +345,20 @@ export default function DataPC() {
                       </div>
                     </td>
 
-                    {/* Peripheral dan Layar (Tanpa Truncate) */}
-                    <td className="px-5 xl:px-6 py-5 align-top">
+                    {/* Peripheral dan Layar */}
+                    <td className="px-5 xl:px-6 py-4 align-top">
                       <div className="space-y-1.5">
-                        <div className="text-white font-semibold text-xs xl:text-sm leading-snug">
+                        <div className="text-gc-ink font-bold text-xs xl:text-sm leading-snug">
                           Layar: {pc.specs?.monitor || "-"}
                         </div>
-                        <div className="text-white/80 text-xs xl:text-sm leading-snug">
+                        <div className="text-gc-ink/85 text-xs xl:text-sm leading-snug">
                           Keyboard: {pc.specs?.keyboard || "-"}
                         </div>
-                        <div className="text-white/60 text-xs flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+                        <div className="text-gc-muted text-xs flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
                           <span>Mouse: {pc.specs?.mouse || "-"}</span>
                           {pc.specs?.headset && (
                             <>
-                              <span className="text-white/30">•</span>
+                              <span className="text-gc-line-focus">•</span>
                               <span>Headset: {pc.specs.headset}</span>
                             </>
                           )}
@@ -354,34 +367,37 @@ export default function DataPC() {
                     </td>
 
                     {/* Storage dan Jaringan */}
-                    <td className="px-5 xl:px-6 py-5 align-top">
+                    <td className="px-5 xl:px-6 py-4 align-top">
                       <div className="space-y-1.5">
-                        <div className="text-white font-semibold text-xs xl:text-sm leading-snug">
+                        <div className="text-gc-ink font-bold text-xs xl:text-sm leading-snug">
                           Storage: {pc.specs?.storage || "-"}
                         </div>
-                        <div className="text-white/60 text-xs leading-snug">
+                        <div className="text-gc-muted text-xs leading-snug">
                           LAN: {pc.specs?.koneksi || "Fiber Optic"}
                         </div>
                       </div>
                     </td>
 
                     {/* Tombol Aksi */}
-                    <td className="px-5 xl:px-6 py-5 align-top text-right">
-                      <div className="flex items-center justify-end gap-2.5">
+                    <td className="px-5 xl:px-6 py-4 align-top text-right">
+                      <div className="flex items-center justify-end gap-2">
                         <button 
+                          type="button"
                           onClick={() => openEdit(pc)}
-                          className="flex items-center gap-1.5 px-3 py-2 bg-surface-dark hover:bg-nvidia-green hover:text-black text-nvidia-green border border-hairline rounded-xl text-xs font-bold transition"
+                          className="flex items-center gap-1.5 px-3 py-2 bg-gc-soft hover:bg-gc-accent hover:text-gc-on-accent text-gc-accent border border-gc-line hover:border-gc-accent rounded-lg text-xs font-bold transition"
                           title="Edit Spesifikasi PC"
                         >
-                          <Pencil size={15} />
+                          <Pencil size={14} />
                           Edit
                         </button>
                         <button 
+                          type="button"
                           onClick={() => requestDelete(pc)}
-                          className="p-2 bg-surface-dark hover:bg-error hover:text-white text-error border border-hairline rounded-xl transition"
+                          className="p-2 bg-gc-red-soft hover:bg-gc-red hover:text-gc-on-accent text-gc-red border border-gc-red/25 rounded-lg transition"
                           title="Hapus Unit PC"
+                          aria-label={`Hapus ${pc.name || pc.id}`}
                         >
-                          <Trash2 size={16} />
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     </td>
@@ -389,8 +405,22 @@ export default function DataPC() {
                 ))}
                 {filteredPcs.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="p-16 text-center text-white/30 text-xs xl:text-sm uppercase tracking-wider font-bold">
-                      Tidak ada unit PC yang cocok dengan pencarian
+                    <td colSpan={5} className="p-12 text-center">
+                      <div className="flex flex-col items-center justify-center gap-3">
+                        <img
+                          src="/gcnet/images/empty/empty-no-pc.png"
+                          alt="Tidak ada unit PC"
+                          width={96}
+                          height={96}
+                          className="w-24 h-24 object-contain"
+                        />
+                        <p className="text-gc-ink font-bold text-sm">
+                          Tidak ada unit PC yang cocok dengan pencarian
+                        </p>
+                        <p className="text-gc-muted text-xs">
+                          Coba kata kunci lain atau tambah unit PC baru.
+                        </p>
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -400,54 +430,58 @@ export default function DataPC() {
         </div>
 
         {/* Mobile View Cards */}
-        <div className="md:hidden flex flex-col gap-4">
+        <div className="md:hidden flex flex-col gap-3.5">
           {filteredPcs.map(pc => (
-            <div key={pc.id} className="bg-surface border border-hairline p-5 rounded-xl shadow space-y-4">
-              <div className="flex justify-between items-start">
+            <div key={pc.id} className="bg-gc-panel border border-gc-line p-4 rounded-xl space-y-3.5">
+              <div className="flex justify-between items-start gap-2">
                 <div>
-                  <h3 className="font-bold text-white text-lg uppercase">{pc.name || pc.id}</h3>
-                  <span className="text-nvidia-green text-xs font-bold tabular-nums">ID: {pc.id}</span>
+                  <h3 className="font-extrabold text-gc-ink text-base">{pc.name || pc.id}</h3>
+                  <span className="text-gc-accent text-xs font-bold font-mono tabular-nums uppercase">ID: {pc.id}</span>
                 </div>
                 <div className="flex gap-2">
                   <button 
+                    type="button"
                     onClick={() => openEdit(pc)}
-                    className="p-2.5 bg-surface-dark hover:bg-white/10 text-white/80 border border-hairline rounded-lg"
+                    className="p-2 bg-gc-soft hover:bg-gc-hover text-gc-ink border border-gc-line rounded-lg transition"
                     title="Edit PC"
+                    aria-label={`Edit ${pc.name || pc.id}`}
                   >
-                    <Pencil size={16} />
+                    <Pencil size={15} />
                   </button>
                   <button 
+                    type="button"
                     onClick={() => requestDelete(pc)}
-                    className="p-2.5 bg-surface-dark hover:bg-error text-error hover:text-white border border-hairline rounded-lg"
+                    className="p-2 bg-gc-red-soft hover:bg-gc-red text-gc-red hover:text-gc-on-accent border border-gc-red/25 rounded-lg transition"
                     title="Hapus PC"
+                    aria-label={`Hapus ${pc.name || pc.id}`}
                   >
-                    <Trash2 size={16} />
+                    <Trash2 size={15} />
                   </button>
                 </div>
               </div>
 
-              <div className="space-y-2.5 text-xs bg-surface-dark p-4 rounded-xl border border-hairline">
+              <div className="space-y-2.5 text-xs bg-gc-soft/60 p-3.5 rounded-lg border border-gc-line">
                 <div>
-                  <span className="text-[10px] text-white/40 uppercase font-bold block">Prosesor CPU</span>
-                  <span className="font-semibold text-white leading-snug block">{pc.specs?.cpu || "-"}</span>
+                  <span className="text-[10px] text-gc-muted uppercase font-bold block">Prosesor CPU</span>
+                  <span className="font-bold text-gc-ink leading-snug block">{pc.specs?.cpu || "-"}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-white/40 uppercase font-bold block">Kartu Grafis GPU</span>
-                  <span className="font-semibold text-white leading-snug block">{pc.specs?.gpu || "-"}</span>
+                  <span className="text-[10px] text-gc-muted uppercase font-bold block">Kartu Grafis GPU</span>
+                  <span className="font-bold text-gc-ink leading-snug block">{pc.specs?.gpu || "-"}</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-hairline/60">
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gc-line">
                   <div>
-                    <span className="text-[10px] text-white/40 uppercase font-bold block">RAM</span>
-                    <span className="text-white/80">{pc.specs?.ram || "-"}</span>
+                    <span className="text-[10px] text-gc-muted uppercase font-bold block">RAM</span>
+                    <span className="text-gc-ink font-mono tabular-nums">{pc.specs?.ram || "-"}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-white/40 uppercase font-bold block">Storage</span>
-                    <span className="text-white/80">{pc.specs?.storage || "-"}</span>
+                    <span className="text-[10px] text-gc-muted uppercase font-bold block">Storage</span>
+                    <span className="text-gc-ink font-mono tabular-nums">{pc.specs?.storage || "-"}</span>
                   </div>
                 </div>
-                <div className="pt-1 border-t border-hairline/60">
-                  <span className="text-[10px] text-white/40 uppercase font-bold block">Layar dan Peripheral</span>
-                  <span className="text-white/80 leading-snug block">
+                <div className="pt-2 border-t border-gc-line">
+                  <span className="text-[10px] text-gc-muted uppercase font-bold block">Layar dan Peripheral</span>
+                  <span className="text-gc-ink/85 leading-snug block">
                     {pc.specs?.monitor || "-"} • {pc.specs?.keyboard || "-"} • {pc.specs?.mouse || "-"}
                   </span>
                 </div>
@@ -455,8 +489,17 @@ export default function DataPC() {
             </div>
           ))}
           {filteredPcs.length === 0 && (
-            <div className="p-8 text-center text-white/30 text-xs uppercase bg-surface border border-hairline rounded-xl font-bold">
-              Tidak ada unit PC yang cocok
+            <div className="p-8 text-center bg-gc-panel border border-gc-line rounded-xl flex flex-col items-center gap-2.5">
+              <img
+                src="/gcnet/images/empty/empty-no-pc.png"
+                alt="Tidak ada unit PC"
+                width={88}
+                height={88}
+                className="w-[88px] h-[88px] object-contain"
+              />
+              <p className="text-gc-ink text-xs font-bold">
+                Tidak ada unit PC yang cocok
+              </p>
             </div>
           )}
         </div>
@@ -469,29 +512,31 @@ export default function DataPC() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-[100] bg-gc-ink/45 backdrop-blur-sm flex items-center justify-center p-4"
           >
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-surface border border-hairline p-6 xl:p-8 w-full max-w-2xl 2xl:max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl relative text-white custom-scrollbar"
+              className="bg-gc-panel border border-gc-line p-6 xl:p-8 w-full max-w-2xl 2xl:max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl relative text-gc-ink custom-card-scrollbar"
             >
-              <div className="flex items-center justify-between pb-4 mb-4 border-b border-hairline">
-                <h3 className="text-lg xl:text-xl font-bold uppercase text-white flex items-center gap-2.5">
-                  <Monitor size={22} className="text-nvidia-green" />
+              <div className="flex items-center justify-between pb-4 mb-4 border-b border-gc-line">
+                <h3 className="text-lg xl:text-xl font-extrabold text-gc-ink flex items-center gap-2.5">
+                  <GcIcon src="/gcnet/icons/nav/nav-komputer.svg" size={20} className="text-gc-accent" />
                   {editMode ? "Edit Spesifikasi Unit PC" : "Tambah Unit PC Baru"}
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setShowModal(false)}
-                  className="p-1.5 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition"
+                  aria-label="Tutup modal"
+                  className="p-1.5 hover:bg-gc-soft rounded-lg text-gc-muted hover:text-gc-ink transition"
                 >
                   <X size={20} />
                 </button>
               </div>
 
               {errorMessage && (
-                <div className="mb-4 p-3 bg-error/10 border border-error/30 text-error text-xs rounded-xl font-bold">
+                <div role="alert" className="mb-4 p-3 bg-gc-red-soft border border-gc-red/30 text-gc-red text-xs rounded-lg font-bold">
                   {errorMessage}
                 </div>
               )}
@@ -499,12 +544,12 @@ export default function DataPC() {
               <div className="space-y-6">
                 {/* Section 1: Identitas Unit */}
                 <div>
-                  <h4 className="text-xs uppercase font-bold text-nvidia-green tracking-wider mb-3">
+                  <h4 className="text-xs uppercase font-bold text-gc-accent tracking-wider mb-3">
                     Identitas Unit PC
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 xl:gap-4">
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         ID PC Unik
                       </label>
                       <input 
@@ -513,11 +558,11 @@ export default function DataPC() {
                         onChange={e => setForm({ ...form, id: e.target.value.toLowerCase().trim() })}
                         disabled={editMode}
                         placeholder="contoh: pc-01 atau pc-vip"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none tabular-nums disabled:opacity-50"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none font-mono tabular-nums disabled:opacity-50"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Nama Tampilan Unit
                       </label>
                       <input 
@@ -525,7 +570,7 @@ export default function DataPC() {
                         value={form.name} 
                         onChange={e => setForm({ ...form, name: e.target.value })}
                         placeholder="contoh: PC 01 VIP"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                   </div>
@@ -533,12 +578,12 @@ export default function DataPC() {
 
                 {/* Section 2: Hardware Mesin Inti */}
                 <div>
-                  <h4 className="text-xs uppercase font-bold text-nvidia-green tracking-wider mb-3">
+                  <h4 className="text-xs uppercase font-bold text-gc-accent tracking-wider mb-3">
                     Hardware Mesin Inti
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 xl:gap-4">
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Prosesor CPU
                       </label>
                       <input 
@@ -546,11 +591,11 @@ export default function DataPC() {
                         value={form.specs?.cpu || ""} 
                         onChange={e => setForm({ ...form, specs: { ...form.specs!, cpu: e.target.value } })}
                         placeholder="contoh: AMD Ryzen 5 5600X"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Kartu Grafis GPU
                       </label>
                       <input 
@@ -558,11 +603,11 @@ export default function DataPC() {
                         value={form.specs?.gpu || ""} 
                         onChange={e => setForm({ ...form, specs: { ...form.specs!, gpu: e.target.value } })}
                         placeholder="contoh: NVIDIA RTX 4060 8GB"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Kapasitas RAM
                       </label>
                       <input 
@@ -570,11 +615,11 @@ export default function DataPC() {
                         value={form.specs?.ram || ""} 
                         onChange={e => setForm({ ...form, specs: { ...form.specs!, ram: e.target.value } })}
                         placeholder="contoh: 16 GB DDR4 3200 MHz"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Penyimpanan Storage
                       </label>
                       <input 
@@ -582,11 +627,11 @@ export default function DataPC() {
                         value={form.specs?.storage || ""} 
                         onChange={e => setForm({ ...form, specs: { ...form.specs!, storage: e.target.value } })}
                         placeholder="contoh: ADATA NVMe 512GB"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                     <div className="md:col-span-2">
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Motherboard Mainboard
                       </label>
                       <input 
@@ -594,7 +639,7 @@ export default function DataPC() {
                         value={form.specs?.mainboard || ""} 
                         onChange={e => setForm({ ...form, specs: { ...form.specs!, mainboard: e.target.value } })}
                         placeholder="contoh: ASRock B450M-HDV R4.0"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                   </div>
@@ -602,12 +647,12 @@ export default function DataPC() {
 
                 {/* Section 3: Peripheral dan Layar */}
                 <div>
-                  <h4 className="text-xs uppercase font-bold text-nvidia-green tracking-wider mb-3">
+                  <h4 className="text-xs uppercase font-bold text-gc-accent tracking-wider mb-3">
                     Peripheral dan Layar
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 xl:gap-4">
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Layar Monitor
                       </label>
                       <input 
@@ -615,11 +660,11 @@ export default function DataPC() {
                         value={form.specs?.monitor || ""} 
                         onChange={e => setForm({ ...form, specs: { ...form.specs!, monitor: e.target.value } })}
                         placeholder="contoh: GIGABYTE 25 Inch 240Hz"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Keyboard Gaming
                       </label>
                       <input 
@@ -627,11 +672,11 @@ export default function DataPC() {
                         value={form.specs?.keyboard || ""} 
                         onChange={e => setForm({ ...form, specs: { ...form.specs!, keyboard: e.target.value } })}
                         placeholder="contoh: Fantech ATOM MK886 RGB"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Mouse Gaming
                       </label>
                       <input 
@@ -639,11 +684,11 @@ export default function DataPC() {
                         value={form.specs?.mouse || ""} 
                         onChange={e => setForm({ ...form, specs: { ...form.specs!, mouse: e.target.value } })}
                         placeholder="contoh: Fantech THOR X9 Macro"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Headset Gaming
                       </label>
                       <input 
@@ -651,7 +696,7 @@ export default function DataPC() {
                         value={form.specs?.headset || ""} 
                         onChange={e => setForm({ ...form, specs: { ...form.specs!, headset: e.target.value } })}
                         placeholder="contoh: Fantech Flash HQ53 7.1"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                   </div>
@@ -659,12 +704,12 @@ export default function DataPC() {
 
                 {/* Section 4: Jaringan dan Game */}
                 <div>
-                  <h4 className="text-xs uppercase font-bold text-nvidia-green tracking-wider mb-3">
+                  <h4 className="text-xs uppercase font-bold text-gc-accent tracking-wider mb-3">
                     Jaringan dan Game Terpasang
                   </h4>
                   <div className="grid grid-cols-1 gap-3 xl:gap-4">
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Koneksi Jaringan
                       </label>
                       <input 
@@ -672,11 +717,11 @@ export default function DataPC() {
                         value={form.specs?.koneksi || ""} 
                         onChange={e => setForm({ ...form, specs: { ...form.specs!, koneksi: e.target.value } })}
                         placeholder="contoh: Fiber Optic High Speed Low Latency"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] xl:text-xs text-white/50 uppercase font-bold block mb-1.5">
+                      <label className="text-[11px] text-gc-muted uppercase font-bold block mb-1.5">
                         Daftar Game, pisahkan dengan koma
                       </label>
                       <input 
@@ -687,7 +732,7 @@ export default function DataPC() {
                           setForm({ ...form, specs: { ...form.specs!, games: arr } });
                         }}
                         placeholder="contoh: Valorant, Dota 2, Point Blank, GTA V, Steam"
-                        className="w-full bg-surface-dark border border-hairline p-3 rounded-xl text-xs xl:text-sm text-white focus:border-nvidia-green outline-none"
+                        className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
                   </div>
@@ -695,17 +740,19 @@ export default function DataPC() {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex justify-end gap-3 pt-6 mt-6 border-t border-hairline">
+              <div className="flex justify-end gap-3 pt-6 mt-6 border-t border-gc-line">
                 <button 
+                  type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 xl:px-5 py-2.5 xl:py-3 border border-hairline text-white/60 hover:text-white rounded-xl text-xs xl:text-sm font-bold uppercase transition"
+                  className="px-4 xl:px-5 py-2.5 border border-gc-line bg-gc-panel hover:bg-gc-soft text-gc-muted hover:text-gc-ink rounded-lg text-xs xl:text-sm font-bold transition"
                 >
                   Batal
                 </button>
                 <button 
+                  type="button"
                   disabled={isSubmitting}
                   onClick={handleSave}
-                  className="nvidia-button text-xs xl:text-sm px-5 xl:px-6 py-2.5 xl:py-3 rounded-xl flex items-center gap-2"
+                  className="bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-xs xl:text-sm font-bold px-5 xl:px-6 py-2.5 rounded-lg flex items-center gap-2 transition disabled:opacity-50"
                 >
                   <Check size={16} />
                   {editMode ? "Simpan Perubahan" : "Tambah PC Sekarang"}
@@ -723,58 +770,60 @@ export default function DataPC() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-[110] bg-gc-ink/45 backdrop-blur-sm flex items-center justify-center p-4"
           >
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-surface border border-hairline p-6 xl:p-8 rounded-2xl max-w-md w-full shadow-2xl space-y-5 text-white relative"
+              className="bg-gc-panel border border-gc-line p-6 xl:p-8 rounded-2xl max-w-md w-full shadow-2xl space-y-5 text-gc-ink relative"
             >
               <div className="flex items-center gap-3">
-                <div className="p-3 bg-error/10 border border-error/30 rounded-xl text-error shrink-0">
-                  <ShieldAlert size={28} />
+                <div className="p-3 bg-gc-red-soft border border-gc-red/30 rounded-xl text-gc-red shrink-0">
+                  <ShieldAlert size={26} />
                 </div>
                 <div>
-                  <h3 className="text-base xl:text-lg font-bold uppercase tracking-tight text-white">
+                  <h3 className="text-base xl:text-lg font-extrabold tracking-tight text-gc-ink">
                     Hapus Unit PC
                   </h3>
-                  <p className="text-xs text-white/50 tracking-tight mt-0.5">
+                  <p className="text-xs text-gc-muted mt-0.5">
                     Konfirmasi penghapusan unit dari database
                   </p>
                 </div>
               </div>
 
-              <div className="bg-surface-dark border border-hairline p-4 rounded-xl space-y-2 text-xs xl:text-sm">
-                <div className="flex justify-between">
-                  <span className="text-white/50">Unit PC:</span>
-                  <span className="font-bold text-white uppercase">{deletingPc.name || deletingPc.id}</span>
+              <div className="bg-gc-soft/60 border border-gc-line p-4 rounded-xl space-y-2 text-xs xl:text-sm">
+                <div className="flex justify-between gap-2">
+                  <span className="text-gc-muted">Unit PC:</span>
+                  <span className="font-bold text-gc-ink">{deletingPc.name || deletingPc.id}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-white/50">ID PC:</span>
-                  <span className="text-white/70 uppercase font-semibold tabular-nums">{deletingPc.id}</span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-gc-muted">ID PC:</span>
+                  <span className="text-gc-accent uppercase font-bold font-mono tabular-nums">{deletingPc.id}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-white/50">Spesifikasi:</span>
-                  <span className="text-white/70">{deletingPc.specs?.cpu || "-"}</span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-gc-muted">Spesifikasi:</span>
+                  <span className="text-gc-ink text-right">{deletingPc.specs?.cpu || "-"}</span>
                 </div>
               </div>
 
-              <p className="text-xs text-error/90 leading-relaxed">
+              <p className="text-xs text-gc-red leading-relaxed font-medium">
                 Peringatan: Seluruh data antrean dan riwayat yang terkait dengan unit PC ini akan otomatis dibersihkan.
               </p>
 
               <div className="flex gap-3 pt-2">
                 <button
+                  type="button"
                   onClick={() => setDeletingPc(null)}
-                  className="flex-1 py-3 bg-surface-dark hover:bg-white/10 rounded-xl text-xs xl:text-sm font-bold uppercase text-white/60 border border-hairline transition"
+                  className="flex-1 py-2.5 bg-gc-panel hover:bg-gc-soft rounded-lg text-xs xl:text-sm font-bold text-gc-muted hover:text-gc-ink border border-gc-line transition"
                 >
                   Batal
                 </button>
                 <button
+                  type="button"
                   disabled={isDeleting}
                   onClick={confirmDelete}
-                  className="flex-1 py-3 bg-error text-white hover:bg-error/80 rounded-xl text-xs xl:text-sm font-bold uppercase transition flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 bg-gc-red text-gc-on-accent hover:opacity-90 rounded-lg text-xs xl:text-sm font-bold transition flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <Trash2 size={16} />
                   Hapus Unit PC

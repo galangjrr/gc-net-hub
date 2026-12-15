@@ -13,11 +13,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     const { data: booking } = await supabaseAdmin
       .from('bookings')
-      .select('id, pc_id, paket_id, player_name, status, created_at, payment_status, payment_method, paid_at, paid_amount, booking_type, scheduled_at, start_time, pcs(name), pakets(name, price, duration_minutes)')
+      .select('id, pc_id, paket_id, player_name, status, created_at, payment_status, payment_method, paid_at, paid_amount, customer_email, invoice_sent_at, booking_type, scheduled_at, start_time, pcs(name), pakets(name, price, duration_minutes)')
       .eq('id', id)
       .maybeSingle();
-    if (!booking || isExpired(booking)) {
-      return NextResponse.json({ error: 'Booking tidak ditemukan atau waktu bayarnya sudah habis.' }, { status: 404 });
+    if (!booking) {
+      return NextResponse.json({ error: 'Booking tidak ditemukan.' }, { status: 404 });
+    }
+    if (isExpired(booking)) {
+      return NextResponse.json({ error: 'Waktu bayar booking ini sudah habis.', expired: true }, { status: 410 });
     }
 
     // Position among paid bookings for the same PC, by payment time. Scheduled slots run on their own clock.
@@ -34,7 +37,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       queuePosition = (others || []).filter(o => queueTime(o) <= queueTime(booking)).length || 1;
     }
 
-    const { pcs, pakets, ...rest } = booking;
+    const { pcs, pakets, customer_email, invoice_sent_at, ...rest } = booking;
     const pc = Array.isArray(pcs) ? pcs[0] : pcs;
     const paket = Array.isArray(pakets) ? pakets[0] : pakets;
     return NextResponse.json(
@@ -46,6 +49,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         duration_minutes: paket?.duration_minutes ?? null,
         expires_at: unpaidExpiresAt(booking),
         queue_position: queuePosition,
+        has_email: Boolean(customer_email),
+        invoice_sent: Boolean(invoice_sent_at),
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );

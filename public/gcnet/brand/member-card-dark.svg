@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 856 540" width="856" height="540" fill="none">
+  <defs>
+    <!-- Base Card Gradient: Deep Indigo Tokyo Night -->
+    <linearGradient id="bg-dark" x1="0" y1="0" x2="856" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#252a40"/>
+      <stop offset="52%" stop-color="#1e2234"/>
+      <stop offset="100%" stop-color="#171a29"/>
+    </linearGradient>
+
+    <!-- Soft Pastel Orbs (Night Glow) -->
+    <radialGradient id="orb-sky-dark" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(740 86) rotate(135) scale(360 280)">
+      <stop offset="0%" stop-color="#7aa2f7" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#a8dcf5" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#7aa2f7" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="orb-blush-dark" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(115 470) rotate(25) scale(320 220)">
+      <stop offset="0%" stop-color="#f0cde0" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#f0cde0" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#f0cde0" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="orb-periwinkle-dark" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(650 480) rotate(-30) scale(310 240)">
+      <stop offset="0%" stop-color="#a9c4fb" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#a9c4fb" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Diagonal Glass Sheen -->
+    <linearGradient id="sheen-dark" x1="120" y1="0" x2="620" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="46%" stop-color="#a9c4fb" stop-opacity="0.10"/>
+      <stop offset="54%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Rim Highlight -->
+    <linearGradient id="rim-dark" x1="0" y1="0" x2="856" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a9c4fb" stop-opacity="0.42"/>
+      <stop offset="50%" stop-color="#3b4261" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#7aa2f7" stop-opacity="0.32"/>
+    </linearGradient>
+
+    <!-- Guilloche Accent Stroke -->
+    <linearGradient id="wave-stroke-dark" x1="360" y1="0" x2="856" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7aa2f7" stop-opacity="0.06"/>
+      <stop offset="50%" stop-color="#a8dcf5" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#7aa2f7" stop-opacity="0.05"/>
+    </linearGradient>
+
+    <clipPath id="card-clip-dark">
+      <rect width="856" height="540" rx="28"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#card-clip-dark)">
+    <!-- Base -->
+    <rect width="856" height="540" fill="url(#bg-dark)"/>
+
+    <!-- Pastel Mesh Orbs -->
+    <rect width="856" height="540" fill="url(#orb-sky-dark)"/>
+    <rect width="856" height="540" fill="url(#orb-blush-dark)"/>
+    <rect width="856" height="540" fill="url(#orb-periwinkle-dark)"/>
+
+    <!-- Subtle Geometric Topographic Waves -->
+    <g stroke="url(#wave-stroke-dark)" stroke-width="1.25" fill="none">
+      <path d="M410 -40 C510 90, 620 140, 890 120"/>
+      <path d="M380 -20 C495 125, 615 180, 890 165"/>
+      <path d="M350 5 C480 160, 610 220, 890 212"/>
+      <path d="M320 35 C465 198, 605 262, 890 262"/>
+      <path d="M295 70 C450 238, 600 308, 890 315"/>
+      <path d="M275 110 C435 280, 595 356, 890 370"/>
+    </g>
+
+    <!-- Subtle Cat-Ear Emblem Watermark (Bottom Right) -->
+    <g transform="translate(598 292) scale(1.18)" opacity="0.13">
+      <path d="M42 74 L26 24 C24 18 30 14 35 17 L80 46 C94 42 110 42 124 46 L169 17 C174 14 180 18 178 24 L162 74 C174 90 180 109 180 128 C180 168 146 196 102 196 C58 196 24 168 24 128 C24 109 30 90 42 74 Z" fill="#a9c4fb"/>
+      <path d="M47 64 L38 35 L66 53 C59 56 52 60 47 64 Z" fill="#f0cde0"/>
+      <path d="M157 64 L166 35 L138 53 C145 56 152 60 157 64 Z" fill="#f0cde0"/>
+      <circle cx="76" cy="120" r="8" fill="#1a1b26"/>
+      <circle cx="128" cy="120" r="8" fill="#1a1b26"/>
+      <path d="M95 135 Q102 142 109 135" stroke="#1a1b26" stroke-width="5" stroke-linecap="round"/>
+    </g>
+
+    <!-- Diagonal Glass Sheen -->
+    <polygon points="240,0 470,0 260,540 30,540" fill="url(#sheen-dark)"/>
+
+    <!-- Fine Top Accent Bar -->
+    <rect x="0" y="0" width="856" height="5" fill="#7aa2f7" opacity="0.85"/>
+    <rect x="0" y="0" width="220" height="5" fill="#a8dcf5"/>
+    <rect x="220" y="0" width="110" height="5" fill="#f0cde0"/>
+
+    <!-- Subtle Dot Grid Accent (Top Right) -->
+    <g fill="#a9c4fb" opacity="0.18">
+      <circle cx="764" cy="44" r="2.2"/><circle cx="780" cy="44" r="2.2"/><circle cx="796" cy="44" r="2.2"/><circle cx="812" cy="44" r="2.2"/>
+      <circle cx="764" cy="60" r="2.2"/><circle cx="780" cy="60" r="2.2"/><circle cx="796" cy="60" r="2.2"/><circle cx="812" cy="60" r="2.2"/>
+      <circle cx="764" cy="76" r="2.2"/><circle cx="780" cy="76" r="2.2"/><circle cx="796" cy="76" r="2.2"/><circle cx="812" cy="76" r="2.2"/>
+    </g>
+
+    <!-- Inner Hairline Rim -->
+    <rect x="1.5" y="1.5" width="853" height="537" rx="26.5" stroke="url(#rim-dark)" stroke-width="2"/>
+  </g>
+</svg>

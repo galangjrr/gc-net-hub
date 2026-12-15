@@ -3,24 +3,35 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShoppingCart, Database, TrendingUp, Monitor, Package, Sliders, Menu, X, LogOut, Lock, ShieldCheck, Smartphone, User, History, Users, Ticket } from "lucide-react";
+import { Menu, X, LogOut } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { supabase } from "@/lib/supabase";
+import GcIcon from "@/components/gc-icon";
 
-const NAV_ITEMS = [
-  { href: "/companion", label: "GC Hub Mobile", icon: Smartphone, admin: true },
-  { href: "/data-booking", label: "Antrean Booking", icon: Database, admin: true },
-  { href: "/kasir", label: "Kasir POS", icon: ShoppingCart, admin: true },
-  { href: "/data-pc", label: "Data PC & Spek", icon: Monitor, admin: true },
-  { href: "/rekap", label: "Rekap Keuangan", icon: TrendingUp, admin: true },
-  { href: "/log", label: "Log Aktivitas", icon: History, admin: true },
-  { href: "/paket-billing", label: "Paket Billing", icon: Sliders, admin: true },
-  { href: "/stok-kasir", label: "Stok Etalase", icon: Package, admin: true },
-  { href: "/admin/members", label: "Kelola Member", icon: Users, admin: true },
-  { href: "/admin/accounts", label: "Akun Staf", icon: ShieldCheck, admin: true },
-  { href: "/", label: "Portal Depan", icon: Monitor, admin: false },
-  { href: "/booking", label: "Booking PC", icon: Ticket, admin: false },
-  { href: "/member", label: "Area Member", icon: User, admin: false },
+interface NavItem {
+  href: string;
+  label: string;
+  iconSrc: string;
+  admin: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { href: "/companion", label: "GC Hub Mobile", iconSrc: "/gcnet/icons/nav/nav-komputer.svg", admin: true },
+  { href: "/data-booking", label: "Antrean Booking", iconSrc: "/gcnet/icons/badge/badge-clock.svg", admin: true },
+  { href: "/admin/pembayaran", label: "Pembayaran & Bukti", iconSrc: "/gcnet/icons/action/act-qris.svg", admin: true },
+  { href: "/kasir", label: "Kasir POS", iconSrc: "/gcnet/icons/nav/nav-pos.svg", admin: true },
+  { href: "/data-pc", label: "Data PC & Spek", iconSrc: "/gcnet/icons/nav/nav-komputer.svg", admin: true },
+  { href: "/rekap", label: "Rekap Keuangan", iconSrc: "/gcnet/icons/nav/nav-transaksi.svg", admin: true },
+  { href: "/log", label: "Log Aktivitas", iconSrc: "/gcnet/icons/nav/nav-log.svg", admin: true },
+  { href: "/paket-billing", label: "Paket Billing", iconSrc: "/gcnet/icons/nav/nav-harga.svg", admin: true },
+  { href: "/stok-kasir", label: "Stok Etalase", iconSrc: "/gcnet/icons/pos/pos-snack.svg", admin: true },
+  { href: "/admin/members", label: "Kelola Member", iconSrc: "/gcnet/icons/nav/nav-account.svg", admin: true },
+  { href: "/admin/accounts", label: "Akun Staf", iconSrc: "/gcnet/icons/nav/nav-setting.svg", admin: true },
+  { href: "/", label: "Portal Depan", iconSrc: "/gcnet/icons/nav/nav-komputer.svg", admin: false },
+  { href: "/booking", label: "Booking PC", iconSrc: "/gcnet/icons/action/act-add-time.svg", admin: false },
+  { href: "/bayar", label: "Bayar Booking", iconSrc: "/gcnet/icons/action/act-qris.svg", admin: false },
+  { href: "/specs", label: "Spek PC", iconSrc: "/gcnet/icons/nav/nav-harga.svg", admin: false },
+  { href: "/member", label: "Area Member", iconSrc: "/gcnet/icons/nav/nav-account.svg", admin: false },
 ];
 
 export default function Sidebar() {
@@ -30,6 +41,7 @@ export default function Sidebar() {
   const [memberUser, setMemberUser] = useState<any>(null);
   const [mounted, setMounted] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [isDark, setIsDark] = useState(false);
 
   const [clickCount, setClickCount] = useState(0);
   const [lastClickTime, setLastClickTime] = useState(0);
@@ -50,9 +62,19 @@ export default function Sidebar() {
     setLastClickTime(now);
   };
 
+  const toggleTheme = () => {
+    const nextDark = !isDark;
+    setIsDark(nextDark);
+    document.documentElement.classList.toggle("dark", nextDark);
+    try {
+      localStorage.setItem("gcnet-theme", nextDark ? "dark" : "light");
+    } catch (_) {}
+  };
+
   useEffect(() => {
     setMounted(true);
-    // Verifikasi sesi OP secara kriptografis ke server
+    setIsDark(document.documentElement.classList.contains("dark"));
+
     const checkAuth = async () => {
       try {
         const res = await fetch("/api/auth/verify");
@@ -88,7 +110,6 @@ export default function Sidebar() {
       }
     });
 
-    // Check member session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setMemberUser(session?.user || null);
     });
@@ -97,7 +118,6 @@ export default function Sidebar() {
       setMemberUser(session?.user || null);
     });
 
-    // Polling interval: hanya fetch antrean jika sesi kasir aktif
     const interval = setInterval(async () => {
       if (document.hidden) return;
       const authed = await checkAuth();
@@ -130,89 +150,127 @@ export default function Sidebar() {
     }
   };
 
-  // Ensure hydration mismatch doesn't happen by rendering default on server
   const visibleNavs = !mounted ? NAV_ITEMS.filter(item => !item.admin) : NAV_ITEMS.filter(item => !item.admin || isUnlocked);
-
   const memberDisplayName = memberUser?.user_metadata?.username || memberUser?.email?.split("@")[0] || "Member";
+
+  const wordmarkSrc = isDark
+    ? "/gcnet/brand/wordmark-sidebar-horizontal-dark.svg"
+    : "/gcnet/brand/wordmark-sidebar-horizontal.svg";
 
   return (
     <>
       {/* Mobile Topbar */}
-      <div className="md:hidden flex items-center justify-between px-4 h-14 bg-nvidia-green sticky top-0 z-50 shadow-[0_4px_20px_rgba(118,185,0,0.3)]">
-        {/* Brand left with secret trigger */}
-        <div 
-          onClick={handleSecretTrigger} 
-          className="flex items-center gap-2 text-black font-black tracking-tight text-sm uppercase cursor-pointer select-none active:opacity-80"
-          title="GC NET"
+      <div className="md:hidden flex items-center justify-between px-4 h-14 bg-gc-rail sticky top-0 z-50 border-b border-gc-line">
+        <div
+          onClick={handleSecretTrigger}
+          className="flex items-center gap-2.5 cursor-pointer select-none active:opacity-80"
+          title="GC Net"
         >
-          <span>GC NET HUB</span>
+          <img
+            src="/gcnet/brand/logo-mark.svg"
+            alt="GC Net"
+            width={30}
+            height={30}
+            className="w-[30px] h-[30px] shrink-0"
+          />
+          <img
+            src={wordmarkSrc}
+            alt="GC Net"
+            className="h-5 w-auto"
+          />
         </div>
-        {/* Quick action + Hamburger */}
+
         <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? "Ganti ke Tokyo Light" : "Ganti ke Tokyo Night"}
+            className="w-8 h-8 rounded-lg bg-gc-panel border border-gc-line text-gc-ink hover:bg-gc-hover transition flex items-center justify-center"
+          >
+            <GcIcon
+              src={isDark ? "/gcnet/icons/ui/ui-sun.svg" : "/gcnet/icons/ui/ui-moon.svg"}
+              size={16}
+            />
+          </button>
+
           {memberUser && (
             <Link
               href="/member"
-              className="px-2.5 py-1 bg-black text-white text-xs font-bold uppercase rounded shadow-sm hover:bg-black/80 transition flex items-center gap-1.5 max-w-[140px] truncate"
+              className="px-2.5 py-1 bg-gc-panel border border-gc-line text-gc-ink text-xs font-bold rounded-lg hover:bg-gc-hover transition flex items-center gap-1.5 max-w-[130px] truncate"
               title={`Sesi Member: @${memberDisplayName}`}
             >
-              <User size={13} className="text-nvidia-green shrink-0" />
+              <img
+                src="/gcnet/images/avatars/avatar-cat-1.png"
+                alt=""
+                width={18}
+                height={18}
+                className="w-[18px] h-[18px] rounded-full shrink-0"
+              />
               <span className="truncate">@{memberDisplayName}</span>
             </Link>
           )}
+
           {isUnlocked ? (
-            <button 
+            <button
               onClick={handleLogout}
-              className="px-2.5 py-1 bg-black/10 hover:bg-black text-black hover:text-white border border-black/20 text-xs font-bold uppercase rounded transition"
+              className="px-2.5 py-1 bg-gc-red-soft text-gc-red border border-gc-red/25 text-xs font-bold uppercase rounded-lg transition"
               title="Keluar dari sesi operator"
             >
-              LOGOUT OP
+              Keluar OP
             </button>
           ) : !memberUser && (
             <Link
               href="/member"
-              className="px-2.5 py-1 bg-black text-white text-[10px] font-bold uppercase rounded shadow-sm hover:bg-black/80 transition flex items-center gap-1.5"
+              className="px-2.5 py-1.5 bg-gc-accent text-gc-on-accent text-[11px] font-bold rounded-lg hover:bg-gc-accent-hover transition flex items-center gap-1.5"
             >
-              <User size={12} className="text-nvidia-green" />
-              <span>MEMBER</span>
+              <GcIcon src="/gcnet/icons/nav/nav-account.svg" size={13} />
+              <span>Member</span>
             </Link>
           )}
-          <button 
+
+          <button
+            type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="text-black hover:text-black/70 z-10 p-1.5"
+            aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
+            aria-expanded={mobileOpen}
+            className="text-gc-ink hover:bg-gc-hover z-10 p-1.5 rounded-lg transition"
           >
-            {mobileOpen ? <X size={24} /> : <Menu size={24} />}
+            {mobileOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
       </div>
 
       <div className="flex z-40">
-        {/* Desktop Sidebar (Left) */}
-        <div className="hidden md:flex w-64 flex-col border-r border-hairline bg-surface-dark shrink-0 fixed h-screen overflow-y-auto">
-          
-          <div className="p-6 border-b border-hairline mb-4 flex justify-center">
-            <div 
-              onClick={handleSecretTrigger} 
-              className="flex flex-col items-center justify-center group my-10 w-40 cursor-pointer select-none"
-              title="GC-Net Warnet"
+        {/* Desktop Sidebar */}
+        <aside className="hidden md:flex w-64 flex-col border-r border-gc-line bg-gc-rail shrink-0 fixed h-screen overflow-y-auto">
+          {/* Brand Header dengan Logo Kucing Animasi Vektor */}
+          <div className="px-5 py-5 border-b border-gc-line">
+            <div
+              onClick={handleSecretTrigger}
+              className="flex items-center gap-3 cursor-pointer select-none group"
+              title="GC Net"
             >
-              <div className="relative w-full aspect-square flex items-center justify-center">
-                <motion.img 
-                  src="/logo/GC Master Logo.svg" 
-                  alt="GC Net Logo" 
-                  className="absolute w-full h-auto scale-[1.5] opacity-100 transition-opacity duration-500" 
-                  style={{ filter: "invert(1) drop-shadow(0 0 20px rgba(118,185,0,0.8))" }}
+              <img
+                src="/gcnet/animated/gc-logo-animated.svg"
+                alt="GC Net Logo"
+                width={44}
+                height={44}
+                className="w-11 h-11 shrink-0 transition-transform duration-200 group-hover:scale-105"
+              />
+              <div className="min-w-0 flex flex-col">
+                <img
+                  src={wordmarkSrc}
+                  alt="GC Net"
+                  className="h-6 w-auto self-start"
                 />
-                <motion.img 
-                  src="/logo/GC Net Master Logo.svg" 
-                  alt="GC Net Master Logo" 
-                  className="absolute w-full h-auto scale-[1.5] opacity-0 [clip-path:circle(20%_at_50%_50%)] group-hover:opacity-100 group-hover:[clip-path:circle(150%_at_50%_50%)] transition-all duration-500 ease-out" 
-                  style={{ filter: "invert(1) drop-shadow(0 0 20px rgba(118,185,0,0.8))" }}
-                />
+                <span className="text-[11px] font-semibold text-gc-muted mt-0.5">
+                  Booking & Arena
+                </span>
               </div>
             </div>
           </div>
 
-          <nav className="flex-1 px-4 space-y-1">
+          <nav className="flex-1 px-3 py-4 space-y-1">
             {visibleNavs.map((item) => {
               const isActive = pathname === item.href;
               const isBookingTab = item.href === "/data-booking";
@@ -220,18 +278,19 @@ export default function Sidebar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] ${
+                  aria-current={isActive ? "page" : undefined}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
                     isActive
-                      ? "bg-nvidia-green text-black font-bold shadow-[0_0_15px_rgba(118,185,0,0.25)]"
-                      : "text-white/60 hover:text-white hover:bg-white/[0.08]"
+                      ? "bg-gc-accent text-gc-on-accent font-bold shadow-xs"
+                      : "text-gc-rail-ink hover:bg-gc-panel hover:text-gc-accent"
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <item.icon size={18} />
-                    {item.label}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <GcIcon src={item.iconSrc} size={18} />
+                    <span className="truncate">{item.label}</span>
                   </div>
                   {isBookingTab && pendingCount > 0 && (
-                    <span className="px-1.5 py-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full animate-bounce">
+                    <span className="px-1.5 py-0.5 bg-gc-red text-white text-[11px] font-mono font-bold rounded-full tabular-nums">
                       {pendingCount}
                     </span>
                   )}
@@ -240,20 +299,42 @@ export default function Sidebar() {
             })}
           </nav>
 
-          {/* Desktop Auth Footer */}
-          <div className="p-4 border-t border-hairline mt-auto space-y-2">
+          {/* Desktop Footer: Theme Switch & Auth */}
+          <div className="p-3.5 border-t border-gc-line mt-auto space-y-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-gc-panel border border-gc-line text-xs font-bold text-gc-ink hover:border-gc-line-focus transition"
+            >
+              <span className="flex items-center gap-2">
+                <GcIcon
+                  src={isDark ? "/gcnet/icons/ui/ui-moon.svg" : "/gcnet/icons/ui/ui-sun.svg"}
+                  size={15}
+                  className="text-gc-accent"
+                />
+                <span>{isDark ? "Tokyo Night" : "Tokyo Light"}</span>
+              </span>
+              <span className="text-[11px] font-normal text-gc-muted">Ganti</span>
+            </button>
+
             {memberUser && (
-              <div className="flex items-center justify-between text-xs py-2 px-2.5 bg-black/40 border border-white/10 rounded-lg">
+              <div className="flex items-center justify-between text-xs py-2 px-2.5 bg-gc-panel border border-gc-line rounded-lg">
                 <Link href="/member" className="flex items-center gap-2 truncate group min-w-0" title={`Akun Member: @${memberDisplayName}`}>
-                  <div className="w-2 h-2 rounded-full bg-nvidia-green animate-pulse shrink-0" />
-                  <span className="text-zinc-200 group-hover:text-white font-bold text-xs truncate">
+                  <img
+                    src="/gcnet/images/avatars/avatar-cat-1.png"
+                    alt=""
+                    width={22}
+                    height={22}
+                    className="w-[22px] h-[22px] rounded-full shrink-0"
+                  />
+                  <span className="text-gc-ink group-hover:text-gc-accent font-bold text-xs truncate">
                     @{memberDisplayName}
                   </span>
                 </Link>
                 <button
                   type="button"
                   onClick={handleMemberLogout}
-                  className="text-xs text-red-400 hover:text-red-300 font-bold uppercase tracking-wider transition ml-2 shrink-0 hover:underline"
+                  className="text-xs text-gc-red font-bold transition ml-2 shrink-0 hover:underline"
                   title="Logout sesi akun member"
                 >
                   Keluar
@@ -265,24 +346,23 @@ export default function Sidebar() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded text-xs font-bold uppercase tracking-wider text-error hover:bg-error/10 border border-error/20 cursor-pointer transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-gc-red bg-gc-red-soft hover:opacity-90 border border-gc-red/20 transition active:scale-[0.98]"
                 title="Logout sesi kasir/operator"
               >
-                <LogOut size={16} />
-                LOGOUT OP
+                <LogOut size={15} />
+                Keluar Operator
               </button>
             ) : !memberUser && (
-              <div 
-                onClick={handleSecretTrigger} 
-                className="text-center text-[10px] text-zinc-600 hover:text-zinc-400 cursor-pointer select-none transition py-2 font-mono"
-                title="GC-Net Gaming Warnet System"
+              <div
+                onClick={handleSecretTrigger}
+                className="text-center text-[11px] text-gc-muted hover:text-gc-ink cursor-pointer select-none transition py-1 font-mono"
+                title="GC Net"
               >
-                GC-NET v2.4
+                GC Net
               </div>
             )}
           </div>
-
-        </div>
+        </aside>
 
         {/* Mobile Sidebar Overlay */}
         <AnimatePresence>
@@ -291,10 +371,10 @@ export default function Sidebar() {
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
-              transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-              className="md:hidden fixed inset-0 top-[65px] bg-surface-dark z-40 border-t border-hairline overflow-y-auto"
+              transition={{ type: "spring", bounce: 0, duration: 0.35 }}
+              className="md:hidden fixed inset-0 top-14 bg-gc-rail z-40 border-t border-gc-line overflow-y-auto"
             >
-              <div className="px-6 py-4 space-y-2 flex flex-col min-h-[calc(100vh-65px)]">
+              <div className="px-4 py-4 space-y-1.5 flex flex-col min-h-[calc(100dvh-3.5rem)]">
                 {visibleNavs.map((item) => {
                   const isActive = pathname === item.href;
                   const isBookingTab = item.href === "/data-booking";
@@ -303,39 +383,44 @@ export default function Sidebar() {
                       key={item.href}
                       href={item.href}
                       onClick={() => setMobileOpen(false)}
-                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] ${
+                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
                         isActive
-                          ? "bg-nvidia-green text-black font-bold shadow-[0_0_15px_rgba(118,185,0,0.25)]"
-                          : "text-white/60 hover:text-white hover:bg-white/[0.08]"
+                          ? "bg-gc-accent text-gc-on-accent font-bold"
+                          : "text-gc-rail-ink hover:bg-gc-panel hover:text-gc-accent"
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <item.icon size={18} />
+                        <GcIcon src={item.iconSrc} size={18} />
                         {item.label}
                       </div>
                       {isBookingTab && pendingCount > 0 && (
-                        <span className="px-1.5 py-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full animate-bounce">
+                        <span className="px-1.5 py-0.5 bg-gc-red text-white text-[11px] font-mono font-bold rounded-full tabular-nums">
                           {pendingCount}
                         </span>
                       )}
                     </Link>
                   );
                 })}
-                
-                <div className="flex-1"></div>
 
-                {/* Mobile Auth Button */}
-                <div className="border-t border-hairline pt-4 mt-2 space-y-2">
+                <div className="flex-1" />
+
+                <div className="border-t border-gc-line pt-3 mt-2 space-y-2">
                   {memberUser && (
-                    <div className="flex items-center justify-between text-xs py-2.5 px-3 bg-black/40 border border-white/10 rounded-lg">
-                      <Link 
-                        href="/member" 
+                    <div className="flex items-center justify-between text-xs py-2.5 px-3 bg-gc-panel border border-gc-line rounded-lg">
+                      <Link
+                        href="/member"
                         onClick={() => setMobileOpen(false)}
                         className="flex items-center gap-2 truncate group min-w-0"
                       >
-                        <div className="w-2 h-2 rounded-full bg-nvidia-green animate-pulse shrink-0" />
-                        <span className="text-zinc-200 group-hover:text-white font-bold text-xs truncate">
-                          Member: @{memberDisplayName}
+                        <img
+                          src="/gcnet/images/avatars/avatar-cat-1.png"
+                          alt=""
+                          width={22}
+                          height={22}
+                          className="w-[22px] h-[22px] rounded-full shrink-0"
+                        />
+                        <span className="text-gc-ink font-bold text-xs truncate">
+                          @{memberDisplayName}
                         </span>
                       </Link>
                       <button
@@ -344,8 +429,7 @@ export default function Sidebar() {
                           setMobileOpen(false);
                           handleMemberLogout();
                         }}
-                        className="text-xs text-red-400 hover:text-red-300 font-bold uppercase tracking-wider transition ml-2 shrink-0 hover:underline"
-                        title="Logout akun member"
+                        className="text-xs text-gc-red font-bold transition ml-2 shrink-0 hover:underline"
                       >
                         Keluar
                       </button>
@@ -356,33 +440,30 @@ export default function Sidebar() {
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded text-xs font-bold tracking-wider uppercase text-error hover:bg-error/10 transition-all border border-error/20"
-                      title="Logout sesi kasir/operator"
+                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold text-gc-red bg-gc-red-soft border border-gc-red/20 transition"
                     >
-                      <LogOut size={18} />
-                      LOGOUT OP
+                      <LogOut size={16} />
+                      Keluar Operator
                     </button>
                   ) : !memberUser && (
-                    <div 
+                    <div
                       onClick={() => {
                         setMobileOpen(false);
                         handleSecretTrigger();
                       }}
-                      className="text-center text-[10px] text-zinc-600 hover:text-zinc-400 cursor-pointer select-none transition py-2 font-mono"
+                      className="text-center text-[11px] text-gc-muted cursor-pointer select-none transition py-2 font-mono"
                     >
-                      GC-NET v2.4
+                      GC Net
                     </div>
                   )}
                 </div>
-
-
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-        
+
         {/* Placeholder for desktop to push content */}
-        <div className="hidden md:block w-64 shrink-0"></div>
+        <div className="hidden md:block w-64 shrink-0" />
       </div>
     </>
   );

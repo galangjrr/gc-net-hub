@@ -174,6 +174,69 @@ export async function chargeCore(params: {
   };
 }
 
+export type MidtransProof = {
+  found: boolean;
+  order_id: string;
+  transaction_id: string | null;
+  transaction_status: string;
+  fraud_status: string | null;
+  payment_type: string | null;
+  acquirer: string | null;
+  gross_amount: number | null;
+  transaction_time: string | null;
+  settlement_time: string | null;
+  paid: boolean;
+};
+
+/**
+ * Queries Midtrans Status API directly for an order_id and returns structured proof for OP verification.
+ */
+export async function fetchMidtransOrderProof(orderId: string): Promise<MidtransProof> {
+  const base = isSandbox() ? "https://api.sandbox.midtrans.com" : "https://api.midtrans.com";
+  const res = await fetch(`${base}/v2/${encodeURIComponent(orderId)}/status`, {
+    headers: { Accept: "application/json", Authorization: authHeader() },
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.status_code === "404") {
+    return {
+      found: false,
+      order_id: orderId,
+      transaction_id: null,
+      transaction_status: "not_found",
+      fraud_status: null,
+      payment_type: null,
+      acquirer: null,
+      gross_amount: null,
+      transaction_time: null,
+      settlement_time: null,
+      paid: false,
+    };
+  }
+  const gross = Number(data.gross_amount);
+  const vaBank = Array.isArray(data.va_numbers) && typeof data.va_numbers[0]?.bank === "string"
+    ? data.va_numbers[0].bank.toUpperCase()
+    : data.permata_va_number
+      ? "PERMATA"
+      : data.bill_key
+        ? "MANDIRI"
+        : null;
+  const resolvedAcquirer = vaBank || (typeof data.acquirer === "string" ? data.acquirer : null);
+  return {
+    found: true,
+    order_id: typeof data.order_id === "string" ? data.order_id : orderId,
+    transaction_id: typeof data.transaction_id === "string" ? data.transaction_id : null,
+    transaction_status: typeof data.transaction_status === "string" ? data.transaction_status : "unknown",
+    fraud_status: typeof data.fraud_status === "string" ? data.fraud_status : null,
+    payment_type: typeof data.payment_type === "string" ? data.payment_type : null,
+    acquirer: resolvedAcquirer,
+    gross_amount: Number.isFinite(gross) ? Math.round(gross) : null,
+    transaction_time: typeof data.transaction_time === "string" ? data.transaction_time : null,
+    settlement_time: typeof data.settlement_time === "string" ? data.settlement_time : null,
+    paid: isPaidStatus(data),
+  };
+}
+
 /**
  * Asks Midtrans for the order's real status and marks the booking paid when it settled.
  * Safe to call any number of times: the update only flips unpaid to paid.
@@ -215,13 +278,45 @@ export async function syncOrderPayment(orderId: string): Promise<{ paid: boolean
   }
 
   if (booking.payment_status !== "paid") {
-    // Paid late but still settled: the money arrived, so the booking counts, ordered by when it was paid.
-    const { error } = await supabaseAdmin
+    const paidAmount = Math.round(Number(status.gross_amount));
+    // Paid late but still settled: atomic flip unpaid -> paid so concurrent webhook + status poll never double-log.
+    const { data: flipped, error } = await supabaseAdmin
       .from("bookings")
-      .update({ payment_status: "paid", payment_method: "online", paid_at: new Date().toISOString(), paid_amount: Math.round(Number(status.gross_amount)) })
+      .update({ payment_status: "paid", payment_method: "online", paid_at: new Date().toISOString(), paid_amount: paidAmount })
       .eq("id", booking.id)
-      .eq("payment_status", "unpaid");
+      .eq("payment_status", "unpaid")
+      .select("id");
     if (error) throw new Error(`Gagal menandai booking lunas: ${error.message}`);
+
+    // Catat bukti settlement ke audit trail hanya oleh request yang benar-benar mengubah unpaid -> paid
+    if (flipped && flipped.length > 0) try {
+      const { logActivity } = await import("@/lib/activity-log");
+      const rawType = typeof status.payment_type === "string" ? status.payment_type.toLowerCase() : "";
+      const vaBank = Array.isArray(status.va_numbers) && typeof status.va_numbers[0]?.bank === "string"
+        ? status.va_numbers[0].bank.toUpperCase()
+        : status.permata_va_number
+          ? "Permata"
+          : status.bill_key
+            ? "Mandiri"
+            : null;
+      const channelLabel =
+        rawType === "qris" ? "QRIS" :
+        rawType === "gopay" ? "GoPay" :
+        rawType === "shopeepay" ? "ShopeePay" :
+        rawType === "bank_transfer" || rawType === "echannel" ? (vaBank ? `Bank ${vaBank}` : "Transfer Bank") :
+        rawType ? rawType.toUpperCase() : "Online";
+      const txId = typeof status.transaction_id === "string" ? status.transaction_id : "-";
+      const settledAt = typeof status.settlement_time === "string" ? status.settlement_time : new Date().toISOString();
+      await logActivity(null, {
+        actor: channelLabel,
+        role: "system",
+        action: "Midtrans Settlement",
+        target: booking.id,
+        details: `Order: ${orderId} | Channel: ${channelLabel} | Nominal: Rp${paidAmount.toLocaleString("id-ID")} | TxID: ${txId} | Settled: ${settledAt}`,
+      });
+    } catch {
+      // Non-fatal: payment is already marked paid
+    }
   }
   const { sendBookingInvoice } = await import("@/lib/invoice");
   await sendBookingInvoice(booking.id);

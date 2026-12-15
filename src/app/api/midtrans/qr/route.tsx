@@ -1,30 +1,49 @@
 /**
  * GET /api/midtrans/qr?kind=qris&tx=<uuid>&booking=GC1234
- * A GC Net branded payment card (PNG) around the Midtrans QR, sent as a download so a player paying
+ * A GC Net branded payment card (PNG) around the Midtrans QR, styled with the official
+ * Tokyo Light palette and GC Net cat logo, sent as a download so a player paying
  * from the same phone can save it and pick it from the gallery in DANA / OVO / m-banking.
- * Midtrans' own QR URL has no CORS, so the browser can't save it directly.
  * Only a UUID is accepted; the Midtrans URL is rebuilt server-side (no open proxy). Amount and paket
  * come from the DB, never the query string.
  */
 
 import { ImageResponse } from "next/og";
 import { NextResponse } from "next/server";
+import fs from "node:fs";
+import path from "node:path";
 import { qrImageUrl } from "@/lib/midtrans";
 import { supabaseAdmin } from "@/lib/supabase";
 import { onlinePrice, rupiah } from "@/lib/paket";
 import { unpaidExpiresAt } from "@/lib/booking-rules";
 
-const GREEN = "#76b900";
-const BG = "#090a0c";
-const SURFACE = "#15161b";
-const LINE = "#23252c";
-const MUTED = "#9a9ea6";
+const BG = "#eeeff4";
+const PANEL = "#fbfbfd";
+const SOFT = "#e3e5ee";
+const LINE = "#d5d8e4";
+const INK = "#343b58";
+const MUTED = "#565c78";
+const ACCENT = "#34548a";
+const POSTPAY = "#c58a1a";
+const POSTPAY_FILL = "#f4ede1";
 
 const STEPS = [
-  "Buka DANA, OVO, LinkAja, atau m-banking",
+  "Buka DANA, OVO, GoPay, LinkAja, atau m-banking",
   "Pilih Scan, lalu ambil gambar ini dari galeri",
   "Balik ke halaman booking, lunas otomatis",
 ];
+
+let cachedLogoDataUri: string | null | undefined;
+function getLogoDataUri(): string | null {
+  if (cachedLogoDataUri !== undefined) return cachedLogoDataUri;
+  try {
+    const filePath = path.join(process.cwd(), "public", "gcnet", "brand", "logo-mark-64.png");
+    const buf = fs.readFileSync(filePath);
+    cachedLogoDataUri = `data:image/png;base64,${buf.toString("base64")}`;
+  } catch {
+    cachedLogoDataUri = null;
+  }
+  return cachedLogoDataUri;
+}
 
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
@@ -46,8 +65,10 @@ export async function GET(req: Request) {
   }
 
   const qr = `data:image/png;base64,${Buffer.from(await qrRes.arrayBuffer()).toString("base64")}`;
+  const logo = getLogoDataUri();
   const paket = Array.isArray(booking.pakets) ? booking.pakets[0] : booking.pakets;
   const price = Number(paket?.price) || 0;
+  const total = onlinePrice(price);
   const expiresAt = unpaidExpiresAt(booking);
   const deadline = expiresAt
     ? new Date(expiresAt).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }).replace(".", ":")
@@ -55,46 +76,70 @@ export async function GET(req: Request) {
 
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: BG, color: "#fff" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: GREEN, color: "#000", padding: "28px 44px" }}>
-          <div style={{ display: "flex", fontSize: 40, fontWeight: 800, letterSpacing: -1 }}>GC NET HUB</div>
-          <div style={{ display: "flex", fontSize: 22, fontWeight: 700, letterSpacing: 4, border: "3px solid #000", borderRadius: 10, padding: "4px 14px" }}>QRIS</div>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", padding: "36px 44px 0" }}>
-          <div style={{ display: "flex", fontSize: 22, color: MUTED }}>Total bayar</div>
-          <div style={{ display: "flex", fontSize: 76, fontWeight: 800, color: GREEN, letterSpacing: -2, lineHeight: 1.1 }}>{rupiah(onlinePrice(price))}</div>
-          <div style={{ display: "flex", fontSize: 24, color: "#d4d4d8", marginTop: 6 }}>
-            {`${booking.id} · ${paket?.name ?? "Paket"}`}
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: BG, color: INK }}>
+        {/* Header Brand Tokyo Light */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: ACCENT, color: "#ffffff", padding: "26px 44px" }}>
+          <div style={{ display: "flex", alignItems: "center" }}>
+            {logo && (
+              // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+              <img src={logo} width={52} height={52} style={{ marginRight: 16, borderRadius: 12 }} />
+            )}
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <div style={{ display: "flex", fontSize: 34, fontWeight: 800, letterSpacing: -0.5 }}>GC NET</div>
+              <div style={{ display: "flex", fontSize: 18, color: "#d7e6ff" }}>Booking & Arena</div>
+            </div>
+          </div>
+          <div style={{ display: "flex", fontSize: 22, fontWeight: 800, letterSpacing: 3, background: "rgba(255,255,255,0.16)", border: "2px solid rgba(255,255,255,0.45)", borderRadius: 10, padding: "6px 16px" }}>
+            QRIS
           </div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "center", marginTop: 32 }}>
-          <div style={{ display: "flex", background: "#fff", borderRadius: 24, padding: 22, border: `6px solid ${GREEN}` }}>
+        {/* Summary Card */}
+        <div style={{ display: "flex", flexDirection: "column", margin: "28px 40px 0", padding: "26px 32px", background: PANEL, border: `2px solid ${LINE}`, borderRadius: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", fontSize: 20, color: MUTED, fontWeight: 700 }}>Total bayar</div>
+            <div style={{ display: "flex", fontSize: 22, fontWeight: 800, color: ACCENT, background: SOFT, padding: "4px 14px", borderRadius: 8 }}>
+              {booking.id}
+            </div>
+          </div>
+          <div style={{ display: "flex", fontSize: 66, fontWeight: 800, color: ACCENT, letterSpacing: -1.5, lineHeight: 1.15, marginTop: 6 }}>
+            {rupiah(total)}
+          </div>
+          <div style={{ display: "flex", fontSize: 22, color: MUTED, marginTop: 4 }}>
+            {`${paket?.name ?? "Paket Billing"} · Termasuk biaya layanan QRIS`}
+          </div>
+        </div>
+
+        {/* Pure White QR Box */}
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 28 }}>
+          <div style={{ display: "flex", background: "#ffffff", borderRadius: 24, padding: 24, border: `4px solid ${ACCENT}` }}>
             {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
-            <img src={qr} width={440} height={440} />
+            <img src={qr} width={420} height={420} />
           </div>
         </div>
 
         {deadline && (
-          <div style={{ display: "flex", justifyContent: "center", marginTop: 22, fontSize: 24, color: "#f59e0b", fontWeight: 700 }}>
-            {`Bayar sebelum ${deadline} WIB`}
+          <div style={{ display: "flex", justifyContent: "center", marginTop: 22 }}>
+            <div style={{ display: "flex", fontSize: 22, color: POSTPAY, background: POSTPAY_FILL, border: `2px solid ${POSTPAY}`, borderRadius: 12, padding: "8px 20px", fontWeight: 700 }}>
+              {`Bayar sebelum ${deadline} WIB`}
+            </div>
           </div>
         )}
 
-        <div style={{ display: "flex", flexDirection: "column", margin: "28px 44px 0", padding: "22px 26px", background: SURFACE, border: `2px solid ${LINE}`, borderRadius: 18 }}>
+        {/* Steps */}
+        <div style={{ display: "flex", flexDirection: "column", margin: "24px 40px 0", padding: "22px 26px", background: PANEL, border: `2px solid ${LINE}`, borderRadius: 18 }}>
           {STEPS.map((s, i) => (
-            <div key={s} style={{ display: "flex", alignItems: "center", marginTop: i ? 16 : 0 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, borderRadius: 20, background: GREEN, color: "#000", fontSize: 22, fontWeight: 800, marginRight: 18 }}>
+            <div key={s} style={{ display: "flex", alignItems: "center", marginTop: i ? 14 : 0 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 38, height: 38, borderRadius: 19, background: ACCENT, color: "#ffffff", fontSize: 20, fontWeight: 800, marginRight: 16 }}>
                 {String(i + 1)}
               </div>
-              <div style={{ display: "flex", fontSize: 24, color: "#e4e4e7" }}>{s}</div>
+              <div style={{ display: "flex", fontSize: 22, color: INK, fontWeight: 600 }}>{s}</div>
             </div>
           ))}
         </div>
 
-        <div style={{ display: "flex", justifyContent: "center", marginTop: "auto", padding: "0 0 30px", fontSize: 20, color: MUTED }}>
-          gcnethub.vercel.app
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "auto", padding: "0 0 26px", fontSize: 19, color: MUTED, fontWeight: 600 }}>
+          GC Net · gcnethub.vercel.app
         </div>
       </div>
     ),
