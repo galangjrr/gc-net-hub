@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence, Variants } from "motion/react";
-import { Monitor, ArrowRight, CheckCircle2, Sparkles, Clock, Crown, UtensilsCrossed, Ban, Banknote, AlertTriangle, Check, X, Hourglass, Flame } from "lucide-react";
+import { Monitor, ArrowRight, CheckCircle2, Sparkles, Clock, Crown, UtensilsCrossed, Ban, Banknote, AlertTriangle, Check, X, Hourglass, Flame, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
@@ -445,6 +445,16 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               >
                 Aturan Main
               </button>
+
+              <a
+                href="https://maps.app.goo.gl/8cUKdmQDwXJ4vh9L9"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-4 bg-gc-soft/80 hover:bg-gc-hover text-gc-muted hover:text-gc-ink border border-gc-line rounded-lg font-bold text-xs transition"
+              >
+                <MapPin size={14} className="text-gc-accent shrink-0" />
+                <span>Lokasi Warnet</span>
+              </a>
             </div>
           </div>
 
