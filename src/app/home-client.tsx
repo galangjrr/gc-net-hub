@@ -779,10 +779,10 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                         <>
                           <div className="flex items-center gap-1.5 min-w-0 text-gc-prepay">
                             <CheckCircle2 size={13} className="shrink-0" />
-                            <span className="truncate font-bold">Siap Masuk {pcLabel}</span>
+                            <span className="truncate font-bold">{pcLabel} sudah kosong, siap masuk</span>
                           </div>
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-gc-prepay-fill text-gc-prepay border border-gc-prepay/25 shrink-0 ml-2">
-                            Aktif
+                            Bisa Masuk
                           </span>
                         </>
                       )}
