@@ -2,6 +2,7 @@
  * Pure validation helpers for the 2-way bridge between GC Net Booking and gcnet-server.
  * Kept free of Next.js / @/ imports so scripts/test-midtrans.mjs can unit-test them directly.
  */
+import crypto from "crypto";
 
 export const PC_COMMAND_ACTIONS = ["unlock", "add_time", "stop", "lock"] as const;
 export type PcCommandAction = (typeof PC_COMMAND_ACTIONS)[number];
@@ -80,4 +81,13 @@ export function parseAckBody(body: unknown): AckCommandInput | null {
   const message = rawMsg.replace(/[<>]/g, "").trim().slice(0, 200);
 
   return { id, status, message };
+}
+
+/** Dedicated token check for gcnet-server bridge; falls back to PC_SYNC_TOKEN if GCNET_BRIDGE_TOKEN is unset. */
+export function bridgeTokenOk(provided: string | null): boolean {
+  const expected = process.env.GCNET_BRIDGE_TOKEN || process.env.PC_SYNC_TOKEN;
+  if (!expected || !provided) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(provided);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }

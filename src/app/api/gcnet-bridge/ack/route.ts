@@ -1,14 +1,13 @@
 /**
- * POST /api/pc-commands/ack   header x-sync-token: <PC_SYNC_TOKEN>
+ * POST /api/gcnet-bridge/ack   header x-bridge-token: <GCNET_BRIDGE_TOKEN>
  * Called by gcnet-server after executing (or failing) a remote command.
  */
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { tokenOk } from "@/lib/pc-sync";
-import { parseAckBody } from "@/lib/pc-bridge";
+import { bridgeTokenOk, parseAckBody } from "@/lib/pc-bridge";
 
 export async function POST(req: Request) {
-  if (!tokenOk(req.headers.get("x-sync-token"))) {
+  if (!bridgeTokenOk(req.headers.get("x-bridge-token"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -31,7 +30,7 @@ export async function POST(req: Request) {
     .maybeSingle();
 
   if (error) {
-    console.error("[pc-commands/ack] update failed:", error.message);
+    console.error("[gcnet-bridge/ack] update failed:", error.message);
     return NextResponse.json({ error: "Gagal menyimpan status ack." }, { status: 500 });
   }
 
