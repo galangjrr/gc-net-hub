@@ -1,334 +1,442 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { 
-  Play, ArrowRightLeft, Lock, Unlock, RotateCw, Power, 
-  Clock, CheckCircle2, RefreshCw, ChevronRight, X
+import { useState, useEffect, useMemo, useCallback } from "react";
+import Link from "next/link";
+import {
+  Clock,
+  CheckCircle2,
+  RefreshCw,
+  X,
+  Wrench,
+  Users,
+  Sparkles,
+  ExternalLink,
+  UserCheck,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import type { DatabaseSchema, PC } from "@/lib/db";
+import type { DatabaseSchema, PC, Booking } from "@/lib/db";
 import PinGuard from "@/components/PinGuard";
 import GcIcon from "@/components/gc-icon";
-import { formatCompactWait } from "@/lib/booking-rules";
+import { formatCompactWait, billingStale, inQueue, queueTime } from "@/lib/booking-rules";
 import { supabase } from "@/lib/supabase";
+
+type FilterMode = "unbooked" | "all" | "booked";
+
+interface EnrichedPc {
+  pc: PC;
+  isMaintenance: boolean;
+  isOccupied: boolean;
+  hasTimer: boolean;
+  isExpired: boolean;
+  isSoon: boolean;
+  remainingMin: number;
+  finishClock: string | null;
+  queueBookings: Booking[];
+  sortBucket: number;
+}
+
+function formatClockWib(iso: string): string | null {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    return d
+      .toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Jakarta",
+      })
+      .replace(".", ":");
+  } catch {
+    return null;
+  }
+}
 
 export default function CompanionPage() {
   const [db, setDb] = useState<DatabaseSchema | null>(null);
-  const [selectedPc, setSelectedPc] = useState<PC | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [selectedPcId, setSelectedPcId] = useState<string | null>(null);
+  const [filterMode, setFilterMode] = useState<FilterMode>("unbooked");
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [now, setNow] = useState<number>(() => Date.now());
+  const [togglingMaint, setTogglingMaint] = useState<boolean>(false);
+  const [toast, setToast] = useState<string | null>(null);
 
-  // Form State for Open Session
-  const [selectedPaketId, setSelectedPaketId] = useState<string>("");
-  const [customPlayerName, setCustomPlayerName] = useState<string>("");
-  const [customMinutes, setCustomMinutes] = useState<number>(60);
-  const [targetMovePcId, setTargetMovePcId] = useState<string>("");
-
-  const loadData = async () => {
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setRefreshing(true);
     try {
-      // no cache-buster: every companion PC shares the 2s edge cache of /api/data instead of each hitting Supabase
       const res = await fetch("/api/data", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setDb(data);
       }
-    } catch (_) {}
-  };
+    } catch {
+      // keep previous snapshot on transient network hiccup
+    } finally {
+      if (!silent) setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    loadData();
-    // bookings are not readable with the public key, so booking changes arrive through this poll
-    const interval = setInterval(() => { if (!document.hidden) loadData(); }, 15000);
+    loadData(false);
+    const poll = setInterval(() => {
+      if (!document.hidden) loadData(true);
+    }, 10000);
+    const clock = setInterval(() => setNow(Date.now()), 15000);
 
     const channel = supabase
       .channel("companion-realtime-pcs")
       .on("postgres_changes", { event: "*", schema: "public", table: "pcs" }, () => {
-        loadData();
+        loadData(true);
       })
       .subscribe();
 
     return () => {
-      clearInterval(interval);
+      clearInterval(poll);
+      clearInterval(clock);
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [loadData]);
 
-  // Set default package selection when pakets load
-  useEffect(() => {
-    if (db?.pakets && db.pakets.length > 0 && !selectedPaketId) {
-      setSelectedPaketId(db.pakets[0].id);
+  const enrichedPcs = useMemo<EnrichedPc[]>(() => {
+    const pcs = db?.pcs || [];
+    const bookings = db?.bookings || [];
+
+    return pcs
+      .map((pc) => {
+        const isMaintenance = pc.status === "maintenance";
+        const hasTimer = Boolean(pc.expected_empty_time);
+        const endMs = pc.expected_empty_time ? new Date(pc.expected_empty_time).getTime() : 0;
+        const diff = hasTimer ? endMs - now : 0;
+        const isExpired = !isMaintenance && hasTimer && diff <= 0;
+        const remainingMin = !isMaintenance && hasTimer && diff > 0 ? Math.ceil(diff / 60000) : 0;
+        const isOccupied = !isMaintenance && (pc.status === "occupied" || remainingMin > 0);
+        const isSoon = isOccupied && (isExpired || (remainingMin > 0 && remainingMin <= 15));
+        const finishClock =
+          !isMaintenance && hasTimer && diff > 0 && pc.expected_empty_time
+            ? formatClockWib(pc.expected_empty_time)
+            : null;
+
+        const queueBookings = bookings
+          .filter((b) => b.pc_id === pc.id && inQueue(b))
+          .sort((a, b) => {
+            if (a.status === "active" && b.status !== "active") return -1;
+            if (a.status !== "active" && b.status === "active") return 1;
+            return queueTime(a) - queueTime(b);
+          });
+
+        // Priority buckets for 1-second floor scanning:
+        // 0 = Free & unbooked, 1 = Occupied & unbooked (fastest first),
+        // 2 = Free/Occupied & already booked (fastest first), 3 = Maintenance
+        let sortBucket = 1;
+        if (isMaintenance) sortBucket = 3;
+        else if (queueBookings.length > 0) sortBucket = 2;
+        else if (!isOccupied) sortBucket = 0;
+
+        return {
+          pc,
+          isMaintenance,
+          isOccupied,
+          hasTimer,
+          isExpired,
+          isSoon,
+          remainingMin,
+          finishClock,
+          queueBookings,
+          sortBucket,
+        };
+      })
+      .sort((a, b) => {
+        if (a.sortBucket !== b.sortBucket) return a.sortBucket - b.sortBucket;
+        if (a.remainingMin !== b.remainingMin) return a.remainingMin - b.remainingMin;
+        return a.pc.name.localeCompare(b.pc.name, "id", { numeric: true });
+      });
+  }, [db, now]);
+
+  const freeCount = enrichedPcs.filter((x) => !x.isMaintenance && !x.isOccupied).length;
+  const unbookedCount = enrichedPcs.filter((x) => !x.isMaintenance && x.queueBookings.length === 0).length;
+  const bookedCount = enrichedPcs.filter((x) => !x.isMaintenance && x.queueBookings.length > 0).length;
+  const isStale = billingStale(db?.settings?.pc_synced_at, now);
+
+  const visiblePcs = useMemo(() => {
+    if (filterMode === "unbooked") {
+      return enrichedPcs.filter((x) => !x.isMaintenance && x.queueBookings.length === 0);
     }
-  }, [db?.pakets]);
-
-  // Keep selected PC data fresh
-  useEffect(() => {
-    if (selectedPc && db?.pcs) {
-      const updated = db.pcs.find((p) => p.id === selectedPc.id);
-      if (updated) setSelectedPc(updated);
+    if (filterMode === "booked") {
+      return enrichedPcs.filter((x) => !x.isMaintenance && x.queueBookings.length > 0);
     }
-  }, [db?.pcs]);
+    return enrichedPcs;
+  }, [enrichedPcs, filterMode]);
 
-  const sendRemoteCommand = async (workstationId: string, command: string, payload: any = {}) => {
-    setLoading(true);
-    setActionMessage(null);
+  const selectedItem = useMemo(
+    () => enrichedPcs.find((x) => x.pc.id === selectedPcId) || null,
+    [enrichedPcs, selectedPcId]
+  );
+
+  const handleToggleMaintenance = async (item: EnrichedPc) => {
+    if (togglingMaint) return;
+    const nextStatus = item.isMaintenance ? "available" : "maintenance";
+    setTogglingMaint(true);
     try {
-      const res = await fetch("/api/remote", {
-        method: "POST",
+      const res = await fetch("/api/pcs", {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          workstation_id: workstationId,
-          command,
-          payload
-        })
+          id: item.pc.id,
+          status: nextStatus,
+          ...(nextStatus === "maintenance" ? { expected_empty_time: null } : {}),
+        }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setActionMessage(`Perintah [${command}] berhasil dikirim ke ${workstationId}!`);
-        await loadData();
-      } else {
-        setActionMessage(`Gagal: ${data.error || "Terjadi kesalahan"}`);
+      if (res.ok) {
+        setToast(
+          nextStatus === "maintenance"
+            ? `${item.pc.name} ditandai Maintenance.`
+            : `${item.pc.name} kembali aktif.`
+        );
+        setTimeout(() => setToast(null), 3000);
+        await loadData(true);
       }
-    } catch (err: any) {
-      setActionMessage(`Error: ${err?.message || "Gagal konek ke server"}`);
     } finally {
-      setLoading(false);
-      setTimeout(() => setActionMessage(null), 4000);
+      setTogglingMaint(false);
     }
   };
-
-  // 1. Action: Buka Billing (Start Session)
-  const handleStartSession = async () => {
-    if (!selectedPc) return;
-    const paket = db?.pakets.find((p) => p.id === selectedPaketId);
-    const durMin = paket?.duration_minutes || customMinutes || 60;
-    const price = paket?.price || 4000;
-    const pName = paket?.name || `${durMin} Menit`;
-    const player = customPlayerName.trim() || `Pelanggan-${selectedPc.name}`;
-
-    await sendRemoteCommand(selectedPc.id, "start_session", {
-      username: player,
-      player_name: player,
-      durationMinutes: durMin,
-      price,
-      packageName: pName
-    });
-
-    setCustomPlayerName("");
-    setSelectedPc(null);
-  };
-
-  // 2. Action: Tambah Jam (Extend / Stack Package)
-  const handleAddTime = async (minutes: number, price: number, name: string) => {
-    if (!selectedPc) return;
-    await sendRemoteCommand(selectedPc.id, "add_time", {
-      durationMinutes: minutes,
-      price,
-      packageName: name
-    });
-    setSelectedPc(null);
-  };
-
-  // 3. Action: Pindah PC (Move Station)
-  const handleMovePc = async () => {
-    if (!selectedPc || !targetMovePcId) return;
-    await sendRemoteCommand(selectedPc.id, "move_station", {
-      target_pc_id: targetMovePcId
-    });
-    setTargetMovePcId("");
-    setSelectedPc(null);
-  };
-
-  const pcs = db?.pcs || [];
-  const activePcsCount = pcs.filter((p: any) => p.status === "occupied" || (p.expected_empty_time && new Date(p.expected_empty_time).getTime() > Date.now())).length;
-  const availablePcsCount = pcs.length - activePcsCount;
 
   return (
     <PinGuard>
       <div className="min-h-screen bg-gc-bg text-gc-ink pb-24 select-none">
-        
-        {/* Top Floating App Bar */}
-        <header className="sticky top-0 z-40 bg-gc-panel/95 backdrop-blur-md border-b border-gc-line px-4 py-3">
-          <div className="max-w-md mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-gc-accent/12 border border-gc-accent/25 flex items-center justify-center text-gc-accent shrink-0">
-                <GcIcon src="/gcnet/icons/nav/nav-komputer.svg" size={18} />
+        {/* Sticky Top App Bar */}
+        <header className="sticky top-0 z-30 bg-gc-panel/95 backdrop-blur-md border-b border-gc-line px-4 py-3">
+          <div className="max-w-2xl mx-auto space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-gc-accent/12 border border-gc-accent/25 flex items-center justify-center text-gc-accent shrink-0">
+                  <GcIcon src="/gcnet/icons/nav/nav-komputer.svg" size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-sm font-extrabold tracking-tight text-gc-ink flex items-center gap-2">
+                    <span>GC HUB MOBILE</span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        isStale
+                          ? "bg-gc-postpay-fill text-gc-postpay border border-gc-postpay/35"
+                          : "bg-gc-prepay-fill text-gc-prepay border border-gc-prepay/30"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isStale ? "bg-gc-postpay" : "bg-gc-prepay animate-pulse"
+                        }`}
+                      />
+                      {isStale ? "Sync Off" : "Live"}
+                    </span>
+                  </h1>
+                  <p className="text-[11px] text-gc-muted truncate">
+                    Urut otomatis dari PC paling cepat kosong
+                  </p>
+                </div>
               </div>
-              <div>
-                <h1 className="text-sm font-extrabold tracking-tight text-gc-ink flex items-center gap-1.5">
-                  GC HUB MOBILE
-                  <span className="w-2 h-2 rounded-full bg-gc-prepay animate-pulse" />
-                </h1>
-                <p className="text-[11px] text-gc-muted">Monitoring &amp; Kontrol PC Warnet</p>
+
+              <button
+                type="button"
+                onClick={() => loadData(false)}
+                aria-label="Segarkan status PC"
+                className="h-9 px-3 rounded-lg bg-gc-soft hover:bg-gc-hover text-gc-ink border border-gc-line text-xs font-bold inline-flex items-center gap-1.5 transition shrink-0"
+              >
+                <RefreshCw size={13} className={refreshing ? "animate-spin text-gc-accent" : ""} />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            {/* 3 Quick Counter Pills */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="bg-gc-prepay-fill border border-gc-prepay/30 rounded-xl px-2.5 py-1.5 text-center">
+                <span className="text-[10px] text-gc-prepay uppercase font-bold block">Kosong</span>
+                <span className="text-base font-extrabold text-gc-prepay font-mono tabular-nums">
+                  {freeCount}
+                </span>
+              </div>
+              <div className="bg-gc-panel border border-gc-line rounded-xl px-2.5 py-1.5 text-center">
+                <span className="text-[10px] text-gc-muted uppercase font-bold block">Belum Dibooking</span>
+                <span className="text-base font-extrabold text-gc-accent font-mono tabular-nums">
+                  {unbookedCount}
+                </span>
+              </div>
+              <div className="bg-gc-postpay-fill border border-gc-postpay/30 rounded-xl px-2.5 py-1.5 text-center">
+                <span className="text-[10px] text-gc-postpay uppercase font-bold block">Sudah Dibooking</span>
+                <span className="text-base font-extrabold text-gc-postpay font-mono tabular-nums">
+                  {bookedCount}
+                </span>
               </div>
             </div>
 
-            <button 
-              type="button"
-              onClick={loadData}
-              aria-label="Segarkan status PC"
-              className="p-2 rounded-lg bg-gc-soft hover:bg-gc-hover text-gc-muted hover:text-gc-ink border border-gc-line transition"
-            >
-              <RefreshCw size={14} className={loading ? "animate-spin text-gc-accent" : ""} />
-            </button>
-          </div>
-
-          {/* Quick Counter Pills */}
-          <div className="max-w-md mx-auto grid grid-cols-3 gap-2 mt-3">
-            <div className="bg-gc-soft border border-gc-line rounded-xl px-3 py-1.5 text-center">
-              <span className="text-[10px] text-gc-muted uppercase font-bold">Total PC</span>
-              <div className="text-base font-extrabold text-gc-ink font-mono tabular-nums">{pcs.length}</div>
-            </div>
-            <div className="bg-gc-prepay-fill border border-gc-prepay/30 rounded-xl px-3 py-1.5 text-center">
-              <span className="text-[10px] text-gc-prepay uppercase font-bold">Aktif</span>
-              <div className="text-base font-extrabold text-gc-prepay font-mono tabular-nums">{activePcsCount}</div>
-            </div>
-            <div className="bg-gc-panel border border-gc-line rounded-xl px-3 py-1.5 text-center">
-              <span className="text-[10px] text-gc-muted uppercase font-bold">Tersedia</span>
-              <div className="text-base font-extrabold text-gc-accent font-mono tabular-nums">{availablePcsCount}</div>
+            {/* 1-Thumb Filter Tabs */}
+            <div role="tablist" aria-label="Filter status booking PC" className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-gc-soft border border-gc-line">
+              {[
+                { key: "unbooked" as FilterMode, label: `Belum Booking (${unbookedCount})` },
+                { key: "all" as FilterMode, label: `Semua (${enrichedPcs.length})` },
+                { key: "booked" as FilterMode, label: `Dibooking (${bookedCount})` },
+              ].map((tab) => {
+                const active = filterMode === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFilterMode(tab.key)}
+                    className={`h-8 px-2 rounded-lg text-[11px] font-extrabold transition truncate ${
+                      active
+                        ? "bg-gc-accent text-gc-on-accent shadow-xs"
+                        : "text-gc-muted hover:text-gc-ink"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </header>
 
-        {/* Global Toast Alert */}
+        {/* Toast Alert */}
         <AnimatePresence>
-          {actionMessage && (
-            <motion.div 
-              initial={{ opacity: 0, y: -10 }}
+          {toast && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="max-w-md mx-auto px-4 mt-3"
+              exit={{ opacity: 0, y: -8 }}
+              className="max-w-2xl mx-auto px-4 mt-3"
             >
-              <div role="status" className="bg-gc-prepay-fill border border-gc-prepay/40 text-gc-prepay px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
-                <CheckCircle2 size={16} className="shrink-0" />
-                <span>{actionMessage}</span>
+              <div
+                role="status"
+                className="bg-gc-prepay-fill border border-gc-prepay/40 text-gc-prepay px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2"
+              >
+                <CheckCircle2 size={15} className="shrink-0" />
+                <span>{toast}</span>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Main Content Area: Pure PC Cards Grid */}
-        <main className="max-w-md mx-auto px-4 mt-4 space-y-3">
-          {/* Polishing Notice Banner */}
-          <div className="bg-gc-postpay-fill border border-gc-postpay/35 rounded-xl p-3 flex items-start gap-2.5">
-            <div className="w-2 h-2 rounded-full bg-gc-postpay mt-1.5 shrink-0 animate-ping" />
-            <div>
-              <div className="text-xs font-extrabold text-gc-postpay flex items-center gap-1.5">
-                Under Development
-              </div>
-              <p className="text-[11px] text-gc-ink/85 leading-snug mt-0.5">
-                Halaman ini akan aktif otomatis setelah software <b>GC Hub Billing</b> dirilis.
+        {/* Main PC Grid */}
+        <main className="max-w-2xl mx-auto px-4 mt-4 space-y-3">
+          {!db ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <div key={n} className="h-32 rounded-xl bg-gc-panel border border-gc-line animate-pulse" />
+              ))}
+            </div>
+          ) : visiblePcs.length === 0 ? (
+            <div className="bg-gc-panel border border-gc-line rounded-xl p-8 text-center flex flex-col items-center gap-2">
+              <Sparkles size={24} className="text-gc-muted opacity-50" />
+              <p className="text-sm font-bold text-gc-ink">
+                {filterMode === "unbooked"
+                  ? "Semua PC aktif sudah punya booking"
+                  : filterMode === "booked"
+                    ? "Belum ada PC yang dibooking"
+                    : "Belum ada data PC"}
+              </p>
+              <p className="text-xs text-gc-muted">
+                {filterMode === "unbooked"
+                  ? "Cek tab Semua untuk melihat sisa waktu PC yang bisa masuk ronde berikutnya."
+                  : "Unit PC akan muncul otomatis di sini."}
               </p>
             </div>
-          </div>
-
-          {pcs.length === 0 ? (
-            <div className="bg-gc-panel border border-gc-line rounded-xl p-8 text-center flex flex-col items-center gap-2.5">
-              <img
-                src="/gcnet/images/empty/empty-no-pc.png"
-                alt="Belum ada unit PC"
-                width={92}
-                height={92}
-                className="w-[92px] h-[92px] object-contain"
-              />
-              <p className="text-sm font-bold text-gc-ink">Belum ada unit PC terdaftar</p>
-              <p className="text-xs text-gc-muted">Tambahkan unit PC di halaman Data PC terlebih dahulu.</p>
-            </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2.5">
-              {pcs.map((pc: any) => {
-                const now = Date.now();
-                const hasTimer = Boolean(pc.expected_empty_time);
-                const diff = pc.expected_empty_time ? new Date(pc.expected_empty_time).getTime() - now : 0;
-                const isExpired = hasTimer && diff <= 0;
-                const isWarning = hasTimer && diff > 0 && diff <= 10 * 60 * 1000;
-                const isOccupied = pc.status === "occupied" || hasTimer;
-                const isMaintenance = pc.status === "maintenance";
-
-                let remainingMin = 0;
-                if (hasTimer && diff > 0) {
-                  remainingMin = Math.ceil(diff / 60000);
-                }
-                const gcbTimeLabel = formatCompactWait(remainingMin);
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {visiblePcs.map((item) => {
+                const { pc, isMaintenance, isOccupied, isExpired, isSoon, remainingMin, finishClock, queueBookings } = item;
+                const hasBooking = queueBookings.length > 0;
+                const firstBooker = queueBookings[0]?.player_name;
 
                 return (
                   <motion.div
                     key={pc.id}
                     whileTap={{ scale: 0.97 }}
-                    onClick={() => setSelectedPc(pc)}
+                    onClick={() => setSelectedPcId(pc.id)}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
-                        setSelectedPc(pc);
+                        setSelectedPcId(pc.id);
                       }
                     }}
-                    className={`relative p-3.5 rounded-xl border transition cursor-pointer flex flex-col justify-between min-h-[115px] ${
-                      isExpired
-                        ? "bg-gc-red-soft border-gc-red/60"
-                        : isWarning
-                        ? "bg-gc-postpay-fill border-gc-postpay/60"
-                        : isOccupied
-                        ? "bg-gc-prepay-fill border-gc-prepay/45"
-                        : isMaintenance
-                        ? "bg-gc-postpay-fill border-gc-postpay/40"
-                        : "bg-gc-panel border-gc-line hover:border-gc-line-focus"
+                    className={`relative p-3.5 rounded-xl border transition cursor-pointer flex flex-col justify-between min-h-[132px] ${
+                      isMaintenance
+                        ? "bg-gc-soft/60 border-gc-line opacity-65"
+                        : !isOccupied
+                          ? "bg-gc-prepay-fill border-gc-prepay/50 shadow-xs"
+                          : isSoon && !hasBooking
+                            ? "bg-gc-panel border-gc-postpay/65 ring-1 ring-gc-postpay/30 shadow-xs"
+                            : hasBooking
+                              ? "bg-gc-panel border-gc-accent/40"
+                              : "bg-gc-panel border-gc-line hover:border-gc-line-focus"
                     }`}
                   >
-                    {/* Header: PC ID & Status Dot */}
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-sm text-gc-ink tracking-tight">{pc.name}</span>
-                      <span className={`w-2.5 h-2.5 rounded-full ${
-                        isExpired
-                          ? "bg-gc-red animate-pulse"
-                          : isWarning
-                          ? "bg-gc-postpay animate-ping"
-                          : isOccupied 
-                          ? "bg-gc-prepay" 
-                          : isMaintenance 
-                          ? "bg-gc-postpay" 
-                          : "bg-gc-line-focus"
-                      }`} />
+                    {/* Row 1: PC Name + Big Time Left */}
+                    <div className="flex items-start justify-between gap-1.5">
+                      <span className="font-extrabold text-sm text-gc-ink tracking-tight leading-tight">
+                        {pc.name}
+                      </span>
+                      <span
+                        className={`font-mono tabular-nums text-sm font-extrabold leading-tight shrink-0 ${
+                          isMaintenance
+                            ? "text-gc-red text-xs"
+                            : !isOccupied
+                              ? "text-gc-prepay text-xs"
+                              : isExpired
+                                ? "text-gc-red animate-pulse text-xs"
+                                : isSoon
+                                  ? "text-gc-postpay"
+                                  : "text-gc-ink"
+                        }`}
+                      >
+                        {isMaintenance
+                          ? "OFF"
+                          : !isOccupied
+                            ? "KOSONG"
+                            : isExpired
+                              ? "HABIS"
+                              : remainingMin > 0
+                                ? formatCompactWait(remainingMin)
+                                : "AKTIF"}
+                      </span>
                     </div>
 
-                    {/* Middle: User or Status */}
-                    <div className="my-1.5">
-                      {isOccupied ? (
-                        <div>
-                          <div className={`text-[11px] font-bold truncate ${
-                            isExpired ? "text-gc-red" : isWarning ? "text-gc-postpay" : "text-gc-prepay"
-                          }`}>
-                            {pc.player_name || (isExpired ? "Waktu Habis" : "Sedang Bermain")}
-                          </div>
-                          <div className="text-[10px] text-gc-muted truncate">
-                            {pc.paket_name || "Paket Billing"}
-                          </div>
+                    {/* Row 2: Booking Status Pill (1-second glance!) */}
+                    <div className="my-2">
+                      {isMaintenance ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gc-red-soft border border-gc-red/30 text-gc-red text-[10px] font-bold">
+                          <Wrench size={10} /> Maintenance
+                        </span>
+                      ) : hasBooking ? (
+                        <div className="space-y-1">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gc-postpay-fill border border-gc-postpay/35 text-gc-postpay text-[10px] font-extrabold">
+                            <Users size={10} /> {queueBookings.length} Booking · Ronde {queueBookings.length + 1}
+                          </span>
+                          <p className="text-[11px] font-bold text-gc-ink truncate">
+                            {firstBooker}
+                            {queueBookings.length > 1 ? ` +${queueBookings.length - 1}` : ""}
+                          </p>
                         </div>
                       ) : (
-                        <div className="text-xs text-gc-muted font-semibold flex items-center gap-1">
-                          <Unlock size={12} /> Tersedia
-                        </div>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gc-prepay-fill border border-gc-prepay/30 text-gc-prepay text-[10px] font-extrabold">
+                          <CheckCircle2 size={10} /> Belum Dibooking
+                        </span>
                       )}
                     </div>
 
-                    {/* Footer: Timer or Action Hint */}
-                    <div className="pt-1.5 border-t border-gc-line/70 flex items-center justify-between text-[10px]">
-                      {isExpired ? (
-                        <div className="flex items-center gap-1 text-gc-red font-bold font-mono tabular-nums animate-pulse">
-                          <Clock size={11} /> Waktu Habis
-                        </div>
-                      ) : isWarning ? (
-                        <div className="flex items-center gap-1 text-gc-postpay font-bold font-mono tabular-nums">
-                          <Clock size={11} className="animate-spin" /> {gcbTimeLabel} tersisa
-                        </div>
-                      ) : isOccupied ? (
-                        <div className="flex items-center gap-1 text-gc-prepay font-bold font-mono tabular-nums">
-                          <Clock size={11} /> {remainingMin > 0 ? `${gcbTimeLabel} tersisa` : "Aktif"}
-                        </div>
+                    {/* Row 3: Finish Clock or Hint */}
+                    <div className="pt-1.5 border-t border-gc-line/70 flex items-center justify-between text-[10px] text-gc-muted font-semibold">
+                      {isMaintenance ? (
+                        <span>Tap untuk aktifkan</span>
+                      ) : !isOccupied ? (
+                        <span className="text-gc-prepay font-bold">Siap langsung main</span>
+                      ) : finishClock ? (
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                          <Clock size={10} /> Selesai {finishClock} WIB
+                        </span>
                       ) : (
-                        <div className="text-gc-accent font-bold flex items-center gap-0.5">
-                          Tap untuk buka <ChevronRight size={12} />
-                        </div>
+                        <span>Sedang dipakai</span>
                       )}
                     </div>
                   </motion.div>
@@ -338,224 +446,136 @@ export default function CompanionPage() {
           )}
         </main>
 
-        {/* BOTTOM SHEET DRAWER PC ACTION MODAL */}
+        {/* Bottom Sheet Detail & Quick Actions */}
         <AnimatePresence>
-          {selectedPc && (
+          {selectedItem && (
             <>
-              {/* Backdrop */}
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                onClick={() => setSelectedPc(null)}
+                onClick={() => setSelectedPcId(null)}
                 className="fixed inset-0 bg-gc-ink/45 backdrop-blur-sm z-50"
               />
 
-              {/* Bottom Sheet Modal */}
               <motion.div
                 initial={{ y: "100%" }}
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
-                transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-gc-panel border-t border-gc-line rounded-t-3xl p-5 z-50 max-h-[85vh] overflow-y-auto shadow-2xl text-gc-ink"
+                transition={{ type: "spring", damping: 26, stiffness: 320 }}
+                className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-gc-panel border-t border-gc-line rounded-t-3xl p-5 z-50 max-h-[85vh] overflow-y-auto shadow-2xl text-gc-ink space-y-4"
               >
-                {/* Drag Handle */}
-                <div className="w-12 h-1 bg-gc-line-focus rounded-full mx-auto mb-4" />
+                <div className="w-12 h-1 bg-gc-line-focus rounded-full mx-auto" />
 
                 {/* PC Header */}
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-gc-accent/12 border border-gc-accent/25 flex items-center justify-center text-gc-accent font-bold">
+                    <div className="w-10 h-10 rounded-xl bg-gc-accent/12 border border-gc-accent/25 flex items-center justify-center text-gc-accent">
                       <GcIcon src="/gcnet/icons/nav/nav-komputer.svg" size={20} />
                     </div>
                     <div>
-                      <h3 className="font-extrabold text-base text-gc-ink">{selectedPc.name}</h3>
-                      <p className="text-xs text-gc-muted flex items-center gap-1.5">
-                        <span className={`w-2 h-2 rounded-full ${selectedPc.status === "occupied" ? "bg-gc-prepay" : "bg-gc-line-focus"}`} />
-                        {selectedPc.status === "occupied" ? "Sedang Aktif Main" : "PC Tersedia Standby"}
+                      <h3 className="font-extrabold text-base text-gc-ink">{selectedItem.pc.name}</h3>
+                      <p className="text-xs text-gc-muted font-semibold">
+                        {selectedItem.isMaintenance
+                          ? "Sedang Maintenance"
+                          : !selectedItem.isOccupied
+                            ? "PC Kosong — siap dipakai sekarang"
+                            : selectedItem.remainingMin > 0
+                              ? `Sisa ${formatCompactWait(selectedItem.remainingMin)}${selectedItem.finishClock ? ` · selesai ${selectedItem.finishClock} WIB` : ""}`
+                              : "Sedang Aktif Main"}
                       </p>
                     </div>
                   </div>
 
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setSelectedPc(null)}
-                    aria-label="Tutup panel PC"
+                    onClick={() => setSelectedPcId(null)}
+                    aria-label="Tutup detail PC"
                     className="p-2 rounded-full bg-gc-soft text-gc-muted hover:text-gc-ink transition"
                   >
                     <X size={16} />
                   </button>
                 </div>
 
-                {/* SCENARIO A: PC KOSONG -> BUKA BILLING SEKARANG */}
-                {selectedPc.status !== "occupied" ? (
-                  <div className="space-y-4">
-                    <div>
-                      <label className="text-xs font-bold text-gc-muted mb-1.5 block">
-                        Pilih Paket Tarif
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        {(db?.pakets || []).map((pkt) => (
-                          <button
-                            key={pkt.id}
-                            type="button"
-                            onClick={() => setSelectedPaketId(pkt.id)}
-                            className={`p-3 rounded-xl border text-left transition ${
-                              selectedPaketId === pkt.id
-                                ? "bg-gc-accent/12 border-gc-accent text-gc-ink"
-                                : "bg-gc-soft/50 border-gc-line text-gc-ink hover:border-gc-line-focus"
-                            }`}
+                {/* Queue Bookings on this PC */}
+                <div className="rounded-xl bg-gc-soft/60 border border-gc-line p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-gc-muted">
+                      Antrean Booking PC Ini
+                    </span>
+                    <span className="text-xs font-mono font-bold text-gc-ink">
+                      {selectedItem.queueBookings.length} orang
+                    </span>
+                  </div>
+
+                  {selectedItem.queueBookings.length === 0 ? (
+                    <div className="py-2 text-xs font-semibold text-gc-prepay flex items-center gap-1.5">
+                      <CheckCircle2 size={14} />
+                      <span>Belum ada yang booking PC ini. Bisa langsung ditawarin ke tamu.</span>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {selectedItem.queueBookings.map((b, idx) => {
+                        const pkt = db?.pakets?.find((p) => p.id === b.paket_id);
+                        return (
+                          <div
+                            key={b.id}
+                            className="p-2.5 rounded-lg bg-gc-panel border border-gc-line flex items-center justify-between gap-2"
                           >
-                            <div className="font-bold text-xs">{pkt.name}</div>
-                            <div className="text-[11px] text-gc-accent font-extrabold font-mono tabular-nums mt-0.5">
-                              Rp {pkt.price.toLocaleString("id-ID")}
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="px-1.5 py-0.5 rounded bg-gc-accent/12 text-gc-accent text-[10px] font-mono font-extrabold">
+                                  Ronde {idx + 1}
+                                </span>
+                                <span className="text-xs font-extrabold text-gc-ink truncate">
+                                  {b.player_name}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-gc-muted mt-0.5">
+                                {pkt?.name || "Paket Billing"} ·{" "}
+                                {b.payment_method === "online" ? "Lunas Online" : "Lunas Tunai"}
+                              </p>
                             </div>
-                            <div className="text-[11px] text-gc-muted font-medium font-mono tabular-nums mt-0.5">
-                              {pkt.duration_minutes ? `${pkt.duration_minutes} Menit` : "Paket Malam"}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-gc-prepay-fill text-gc-prepay border border-gc-prepay/30 shrink-0">
+                              {b.status === "active" ? "Urutan 1" : "Antre"}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
+                  )}
+                </div>
 
-                    <div>
-                      <label className="text-xs font-bold text-gc-muted mb-1.5 block">
-                        Nama Pemain Opsional
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Contoh: Galang atau Budi"
-                        value={customPlayerName}
-                        onChange={(e) => setCustomPlayerName(e.target.value)}
-                        className="w-full bg-gc-soft/60 border border-gc-line rounded-xl px-3.5 py-2.5 text-sm text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent"
-                      />
-                    </div>
+                {/* Quick Operator Actions */}
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <Link
+                    href="/data-booking"
+                    onClick={() => setSelectedPcId(null)}
+                    className="h-10 px-3 rounded-xl bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
+                  >
+                    <UserCheck size={14} />
+                    <span>Kelola Antrean</span>
+                    <ExternalLink size={12} />
+                  </Link>
 
-                    <button
-                      type="button"
-                      onClick={handleStartSession}
-                      disabled={loading}
-                      className="w-full py-3 bg-gc-accent hover:bg-gc-accent-hover active:scale-[0.98] text-gc-on-accent font-bold rounded-xl transition flex items-center justify-center gap-2 text-sm disabled:opacity-50"
-                    >
-                      <Play size={16} className="fill-current" />
-                      Buka Billing Sekarang
-                    </button>
-                  </div>
-                ) : (
-                  /* SCENARIO B: PC AKTIF -> TAMBAH WAKTU, PINDAH PC, KONTROL */
-                  <div className="space-y-4">
-                    
-                    {/* Quick Add Time */}
-                    <div>
-                      <label className="text-xs font-bold text-gc-muted mb-1.5 block">
-                        Tambah Waktu Cepat Stacking
-                      </label>
-                      <div className="grid grid-cols-3 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleAddTime(60, 4000, "Tambah 1 Jam")}
-                          className="py-2.5 bg-gc-soft hover:bg-gc-hover border border-gc-line rounded-xl text-center transition"
-                        >
-                          <div className="text-xs font-bold text-gc-ink">+1 Jam</div>
-                          <div className="text-[10px] text-gc-accent font-mono tabular-nums font-bold">Rp 4.000</div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAddTime(120, 7000, "Tambah 2 Jam")}
-                          className="py-2.5 bg-gc-soft hover:bg-gc-hover border border-gc-line rounded-xl text-center transition"
-                        >
-                          <div className="text-xs font-bold text-gc-ink">+2 Jam</div>
-                          <div className="text-[10px] text-gc-accent font-mono tabular-nums font-bold">Rp 7.000</div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAddTime(180, 10000, "Tambah 3 Jam")}
-                          className="py-2.5 bg-gc-soft hover:bg-gc-hover border border-gc-line rounded-xl text-center transition"
-                        >
-                          <div className="text-xs font-bold text-gc-ink">+3 Jam</div>
-                          <div className="text-[10px] text-gc-accent font-mono tabular-nums font-bold">Rp 10.000</div>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Move Station */}
-                    <div className="p-3 bg-gc-soft/60 border border-gc-line rounded-xl">
-                      <label className="text-xs font-bold text-gc-ink mb-2 flex items-center gap-1.5">
-                        <ArrowRightLeft size={13} className="text-gc-accent" /> Pindahkan Pemain ke PC Lain
-                      </label>
-                      <div className="flex gap-2">
-                        <select
-                          value={targetMovePcId}
-                          onChange={(e) => setTargetMovePcId(e.target.value)}
-                          className="flex-1 bg-gc-panel border border-gc-line rounded-lg px-2.5 py-1.5 text-xs text-gc-ink focus:outline-none focus:border-gc-accent"
-                        >
-                          <option value="">-- Pilih PC Tujuan --</option>
-                          {pcs.filter((p: any) => p.id !== selectedPc.id && p.status !== "occupied").map((p: any) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} Tersedia
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          onClick={handleMovePc}
-                          disabled={!targetMovePcId || loading}
-                          className="px-3.5 py-1.5 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold text-xs rounded-lg transition disabled:opacity-50"
-                        >
-                          Pindah
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Remote Power & Lock Controls */}
-                    <div>
-                      <label className="text-xs font-bold text-gc-muted mb-1.5 block">
-                        Kontrol Cepat PC
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => sendRemoteCommand(selectedPc.id, "lock")}
-                          className="py-2.5 px-3 bg-gc-postpay-fill hover:opacity-90 border border-gc-postpay/35 rounded-xl text-gc-postpay text-xs font-bold flex items-center justify-center gap-1.5 transition"
-                        >
-                          <Lock size={14} /> Kunci AFK
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => sendRemoteCommand(selectedPc.id, "unlock")}
-                          className="py-2.5 px-3 bg-gc-prepay-fill hover:opacity-90 border border-gc-prepay/35 rounded-xl text-gc-prepay text-xs font-bold flex items-center justify-center gap-1.5 transition"
-                        >
-                          <Unlock size={14} /> Buka Kunci
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => sendRemoteCommand(selectedPc.id, "restart")}
-                          className="py-2.5 px-3 bg-gc-soft hover:bg-gc-hover border border-gc-line rounded-xl text-gc-ink text-xs font-bold flex items-center justify-center gap-1.5 transition"
-                        >
-                          <RotateCw size={14} /> Restart PC
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (confirm(`Yakin ingin menghentikan billing ${selectedPc.name} sekarang?`)) {
-                              sendRemoteCommand(selectedPc.id, "stop_session");
-                              setSelectedPc(null);
-                            }
-                          }}
-                          className="py-2.5 px-3 bg-gc-red-soft hover:bg-gc-red hover:text-gc-on-accent border border-gc-red/35 rounded-xl text-gc-red text-xs font-bold flex items-center justify-center gap-1.5 transition"
-                        >
-                          <Power size={14} /> Hentikan Sesi
-                        </button>
-                      </div>
-                    </div>
-
-                  </div>
-                )}
+                  <button
+                    type="button"
+                    disabled={togglingMaint}
+                    onClick={() => handleToggleMaintenance(selectedItem)}
+                    className={`h-10 px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50 ${
+                      selectedItem.isMaintenance
+                        ? "bg-gc-prepay-fill border-gc-prepay/40 text-gc-prepay"
+                        : "bg-gc-red-soft border-gc-red/35 text-gc-red"
+                    }`}
+                  >
+                    <Wrench size={14} />
+                    <span>{selectedItem.isMaintenance ? "Aktifkan PC" : "Set Maintenance"}</span>
+                  </button>
+                </div>
               </motion.div>
             </>
           )}
         </AnimatePresence>
-
       </div>
     </PinGuard>
   );
