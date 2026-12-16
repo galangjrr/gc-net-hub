@@ -24,9 +24,9 @@ function authHeader(): string {
   return "Basic " + Buffer.from(`${serverKey()}:`).toString("base64");
 }
 
-// Booking ids (GC1234) are reused once a booking is deleted, so every payment attempt
-// gets its own order_id: <bookingId>-<attempt time in base36 ms>.
-const ORDER_ID_RE = /^(GC\d{4})-([0-9a-z]{6,10})$/;
+// Every payment attempt gets its own order_id: <bookingId>-<attempt time in base36 ms>.
+// Accepts both legacy 4-digit IDs (GC1234) and new 8-char random IDs (GC7K9M2P4X), matching src/lib/booking-id.ts.
+const ORDER_ID_RE = /^(GC(?:\d{4}|[2-9A-HJ-NP-Z]{8}))-([0-9a-z]{6,10})$/;
 
 export function makeOrderId(bookingId: string, nowMs = Date.now()): string {
   return `${bookingId}-${nowMs.toString(36)}`;

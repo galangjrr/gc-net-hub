@@ -99,7 +99,8 @@ export function cheaperFixedPaket(pakets: Paket[], mins: number, price: number):
     .sort((a, b) => a.price - b.price)[0] ?? null;
 }
 
-export const CUSTOM_MIN_PRICE = 3000;
+export const BOOKING_MIN_PRICE = 4000;
+export const CUSTOM_MIN_PRICE = 4000;
 export const CUSTOM_MAX_PRICE = 100000;
 
 export function customPaketFor(price: unknown): { name: string; price: number; duration_minutes: number } | null {

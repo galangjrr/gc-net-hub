@@ -4,8 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { Paket } from "@/lib/db";
-import { durationLabel, groupPakets, rupiah } from "@/lib/paket";
-import GcIcon from "@/components/gc-icon";
+import { BOOKING_MIN_PRICE, durationLabel, groupPakets } from "@/lib/paket";
+
+function formatRp(n: number): string {
+  return `Rp ${n.toLocaleString("id-ID")}`;
+}
 
 type Category = {
   id: "reguler" | "nominal" | "spesial";
@@ -64,7 +67,7 @@ function CategoryColumn({ category }: { category: Category }) {
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="font-mono text-sm font-extrabold text-gc-ink tabular-nums">
-                    {rupiah(p.price)}
+                    {formatRp(p.price)}
                   </span>
                   <ArrowUpRight
                     size={14}
@@ -85,7 +88,7 @@ function CategoryColumn({ category }: { category: Category }) {
 export default function PriceList({ pakets }: { pakets: Paket[]; isMobile?: boolean }) {
   const [activeTab, setActiveTab] = useState<Category["id"]>("reguler");
 
-  const groups = groupPakets(pakets);
+  const groups = groupPakets(pakets.filter((p) => p.price >= BOOKING_MIN_PRICE));
   const isRamadan = new Intl.DateTimeFormat("en-US-u-ca-islamic", { month: "numeric" }).format(new Date()) === "9";
   const categories: Category[] = [
     {
@@ -112,27 +115,6 @@ export default function PriceList({ pakets }: { pakets: Paket[]; isMobile?: bool
 
   return (
     <div className="space-y-5">
-      {/* Custom Nominal Callout */}
-      <div className="rounded-2xl border border-gc-line bg-gc-panel px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="w-9 h-9 rounded-xl bg-gc-soft border border-gc-line flex items-center justify-center shrink-0 text-gc-accent">
-            <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={18} />
-          </span>
-          <div className="min-w-0">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-gc-accent">Nominal Bebas</h3>
-            <p className="text-xs sm:text-sm text-gc-muted mt-0.5">
-              Tarif <strong className="text-gc-ink font-mono">Rp1.000 per 15 menit</strong> mulai Rp3.000
-            </p>
-          </div>
-        </div>
-        <Link
-          href="/booking?paket=custom-5000"
-          className="h-9 px-3.5 rounded-lg border border-gc-line bg-gc-soft/75 hover:bg-gc-hover hover:border-gc-line-focus text-xs font-bold text-gc-ink inline-flex items-center gap-1.5 transition shrink-0"
-        >
-          Atur Nominal <ArrowUpRight size={14} aria-hidden="true" />
-        </Link>
-      </div>
-
       {/* Mobile Tabs (< lg) */}
       <div className="lg:hidden space-y-4">
         <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-gc-soft border border-gc-line" role="tablist" aria-label="Kategori paket tarif">

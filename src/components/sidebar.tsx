@@ -1,41 +1,91 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, X, LogOut } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Menu, X, LogOut, Calculator } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { supabase } from "@/lib/supabase";
 import GcIcon from "@/components/gc-icon";
+
+interface NavSubItem {
+  href: string;
+  label: string;
+  matchTab: string;
+}
 
 interface NavItem {
   href: string;
   label: string;
   iconSrc: string;
-  admin: boolean;
+  children?: NavSubItem[];
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { href: "/companion", label: "GC Hub Mobile", iconSrc: "/gcnet/icons/nav/nav-komputer.svg", admin: true },
-  { href: "/data-booking", label: "Antrean Booking", iconSrc: "/gcnet/icons/badge/badge-clock.svg", admin: true },
-  { href: "/admin/pembayaran", label: "Pembayaran & Bukti", iconSrc: "/gcnet/icons/action/act-qris.svg", admin: true },
-  { href: "/kasir", label: "Kasir POS", iconSrc: "/gcnet/icons/nav/nav-pos.svg", admin: true },
-  { href: "/data-pc", label: "Data PC & Spek", iconSrc: "/gcnet/icons/nav/nav-komputer.svg", admin: true },
-  { href: "/rekap", label: "Rekap Keuangan", iconSrc: "/gcnet/icons/nav/nav-transaksi.svg", admin: true },
-  { href: "/log", label: "Log Aktivitas", iconSrc: "/gcnet/icons/nav/nav-log.svg", admin: true },
-  { href: "/paket-billing", label: "Paket Billing", iconSrc: "/gcnet/icons/nav/nav-harga.svg", admin: true },
-  { href: "/stok-kasir", label: "Stok Etalase", iconSrc: "/gcnet/icons/pos/pos-snack.svg", admin: true },
-  { href: "/admin/members", label: "Kelola Member", iconSrc: "/gcnet/icons/nav/nav-account.svg", admin: true },
-  { href: "/admin/accounts", label: "Akun Staf", iconSrc: "/gcnet/icons/nav/nav-setting.svg", admin: true },
-  { href: "/", label: "Portal Depan", iconSrc: "/gcnet/icons/nav/nav-komputer.svg", admin: false },
-  { href: "/booking", label: "Booking PC", iconSrc: "/gcnet/icons/action/act-add-time.svg", admin: false },
-  { href: "/bayar", label: "Bayar Booking", iconSrc: "/gcnet/icons/action/act-qris.svg", admin: false },
-  { href: "/specs", label: "Spek PC", iconSrc: "/gcnet/icons/nav/nav-harga.svg", admin: false },
-  { href: "/member", label: "Area Member", iconSrc: "/gcnet/icons/nav/nav-account.svg", admin: false },
+interface NavGroup {
+  id: string;
+  title: string;
+  admin: boolean;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: "warnet",
+    title: "Operasional Warnet",
+    admin: true,
+    items: [
+      { href: "/companion", label: "GC Hub Mobile", iconSrc: "/gcnet/icons/nav/nav-komputer.svg" },
+      { href: "/data-booking", label: "Antrean Booking", iconSrc: "/gcnet/icons/badge/badge-clock.svg" },
+      { href: "/admin/pembayaran", label: "Pembayaran & Bukti", iconSrc: "/gcnet/icons/action/act-qris.svg" },
+      { href: "/data-pc", label: "Data PC & Spek", iconSrc: "/gcnet/icons/nav/nav-komputer.svg" },
+    ],
+  },
+  {
+    id: "pos",
+    title: "Kasir & POS",
+    admin: true,
+    items: [
+      { href: "/kasir", label: "Kasir POS", iconSrc: "/gcnet/icons/nav/nav-pos.svg" },
+      { href: "/stok-kasir", label: "Stok Etalase", iconSrc: "/gcnet/icons/pos/pos-snack.svg" },
+    ],
+  },
+  {
+    id: "manajemen",
+    title: "Manajemen",
+    admin: true,
+    items: [
+      {
+        href: "/paket-billing",
+        label: "Paket Billing",
+        iconSrc: "/gcnet/icons/nav/nav-harga.svg",
+        children: [
+          { href: "/paket-billing?tab=simulasi", label: "Simulasi Harga", matchTab: "simulasi" },
+        ],
+      },
+      { href: "/rekap", label: "Rekap Keuangan", iconSrc: "/gcnet/icons/nav/nav-transaksi.svg" },
+      { href: "/admin/members", label: "Kelola Member", iconSrc: "/gcnet/icons/nav/nav-account.svg" },
+      { href: "/log", label: "Log Aktivitas", iconSrc: "/gcnet/icons/nav/nav-log.svg" },
+      { href: "/admin/accounts", label: "Akun Staf", iconSrc: "/gcnet/icons/nav/nav-setting.svg" },
+    ],
+  },
+  {
+    id: "publik",
+    title: "Portal Pelanggan",
+    admin: false,
+    items: [
+      { href: "/", label: "Portal Depan", iconSrc: "/gcnet/icons/nav/nav-komputer.svg" },
+      { href: "/booking", label: "Booking PC", iconSrc: "/gcnet/icons/action/act-add-time.svg" },
+      { href: "/bayar", label: "Bayar Booking", iconSrc: "/gcnet/icons/action/act-qris.svg" },
+      { href: "/specs", label: "Spek PC", iconSrc: "/gcnet/icons/nav/nav-harga.svg" },
+      { href: "/member", label: "Area Member", iconSrc: "/gcnet/icons/nav/nav-account.svg" },
+    ],
+  },
 ];
 
-export default function Sidebar() {
+function SidebarContent() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const activeTabParam = searchParams.get("tab");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [memberUser, setMemberUser] = useState<any>(null);
@@ -150,12 +200,92 @@ export default function Sidebar() {
     }
   };
 
-  const visibleNavs = !mounted ? NAV_ITEMS.filter(item => !item.admin) : NAV_ITEMS.filter(item => !item.admin || isUnlocked);
+  const visibleGroups = !mounted
+    ? NAV_GROUPS.filter((g) => !g.admin)
+    : NAV_GROUPS.filter((g) => !g.admin || isUnlocked);
+  const showGroupHeaders = visibleGroups.length > 1;
   const memberDisplayName = memberUser?.user_metadata?.username || memberUser?.email?.split("@")[0] || "Member";
 
   const wordmarkSrc = isDark
-    ? "/gcnet/brand/wordmark-sidebar-horizontal-dark.svg"
-    : "/gcnet/brand/wordmark-sidebar-horizontal.svg";
+    ? "/gcnet/brand/wordmark-sidebar-horizontal-dark.svg?v=2"
+    : "/gcnet/brand/wordmark-sidebar-horizontal.svg?v=2";
+
+  const renderNavGroups = (onItemClick?: () => void) => (
+    <div className="space-y-3">
+      {visibleGroups.map((group, groupIdx) => (
+        <div
+          key={group.id}
+          className={groupIdx > 0 ? "pt-3 border-t border-gc-line" : ""}
+        >
+          {showGroupHeaders && (
+            <p className="px-3 mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-gc-muted">
+              {group.title}
+            </p>
+          )}
+          <div className="space-y-0.5">
+            {group.items.map((item) => {
+              const activeChild = item.children?.find(
+                (c) => pathname === item.href && activeTabParam === c.matchTab
+              );
+              const isActive = pathname === item.href && !activeChild;
+              const isBookingTab = item.href === "/data-booking";
+
+              return (
+                <div key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onItemClick}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+                      isActive
+                        ? "bg-gc-accent text-gc-on-accent font-bold shadow-xs"
+                        : activeChild
+                          ? "text-gc-accent bg-gc-panel/70 font-bold"
+                          : "text-gc-rail-ink hover:bg-gc-panel hover:text-gc-accent"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <GcIcon src={item.iconSrc} size={17} />
+                      <span className="truncate">{item.label}</span>
+                    </div>
+                    {isBookingTab && pendingCount > 0 && (
+                      <span className="px-1.5 py-0.5 bg-gc-red text-white text-[11px] font-mono font-bold rounded-full tabular-nums">
+                        {pendingCount}
+                      </span>
+                    )}
+                  </Link>
+
+                  {item.children && item.children.length > 0 && (
+                    <div className="ml-5 pl-3 mt-1 space-y-0.5 border-l-2 border-gc-line">
+                      {item.children.map((sub) => {
+                        const isSubActive = pathname === item.href && activeTabParam === sub.matchTab;
+                        return (
+                          <Link
+                            key={sub.href}
+                            href={sub.href}
+                            onClick={onItemClick}
+                            aria-current={isSubActive ? "page" : undefined}
+                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                              isSubActive
+                                ? "bg-gc-accent text-gc-on-accent font-bold shadow-xs"
+                                : "text-gc-muted hover:bg-gc-panel hover:text-gc-accent"
+                            }`}
+                          >
+                            <Calculator size={14} className="shrink-0" />
+                            <span className="truncate">{sub.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <>
@@ -270,33 +400,8 @@ export default function Sidebar() {
             </div>
           </div>
 
-          <nav className="flex-1 px-3 py-4 space-y-1">
-            {visibleNavs.map((item) => {
-              const isActive = pathname === item.href;
-              const isBookingTab = item.href === "/data-booking";
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
-                    isActive
-                      ? "bg-gc-accent text-gc-on-accent font-bold shadow-xs"
-                      : "text-gc-rail-ink hover:bg-gc-panel hover:text-gc-accent"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <GcIcon src={item.iconSrc} size={18} />
-                    <span className="truncate">{item.label}</span>
-                  </div>
-                  {isBookingTab && pendingCount > 0 && (
-                    <span className="px-1.5 py-0.5 bg-gc-red text-white text-[11px] font-mono font-bold rounded-full tabular-nums">
-                      {pendingCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
+          <nav className="flex-1 px-3 py-4 overflow-y-auto">
+            {renderNavGroups()}
           </nav>
 
           {/* Desktop Footer: Theme Switch & Auth */}
@@ -374,33 +479,8 @@ export default function Sidebar() {
               transition={{ type: "spring", bounce: 0, duration: 0.35 }}
               className="md:hidden fixed inset-0 top-14 bg-gc-rail z-40 border-t border-gc-line overflow-y-auto"
             >
-              <div className="px-4 py-4 space-y-1.5 flex flex-col min-h-[calc(100dvh-3.5rem)]">
-                {visibleNavs.map((item) => {
-                  const isActive = pathname === item.href;
-                  const isBookingTab = item.href === "/data-booking";
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
-                        isActive
-                          ? "bg-gc-accent text-gc-on-accent font-bold"
-                          : "text-gc-rail-ink hover:bg-gc-panel hover:text-gc-accent"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <GcIcon src={item.iconSrc} size={18} />
-                        {item.label}
-                      </div>
-                      {isBookingTab && pendingCount > 0 && (
-                        <span className="px-1.5 py-0.5 bg-gc-red text-white text-[11px] font-mono font-bold rounded-full tabular-nums">
-                          {pendingCount}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
+              <div className="px-4 py-4 flex flex-col min-h-[calc(100dvh-3.5rem)]">
+                {renderNavGroups(() => setMobileOpen(false))}
 
                 <div className="flex-1" />
 
@@ -466,5 +546,13 @@ export default function Sidebar() {
         <div className="hidden md:block w-64 shrink-0" />
       </div>
     </>
+  );
+}
+
+export default function Sidebar() {
+  return (
+    <Suspense fallback={<div className="hidden md:block w-64 shrink-0" />}>
+      <SidebarContent />
+    </Suspense>
   );
 }

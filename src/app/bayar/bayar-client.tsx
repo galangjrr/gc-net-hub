@@ -11,9 +11,10 @@ import {
   Wallet,
 } from "lucide-react";
 import GcIcon from "@/components/gc-icon";
-import { onlinePrice, rupiah } from "@/lib/paket";
+import { onlinePrice } from "@/lib/paket";
 import { supabase } from "@/lib/supabase";
 import { memberFetch } from "@/lib/member-fetch";
+import { BOOKING_ID_MAX_LEN, isValidBookingId } from "@/lib/booking-id";
 
 type BookingPreview = {
   id: string;
@@ -50,7 +51,7 @@ function readRecentEntries(): RecentEntry[] {
       const parsed = JSON.parse(rawMeta);
       if (Array.isArray(parsed)) {
         const valid = parsed
-          .filter((x): x is RecentEntry => Boolean(x && typeof x.code === "string" && /^GC\d{4}$/.test(x.code)))
+          .filter((x): x is RecentEntry => Boolean(x && isValidBookingId(x.code)))
           .slice(0, 5);
         if (valid.length > 0) return valid;
       }
@@ -59,7 +60,7 @@ function readRecentEntries(): RecentEntry[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed)
-      ? parsed.filter((c): c is string => typeof c === "string" && /^GC\d{4}$/.test(c)).slice(0, 5).map((code) => ({ code }))
+      ? parsed.filter((c): c is string => isValidBookingId(c)).slice(0, 5).map((code) => ({ code }))
       : [];
   } catch {
     return [];
@@ -75,6 +76,10 @@ function formatExpiryLabel(expiresAt: number | null): string | null {
     .toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })
     .replace(".", ":");
   return `Sisa ±${mins} mnt (sebelum ${wib} WIB)`;
+}
+
+function formatRp(n: number): string {
+  return `Rp ${n.toLocaleString("id-ID")}`;
 }
 
 export default function BayarClient() {
@@ -103,7 +108,7 @@ export default function BayarClient() {
           const data = await res.json();
           const list: MemberBookingItem[] = Array.isArray(data) ? data : Array.isArray(data?.bookings) ? data.bookings : [];
           if (mounted) {
-            setMemberUnpaid(list.filter((b) => b.payment_status === "unpaid" && b.status === "pending" && /^GC\d{4}$/.test(b.id)));
+            setMemberUnpaid(list.filter((b) => b.payment_status === "unpaid" && b.status === "pending" && isValidBookingId(b.id)));
           }
         }
       } catch {
@@ -123,10 +128,10 @@ export default function BayarClient() {
     setCodeInput(normalized);
     setLookupError(null);
 
-    if (!/^GC\d{4}$/.test(normalized)) {
+    if (!isValidBookingId(normalized)) {
       setPreview(null);
       setLookupState("error");
-      setLookupError("Format kode booking harus GC diikuti 4 angka, contoh: GC1234.");
+      setLookupError("Format kode booking tidak valid. Contoh: GC7K9M2P4X atau kode lama GC1234.");
       return;
     }
 
@@ -163,7 +168,7 @@ export default function BayarClient() {
 
   return (
     <div className="min-h-[100dvh] bg-gc-bg text-gc-ink">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      <div className="max-w-3xl lg:max-w-[1100px] mx-auto px-4 sm:px-6 pt-5 sm:pt-8 lg:pt-10 pb-14">
         {/* Header */}
         <header className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-gc-line">
           <div className="flex items-start gap-3">
@@ -176,7 +181,7 @@ export default function BayarClient() {
               className="w-9 h-9 mt-0.5 shrink-0"
             />
             <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-gc-ink">
+              <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-gc-ink leading-tight">
                 Bayar Booking
               </h1>
               <p className="text-sm text-gc-muted mt-1">
@@ -186,12 +191,12 @@ export default function BayarClient() {
           </div>
         </header>
 
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_356px] xl:grid-cols-[minmax(0,1fr)_380px] lg:gap-8 lg:items-start">
           {/* Left Column: Lookup Form + Preview + Member Pending */}
-          <div className="lg:col-span-7 space-y-5">
+          <main className="min-w-0 space-y-5">
             <section
               aria-labelledby="lookup-heading"
-              className="rounded-xl border border-gc-line bg-gc-panel p-5"
+              className="rounded-2xl border border-gc-line bg-gc-panel p-5 sm:p-6 shadow-xs"
             >
               <h2 id="lookup-heading" className="text-base font-bold text-gc-ink">
                 Cari Kode Booking
@@ -208,8 +213,8 @@ export default function BayarClient() {
                     type="text"
                     value={codeInput}
                     onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                    placeholder="GC1234"
-                    maxLength={6}
+                    placeholder="GC7K9M2P4X"
+                    maxLength={BOOKING_ID_MAX_LEN}
                     autoCapitalize="characters"
                     autoComplete="off"
                     aria-label="Masukkan kode booking"
@@ -314,13 +319,13 @@ export default function BayarClient() {
                     <dd className="text-right font-bold text-gc-ink truncate">{preview.paket_name}</dd>
                     <dt className="text-gc-muted">Harga Tunai</dt>
                     <dd className="text-right font-mono font-bold tabular-nums text-gc-ink">
-                      {rupiah(preview.price)}
+                      {formatRp(preview.price)}
                     </dd>
                     {preview.payment_status === "unpaid" && (
                       <>
                         <dt className="text-gc-muted">Estimasi QRIS</dt>
                         <dd className="text-right font-mono font-extrabold tabular-nums text-gc-accent">
-                          {rupiah(onlinePrice(preview.price, "qris"))}
+                          {formatRp(onlinePrice(preview.price, "qris"))}
                         </dd>
                         {formatExpiryLabel(preview.expires_at) && (
                           <>
@@ -350,7 +355,7 @@ export default function BayarClient() {
             {!loadingMember && memberUnpaid.length > 0 && (
               <section
                 aria-labelledby="member-unpaid-heading"
-                className="rounded-xl border border-gc-line bg-gc-panel p-5"
+                className="rounded-2xl border border-gc-line bg-gc-panel p-5 sm:p-6 shadow-xs"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2 id="member-unpaid-heading" className="text-base font-bold text-gc-ink">
@@ -365,13 +370,13 @@ export default function BayarClient() {
                     <Link
                       key={b.id}
                       href={`/booking/${b.id}`}
-                      className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gc-line bg-gc-bg hover:bg-gc-soft hover:border-gc-accent/50 transition"
+                      className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-gc-line bg-gc-bg hover:bg-gc-soft hover:border-gc-accent/50 transition"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-mono tabular-nums text-sm font-extrabold text-gc-ink">{b.id}</span>
                           {typeof b.price === "number" && b.price > 0 && (
-                            <span className="font-mono tabular-nums text-xs font-bold text-gc-accent">{rupiah(b.price)}</span>
+                            <span className="font-mono tabular-nums text-xs font-bold text-gc-accent">{formatRp(b.price)}</span>
                           )}
                         </div>
                         <div className="text-xs text-gc-muted truncate mt-0.5">
@@ -386,13 +391,13 @@ export default function BayarClient() {
                 </div>
               </section>
             )}
-          </div>
+          </main>
 
           {/* Right Column: Midtrans Channel Transparency & Empty/New Booking CTA */}
-          <aside className="lg:col-span-5 space-y-5">
+          <aside className="mt-5 lg:mt-0 lg:sticky lg:top-8 space-y-4">
             <section
               aria-labelledby="channel-heading"
-              className="rounded-xl border border-gc-line bg-gc-panel p-5"
+              className="rounded-2xl border border-gc-line bg-gc-panel p-5 shadow-xs"
             >
               <div className="flex items-center gap-2 text-gc-accent">
                 <GcIcon src="/gcnet/icons/action/act-qris.svg" size={18} />
@@ -449,7 +454,7 @@ export default function BayarClient() {
               </div>
             </section>
 
-            <div className="rounded-xl border border-gc-line bg-gc-panel p-5 flex items-center justify-between gap-4">
+            <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 shadow-xs flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-bold text-gc-ink">Belum punya kode?</p>
                 <p className="text-xs text-gc-muted mt-0.5">Pilih paket dan PC dulu</p>

@@ -18,6 +18,7 @@ import { memberFetch } from "@/lib/member-fetch";
 
 export interface ChatMessage {
   id: string;
+  member_id?: string;
   sender_id: string;
   sender_name: string;
   sender_role: "member" | "operator";
@@ -115,20 +116,20 @@ export default function FloatingChatMessenger({
 
     fetchChatHistory();
 
-    // Supabase Realtime channel subscription
+    // Supabase Realtime channel subscription (strictly scoped to this member's thread)
     const channel = supabase
-      .channel("public:chat_messages")
+      .channel(`public:chat_messages:${currentUser.id}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
-          table: "chat_messages"
+          table: "chat_messages",
+          filter: `member_id=eq.${currentUser.id}`
         },
         (payload) => {
           const newMsg = payload.new as ChatMessage;
-          // Filter agar hanya menerima pesan milik user ini atau balasan operator
-          if (newMsg.sender_id !== currentUser.id && newMsg.sender_role !== "operator") {
+          if (newMsg.member_id !== currentUser.id) {
             return;
           }
           setMessages((prev) => {

@@ -8,53 +8,12 @@ import {
   safeStringEqual,
 } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
-
-// In-Memory Rate Limiting Store (Memory-safe sliding window per IP)
-const loginAttempts = new Map<string, { count: number; lockUntil: number }>();
-
-function getClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return req.headers.get("x-real-ip") || "127.0.0.1";
-}
-
-function checkRateLimit(ip: string): { allowed: boolean; waitMinutes?: number } {
-  const now = Date.now();
-  const record = loginAttempts.get(ip);
-  if (!record) return { allowed: true };
-
-  if (record.lockUntil > now) {
-    const remaining = Math.ceil((record.lockUntil - now) / 60000);
-    return { allowed: false, waitMinutes: remaining };
-  }
-
-  if (record.lockUntil > 0 && record.lockUntil <= now) {
-    loginAttempts.delete(ip);
-    return { allowed: true };
-  }
-
-  return { allowed: true };
-}
-
-function recordFailedAttempt(ip: string) {
-  const now = Date.now();
-  const record = loginAttempts.get(ip) || { count: 0, lockUntil: 0 };
-  record.count += 1;
-
-  if (record.count >= 5) {
-    record.lockUntil = now + 15 * 60 * 1000; // 15 minutes cooldown
-  }
-  loginAttempts.set(ip, record);
-}
-
-function resetAttempts(ip: string) {
-  loginAttempts.delete(ip);
-}
+import { getClientIp, checkAuthLockout, recordAuthFailure, resetAuthFailures } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
     const ip = getClientIp(req);
-    const rateCheck = checkRateLimit(ip);
+    const rateCheck = await checkAuthLockout("auth-login", ip);
 
     if (!rateCheck.allowed) {
       return NextResponse.json(
@@ -120,7 +79,7 @@ export async function POST(req: Request) {
     }
 
     if (isAuthenticated) {
-      resetAttempts(ip);
+      await resetAuthFailures("auth-login", ip);
       const maxAge = rememberMe ? 2592000 : 43200; // 30 hari atau 12 jam
       const sessionToken = createAdminSessionToken(matchedUser, matchedRole, maxAge);
       const isProd = process.env.NODE_ENV === "production";
@@ -159,9 +118,8 @@ export async function POST(req: Request) {
     }
 
     // Record failed attempt on wrong credentials
-    recordFailedAttempt(ip);
-    const updatedRecord = loginAttempts.get(ip);
-    const remainingChances = Math.max(0, 5 - (updatedRecord?.count || 0));
+    const failure = await recordAuthFailure("auth-login", ip, 5, 15 * 60 * 1000);
+    const remainingChances = Math.max(0, 5 - failure.count);
 
     return NextResponse.json({ 
       error: remainingChances > 0 

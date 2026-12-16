@@ -89,12 +89,12 @@ export default function LoginPage() {
             />
             <div className="min-w-0">
               <img
-                src="/gcnet/brand/wordmark-sidebar-horizontal.svg"
+                src="/gcnet/brand/wordmark-sidebar-horizontal.svg?v=2"
                 alt="GC Net"
                 className="h-5 w-auto block dark:hidden"
               />
               <img
-                src="/gcnet/brand/wordmark-sidebar-horizontal-dark.svg"
+                src="/gcnet/brand/wordmark-sidebar-horizontal-dark.svg?v=2"
                 alt="GC Net"
                 className="h-5 w-auto hidden dark:block"
               />

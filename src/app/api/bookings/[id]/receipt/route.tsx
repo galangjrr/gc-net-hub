@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { supabaseAdmin } from "@/lib/supabase";
 import { rupiah } from "@/lib/paket";
+import { isValidBookingId } from "@/lib/booking-id";
 
 const BG = "#eeeff4";
 const PANEL = "#fbfbfd";
@@ -36,7 +37,7 @@ function getLogoDataUri(): string | null {
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!/^GC\d{4}$/.test(id)) {
+  if (!isValidBookingId(id)) {
     return NextResponse.json({ error: "Kode booking tidak valid." }, { status: 400 });
   }
 

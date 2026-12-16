@@ -20,16 +20,15 @@ export async function GET(request: Request) {
       .limit(100);
 
     if (memberUser) {
-      // Member hanya boleh melihat pesan miliknya sendiri dan balasan operator
-      const safeId = memberUser.id.replace(/[^a-zA-Z0-9_-]/g, '');
-      query = query.or(`sender_id.eq.${safeId},sender_role.eq.operator`);
+      // Member hanya boleh melihat thread privat miliknya sendiri (pesan sendiri + balasan operator ke dirinya)
+      query = query.eq('member_id', memberUser.id);
     } else if (adminSession) {
       const { searchParams } = new URL(request.url);
-      const requestedSender = searchParams.get('sender_id');
-      if (requestedSender) {
-        const safeId = requestedSender.replace(/[^a-zA-Z0-9_-]/g, '');
+      const requestedMember = searchParams.get('member_id') || searchParams.get('sender_id');
+      if (requestedMember) {
+        const safeId = requestedMember.replace(/[^a-zA-Z0-9_-]/g, '');
         if (safeId) {
-          query = query.or(`sender_id.eq.${safeId},sender_role.eq.operator`);
+          query = query.eq('member_id', safeId);
         }
       }
     }
@@ -60,7 +59,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const { message, sender_name } = body;
+    const { message, sender_name, member_id, recipient_id } = body;
 
     if (!message || typeof message !== 'string' || !message.trim()) {
       return NextResponse.json({ success: false, error: 'Pesan tidak boleh kosong' }, { status: 400 });
@@ -68,9 +67,25 @@ export async function POST(request: Request) {
 
     const sanitizedMessage = message.trim().slice(0, 1000);
 
-    // Identitas dan role selalu ditentukan dari sesi server, bukan dari body client
+    // Identitas, role, dan pemilik thread selalu ditentukan server-side
     const resolvedSenderId = adminSession ? `op-${adminSession.user}` : memberUser!.id;
     const resolvedRole: 'operator' | 'member' = adminSession ? 'operator' : 'member';
+
+    let resolvedMemberId: string;
+    if (adminSession) {
+      const rawTarget = typeof member_id === 'string' ? member_id : typeof recipient_id === 'string' ? recipient_id : '';
+      const safeTarget = rawTarget.replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!safeTarget) {
+        return NextResponse.json(
+          { success: false, error: 'ID member tujuan wajib diisi untuk balasan operator.' },
+          { status: 400 }
+        );
+      }
+      resolvedMemberId = safeTarget;
+    } else {
+      resolvedMemberId = memberUser!.id;
+    }
+
     const fallbackMemberName =
       (typeof memberUser?.user_metadata?.full_name === 'string' && memberUser.user_metadata.full_name) ||
       (typeof memberUser?.user_metadata?.name === 'string' && memberUser.user_metadata.name) ||
@@ -82,6 +97,7 @@ export async function POST(request: Request) {
       .from('chat_messages')
       .insert([
         {
+          member_id: resolvedMemberId,
           sender_id: resolvedSenderId,
           sender_name: resolvedSenderName,
           sender_role: resolvedRole,
@@ -98,6 +114,7 @@ export async function POST(request: Request) {
           success: true,
           data: {
             id: `temp-${Date.now()}`,
+            member_id: resolvedMemberId,
             sender_id: resolvedSenderId,
             sender_name: resolvedSenderName,
             sender_role: resolvedRole,

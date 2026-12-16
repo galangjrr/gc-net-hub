@@ -41,6 +41,44 @@ import { supabase } from "@/lib/supabase";
 import { memberFetch } from "@/lib/member-fetch";
 import FloatingChatMessenger from "@/components/chat/FloatingChatMessenger";
 
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
+
+type GoogleGsiWindow = Window & {
+  google?: {
+    accounts?: {
+      id?: {
+        initialize: (cfg: {
+          client_id: string;
+          nonce?: string;
+          callback: (res: { credential?: string }) => void;
+          ux_mode?: "popup" | "redirect";
+          use_fedcm_for_prompt?: boolean;
+        }) => void;
+        renderButton: (
+          el: HTMLElement,
+          opts: {
+            type?: "standard" | "icon";
+            theme?: "outline" | "filled_blue" | "filled_black";
+            size?: "large" | "medium" | "small";
+            text?: "signin_with" | "signup_with" | "continue_with" | "signin";
+            shape?: "rectangular" | "pill" | "circle" | "square";
+            width?: number;
+            locale?: string;
+          }
+        ) => void;
+      };
+    };
+  };
+};
+
+async function generateGoogleNonce(): Promise<{ raw: string; hashed: string }> {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const raw = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  const hashed = Array.from(new Uint8Array(hashBuf), (b) => b.toString(16).padStart(2, "0")).join("");
+  return { raw, hashed };
+}
+
 interface MemberProfile {
   id: string;
   email: string;
@@ -318,6 +356,10 @@ export default function MemberPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [gsiReady, setGsiReady] = useState(false);
+  const [gsiRendered, setGsiRendered] = useState(false);
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
+  const googleNonceRef = useRef<string>("");
 
   // Active Dashboard Tab & 3D Transition Direction
   const [activeTab, setActiveTab] = useState<"level" | "history" | "quests" | "profile">("quests");
@@ -471,6 +513,73 @@ export default function MemberPage() {
       setGoogleLoading(false);
     }
   };
+
+  // Initialize Google Identity Services (direct ID Token -> Supabase signInWithIdToken, bypasses supabase.co domain screen)
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || sessionUser || loading) return;
+    const g = (window as GoogleGsiWindow).google?.accounts?.id;
+    const container = googleBtnRef.current;
+    if (!g || !container) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const { raw, hashed } = await generateGoogleNonce();
+        if (cancelled) return;
+        googleNonceRef.current = raw;
+
+        g.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          nonce: hashed,
+          ux_mode: "popup",
+          use_fedcm_for_prompt: false,
+          callback: async (response) => {
+            if (!response.credential) {
+              setErrorMessage("Token Google tidak diterima. Coba lagi.");
+              return;
+            }
+            setErrorMessage(null);
+            setSuccessMessage(null);
+            setGoogleLoading(true);
+            try {
+              const { error } = await supabase.auth.signInWithIdToken({
+                provider: "google",
+                token: response.credential,
+                nonce: googleNonceRef.current,
+              });
+              if (error) {
+                setErrorMessage(error.message || "Gagal masuk dengan akun Google.");
+              }
+            } catch (err: any) {
+              setErrorMessage(err?.message || "Terjadi kesalahan saat verifikasi Google.");
+            } finally {
+              setGoogleLoading(false);
+            }
+          },
+        });
+
+        container.innerHTML = "";
+        const isDarkTheme = document.documentElement.classList.contains("dark");
+        const btnWidth = Math.max(240, Math.min(400, container.offsetWidth || 340));
+        g.renderButton(container, {
+          type: "standard",
+          theme: isDarkTheme ? "filled_black" : "outline",
+          size: "large",
+          text: "continue_with",
+          shape: "rectangular",
+          width: btnWidth,
+          locale: "id",
+        });
+        if (!cancelled) setGsiRendered(true);
+      } catch {
+        if (!cancelled) setGsiRendered(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [gsiReady, sessionUser, loading, authMode]);
 
   // Load session
   useEffect(() => {
@@ -936,14 +1045,20 @@ export default function MemberPage() {
                   }}
                 />
 
-                {/* Kartu Utama dengan Artwork Vektor GC Net Brand Palette */}
-                <div className="relative w-full h-full rounded-[15px] bg-[#2d3756] p-6 sm:p-7 overflow-hidden flex flex-col justify-between shadow-[0_18px_40px_rgba(45,55,86,0.28)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.55)]">
-                  {/* Vector Card Background */}
+                {/* Kartu Utama dengan Artwork Vektor GC Net Brand Palette (Light & Dark) */}
+                <div className="relative w-full h-full rounded-[15px] bg-[#edf2fc] dark:bg-[#2d3756] p-6 sm:p-7 overflow-hidden flex flex-col justify-between shadow-[0_14px_34px_rgba(52,84,138,0.14)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.55)]">
+                  {/* Vector Card Background: Light & Dark */}
+                  <img
+                    src="/gcnet/brand/member-card-light.svg"
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none dark:hidden"
+                  />
                   <img
                     src="/gcnet/brand/member-card-premium.svg"
                     alt=""
                     aria-hidden="true"
-                    className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+                    className="hidden dark:block absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
                   />
                   {/* Interactive Glare Sheen */}
                   <div
@@ -979,21 +1094,21 @@ export default function MemberPage() {
                           height={22}
                           className="w-[22px] h-[22px] shrink-0"
                         />
-                        <span className="text-[11px] font-mono tracking-[0.16em] text-[#d7e6ff] uppercase font-extrabold">
+                        <span className="text-[11px] font-mono tracking-[0.16em] text-[#34548a] dark:text-[#d7e6ff] uppercase font-extrabold">
                           GC MEMBER
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#f7e2a8]/40 bg-[#f7e2a8]/15 backdrop-blur-sm text-[#fde6a6]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#fde6a6]" />
+                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#c58a1a]/35 dark:border-[#f7e2a8]/40 bg-[#f7ead1]/90 dark:bg-[#f7e2a8]/15 backdrop-blur-sm text-[#8a5d08] dark:text-[#fde6a6]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#c58a1a] dark:bg-[#fde6a6]" />
                       <span className="font-mono font-bold tracking-wider text-xs uppercase">{currentTier.name}</span>
                     </div>
                   </div>
 
                   {/* Nickname & Identitas Akun */}
                   <div className="flex items-center gap-3.5 pt-1">
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/15 border border-white/25 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/80 dark:bg-white/15 border border-[#34548a]/15 dark:border-white/25 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
                       <img
                         src={memberAvatarSrc}
                         alt={profile?.username || "Avatar Member"}
@@ -1005,31 +1120,31 @@ export default function MemberPage() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight uppercase truncate">
+                        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#222944] dark:text-white tracking-tight uppercase truncate">
                           {profile?.username || sessionUser.email?.split("@")[0]}
                         </h2>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#a8dcf5]/20 border border-[#a8dcf5]/40 text-[#d7e6ff] text-[11px] font-bold tracking-wide shrink-0">
-                          <CheckCircle2 size={12} className="shrink-0 text-[#a8dcf5]" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#34548a]/10 dark:bg-[#a8dcf5]/20 border border-[#34548a]/25 dark:border-[#a8dcf5]/40 text-[#34548a] dark:text-[#d7e6ff] text-[11px] font-bold tracking-wide shrink-0">
+                          <CheckCircle2 size={12} className="shrink-0 text-[#34548a] dark:text-[#a8dcf5]" />
                           <span>Verified</span>
                         </span>
                       </div>
 
                       <div className="flex items-center gap-2 mt-1 truncate">
-                        <span className="text-xs sm:text-sm text-[#fde6a6] font-bold">
+                        <span className="text-xs sm:text-sm text-[#a6710c] dark:text-[#fde6a6] font-bold">
                           {currentTier.title}
                         </span>
-                        <span className="text-[#a9c4fb]/50">•</span>
-                        <p className="text-xs sm:text-sm text-[#d7e6ff]/80 font-medium truncate">
+                        <span className="text-[#34548a]/40 dark:text-[#a9c4fb]/50">•</span>
+                        <p className="text-xs sm:text-sm text-[#4e5775] dark:text-[#d7e6ff]/80 font-medium truncate">
                           {profile?.full_name || sessionUser.email}
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Saldo Deposit (Translucent Dark Glass Menyatu dengan Kartu) */}
-                  <div className="rounded-xl bg-white/[0.08] backdrop-blur-md border border-white/15 p-4 sm:p-5">
+                  {/* Saldo Deposit (Frosted Light Glass / Translucent Dark Glass) */}
+                  <div className="rounded-xl bg-white/80 dark:bg-white/[0.08] backdrop-blur-md border border-[#34548a]/15 dark:border-white/15 p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="text-[11px] uppercase text-[#d7e6ff]/75 font-bold tracking-wider">
+                      <span className="text-[11px] uppercase text-[#565c78] dark:text-[#d7e6ff]/75 font-bold tracking-wider">
                         Saldo Deposit
                       </span>
 
@@ -1037,60 +1152,60 @@ export default function MemberPage() {
                         type="button"
                         onClick={() => handleCopyMemberId(memberCode)}
                         title="Salin ID Member"
-                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white transition flex items-center gap-1.5 shrink-0 active:scale-95"
+                        className="px-2.5 py-1 rounded-lg bg-[#e8eefb] hover:bg-[#dce6f8] dark:bg-white/10 dark:hover:bg-white/20 border border-[#34548a]/20 dark:border-white/15 text-[#222944] dark:text-white transition flex items-center gap-1.5 shrink-0 active:scale-95"
                       >
                         <span className="font-mono font-bold text-xs">{memberCode}</span>
                         {copiedId ? (
-                          <Check size={12} className="text-[#a8dcf5]" />
+                          <Check size={12} className="text-[#34548a] dark:text-[#a8dcf5]" />
                         ) : (
-                          <Copy size={12} className="text-[#d7e6ff]/80" />
+                          <Copy size={12} className="text-[#565c78] dark:text-[#d7e6ff]/80" />
                         )}
                       </button>
                     </div>
 
                     <div className="flex items-baseline gap-2">
-                      <span className="text-sm font-extrabold text-[#fde6a6] font-mono tracking-wider">
+                      <span className="text-sm font-extrabold text-[#a6710c] dark:text-[#fde6a6] font-mono tracking-wider">
                         IDR
                       </span>
-                      <span className="text-3xl sm:text-4xl font-extrabold font-mono tabular-nums tracking-tight text-white">
+                      <span className="text-3xl sm:text-4xl font-extrabold font-mono tabular-nums tracking-tight text-[#222944] dark:text-white">
                         {currentBalance.toLocaleString("id-ID")}
                       </span>
                     </div>
                   </div>
 
                   {/* HUD Progres Rank Member */}
-                  <div className="rounded-xl bg-white/[0.07] border border-white/12 p-4 space-y-2.5 relative overflow-hidden">
+                  <div className="rounded-xl bg-white/75 dark:bg-white/[0.07] border border-[#34548a]/12 dark:border-white/12 p-4 space-y-2.5 relative overflow-hidden">
                     <div className="flex items-center justify-between text-xs relative z-10">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-white uppercase tracking-wider">
+                        <span className="text-xs font-bold text-[#222944] dark:text-white uppercase tracking-wider">
                           Rank {currentTier.name}
                         </span>
                         {currentTier.nextTier && (
-                          <span className="text-xs text-[#d7e6ff]/75 font-medium">
+                          <span className="text-xs text-[#565c78] dark:text-[#d7e6ff]/75 font-medium">
                             menuju {currentTier.nextTier}
                           </span>
                         )}
                       </div>
-                      <span className="font-mono tabular-nums font-extrabold text-[#a8dcf5] text-sm">
+                      <span className="font-mono tabular-nums font-extrabold text-[#34548a] dark:text-[#a8dcf5] text-sm">
                         {progressPercent}%
                       </span>
                     </div>
 
-                    <div className="w-full h-2 rounded-full bg-white/15 overflow-hidden relative z-10">
+                    <div className="w-full h-2 rounded-full bg-[#34548a]/12 dark:bg-white/15 overflow-hidden relative z-10">
                       <div 
-                        className="h-full rounded-full bg-gradient-to-r from-[#a8dcf5] to-[#f0cde0] transition-all duration-700"
+                        className="h-full rounded-full bg-gradient-to-r from-[#34548a] to-[#7aa2f7] dark:from-[#a8dcf5] dark:to-[#f0cde0] transition-all duration-700"
                         style={{ width: `${Math.max(4, progressPercent)}%` }}
                       />
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-[#d7e6ff]/75 font-mono tabular-nums relative z-10">
+                    <div className="flex items-center justify-between text-xs text-[#565c78] dark:text-[#d7e6ff]/75 font-mono tabular-nums relative z-10">
                       <span>IDR {currentBalance.toLocaleString("id-ID")}</span>
                       {currentTier.nextTier ? (
-                        <span className="text-white font-semibold">
+                        <span className="text-[#222944] dark:text-white font-semibold">
                           Isi IDR {remainingToNext.toLocaleString("id-ID")} lagi
                         </span>
                       ) : (
-                        <span className="text-[#fde6a6] font-bold">Pangkat Tertinggi</span>
+                        <span className="text-[#a6710c] dark:text-[#fde6a6] font-bold">Pangkat Tertinggi</span>
                       )}
                     </div>
                   </div>
@@ -1787,13 +1902,19 @@ export default function MemberPage() {
                   </p>
                 </div>
 
-                {/* Kartu Member VIP Preview dengan Artwork Vektor GC Net Brand Palette */}
-                <div className="relative rounded-2xl border border-[#8ca8e0]/35 bg-[#2d3756] max-w-lg shadow-[0_18px_40px_rgba(45,55,86,0.28)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.55)] overflow-hidden">
+                {/* Kartu Member VIP Preview dengan Artwork Vektor GC Net Brand Palette (Light & Dark) */}
+                <div className="relative rounded-2xl border border-[#34548a]/20 dark:border-[#8ca8e0]/35 bg-[#edf2fc] dark:bg-[#2d3756] max-w-lg shadow-[0_14px_34px_rgba(52,84,138,0.14)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.55)] overflow-hidden">
+                  <img
+                    src="/gcnet/brand/member-card-light.svg"
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none dark:hidden"
+                  />
                   <img
                     src="/gcnet/brand/member-card-premium.svg"
                     alt=""
                     aria-hidden="true"
-                    className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+                    className="hidden dark:block absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
                   />
                   <div className="relative z-10 p-5 sm:p-6 space-y-5">
                     {/* Header Kartu: Chip EMV Vektor & Badge Pangkat Gold Striker */}
@@ -1814,21 +1935,21 @@ export default function MemberPage() {
                             height={22}
                             className="w-[22px] h-[22px] shrink-0"
                           />
-                          <span className="text-[11px] font-mono tracking-[0.16em] text-[#d7e6ff] uppercase font-extrabold">
+                          <span className="text-[11px] font-mono tracking-[0.16em] text-[#34548a] dark:text-[#d7e6ff] uppercase font-extrabold">
                             GC MEMBER
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#f7e2a8]/40 bg-[#f7e2a8]/15 backdrop-blur-sm text-[#fde6a6]">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#fde6a6]" />
+                      <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#c58a1a]/35 dark:border-[#f7e2a8]/40 bg-[#f7ead1]/90 dark:bg-[#f7e2a8]/15 backdrop-blur-sm text-[#8a5d08] dark:text-[#fde6a6]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#c58a1a] dark:bg-[#fde6a6]" />
                         <span className="font-mono font-bold tracking-wider text-xs uppercase">GOLD</span>
                       </div>
                     </div>
 
                     {/* Identitas Player Preview */}
                     <div className="flex items-center gap-3.5">
-                      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 border border-white/25 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
+                      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/80 dark:bg-white/15 border border-[#34548a]/15 dark:border-white/25 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
                         <img
                           src="/gcnet/images/avatars/avatar-cat-2.png"
                           alt="Avatar Member Preview"
@@ -1839,51 +1960,51 @@ export default function MemberPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight uppercase truncate">
+                          <h3 className="text-xl sm:text-2xl font-extrabold text-[#222944] dark:text-white tracking-tight uppercase truncate">
                             PRO_GAMER_GC
                           </h3>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#a8dcf5]/20 border border-[#a8dcf5]/40 text-[#d7e6ff] text-[11px] font-bold shrink-0">
-                            <CheckCircle2 size={12} className="text-[#a8dcf5]" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#34548a]/10 dark:bg-[#a8dcf5]/20 border border-[#34548a]/25 dark:border-[#a8dcf5]/40 text-[#34548a] dark:text-[#d7e6ff] text-[11px] font-bold shrink-0">
+                            <CheckCircle2 size={12} className="text-[#34548a] dark:text-[#a8dcf5]" />
                             <span>Verified</span>
                           </span>
                         </div>
                         <div className="flex items-center gap-2 mt-0.5 text-xs">
-                          <span className="text-[#fde6a6] font-bold">Striker</span>
-                          <span className="text-[#a9c4fb]/50">•</span>
-                          <span className="text-[#d7e6ff]/80">Member Aktif Workstation GC Net</span>
+                          <span className="text-[#a6710c] dark:text-[#fde6a6] font-bold">Striker</span>
+                          <span className="text-[#34548a]/40 dark:text-[#a9c4fb]/50">•</span>
+                          <span className="text-[#4e5775] dark:text-[#d7e6ff]/80">Member Aktif Workstation GC Net</span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Saldo & Info Sesi (Translucent Glass Strip Menyatu dengan Kartu) */}
-                    <div className="rounded-xl bg-white/[0.08] backdrop-blur-md border border-white/15 p-4 space-y-3">
+                    {/* Saldo & Info Sesi (Frosted Light Glass / Translucent Dark Glass) */}
+                    <div className="rounded-xl bg-white/80 dark:bg-white/[0.08] backdrop-blur-md border border-[#34548a]/15 dark:border-white/15 p-4 space-y-3">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-[#d7e6ff]/75 font-bold uppercase tracking-wider text-[11px]">Simulasi Saldo</span>
-                        <span className="font-mono font-bold text-[#d7e6ff] text-[11px]">ID: GC-7749-VIP</span>
+                        <span className="text-[#565c78] dark:text-[#d7e6ff]/75 font-bold uppercase tracking-wider text-[11px]">Simulasi Saldo</span>
+                        <span className="font-mono font-bold text-[#34548a] dark:text-[#d7e6ff] text-[11px]">ID: GC-7749-VIP</span>
                       </div>
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-2xl sm:text-3xl font-extrabold text-white font-mono tabular-nums">Rp 250.000</span>
-                        <span className="text-[11px] text-[#fde6a6] font-bold">Rank Striker Aktif</span>
+                        <span className="text-2xl sm:text-3xl font-extrabold text-[#222944] dark:text-white font-mono tabular-nums">Rp 250.000</span>
+                        <span className="text-[11px] text-[#a6710c] dark:text-[#fde6a6] font-bold">Rank Striker Aktif</span>
                       </div>
 
-                      <div className="pt-2.5 border-t border-white/15 grid grid-cols-2 gap-2 text-xs">
+                      <div className="pt-2.5 border-t border-[#34548a]/15 dark:border-white/15 grid grid-cols-2 gap-2 text-xs">
                         <div>
-                          <span className="text-[10px] text-[#d7e6ff]/70 uppercase font-bold block">Biaya Login Sesi</span>
-                          <span className="text-white font-mono font-bold">Rp 2.000 per Sesi</span>
+                          <span className="text-[10px] text-[#565c78] dark:text-[#d7e6ff]/70 uppercase font-bold block">Biaya Login Sesi</span>
+                          <span className="text-[#222944] dark:text-white font-mono font-bold">Rp 2.000 per Sesi</span>
                         </div>
                         <div className="text-right">
-                          <span className="text-[10px] text-[#d7e6ff]/70 uppercase font-bold block">Masa Aktif Akun</span>
-                          <span className="text-[#a8dcf5] font-mono font-bold">30 Hari Perpanjangan</span>
+                          <span className="text-[10px] text-[#565c78] dark:text-[#d7e6ff]/70 uppercase font-bold block">Masa Aktif Akun</span>
+                          <span className="text-[#4e7a3f] dark:text-[#a8dcf5] font-mono font-bold">30 Hari Perpanjangan</span>
                         </div>
                       </div>
 
                       <div className="space-y-1.5 pt-1">
-                        <div className="flex justify-between text-[10px] text-[#d7e6ff]/75 font-bold uppercase">
+                        <div className="flex justify-between text-[10px] text-[#565c78] dark:text-[#d7e6ff]/75 font-bold uppercase">
                           <span>Sistem EXP Pangkat Billing</span>
-                          <span className="text-[#a8dcf5] font-mono">Integrasi GC Hub</span>
+                          <span className="text-[#34548a] dark:text-[#a8dcf5] font-mono">Integrasi GC Hub</span>
                         </div>
-                        <div className="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
-                          <div className="h-full bg-gradient-to-r from-[#a8dcf5] to-[#f0cde0] rounded-full w-[65%]" />
+                        <div className="w-full h-1.5 bg-[#34548a]/12 dark:bg-white/15 rounded-full overflow-hidden">
+                          <div className="h-full bg-gradient-to-r from-[#34548a] to-[#7aa2f7] dark:from-[#a8dcf5] dark:to-[#f0cde0] rounded-full w-[65%]" />
                         </div>
                       </div>
                     </div>
@@ -2246,37 +2367,59 @@ export default function MemberPage() {
                       <div className="border-t border-gc-line w-full" />
                     </div>
 
-                    {/* Google 1-Click Login Button */}
-                    <button
-                      type="button"
-                      onClick={handleGoogleLogin}
-                      disabled={googleLoading || actionLoading}
-                      className="w-full py-3.5 px-4 rounded-xl bg-gc-soft hover:bg-gc-hover border border-gc-line hover:border-gc-line-focus text-gc-ink font-extrabold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-3 transition active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed group"
-                    >
-                      {googleLoading ? (
-                        <div className="w-5 h-5 border-2 border-gc-accent border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-                          <path
-                            fill="#4285F4"
-                            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.03 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
-                          />
-                          <path
-                            fill="#EA4335"
-                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-                          />
-                        </svg>
-                      )}
-                      <span>{googleLoading ? "Menghubungkan Google..." : "Lanjut dengan Google"}</span>
-                    </button>
+                    {/* Google 1-Click Login: Direct Google Identity Services (no supabase.co screen) with OAuth fallback */}
+                    {GOOGLE_CLIENT_ID && (
+                      <>
+                        <Script
+                          src="https://accounts.google.com/gsi/client"
+                          strategy="afterInteractive"
+                          onLoad={() => setGsiReady(true)}
+                          onReady={() => setGsiReady(true)}
+                        />
+                        <div className={gsiRendered ? "w-full flex flex-col items-center gap-2" : "hidden"}>
+                          <div ref={googleBtnRef} className="w-full flex justify-center min-h-[44px]" />
+                          {googleLoading && (
+                            <p className="text-xs font-semibold text-gc-muted inline-flex items-center gap-2">
+                              <span className="w-3.5 h-3.5 border-2 border-gc-accent border-t-transparent rounded-full animate-spin" />
+                              Memverifikasi akun Google...
+                            </p>
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    {(!GOOGLE_CLIENT_ID || !gsiRendered) && (
+                      <button
+                        type="button"
+                        onClick={handleGoogleLogin}
+                        disabled={googleLoading || actionLoading}
+                        className="w-full py-3.5 px-4 rounded-xl bg-gc-soft hover:bg-gc-hover border border-gc-line hover:border-gc-line-focus text-gc-ink font-extrabold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-3 transition active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed group"
+                      >
+                        {googleLoading ? (
+                          <div className="w-5 h-5 border-2 border-gc-accent border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                            <path
+                              fill="#4285F4"
+                              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                            />
+                            <path
+                              fill="#34A853"
+                              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
+                            />
+                            <path
+                              fill="#FBBC05"
+                              d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.03 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
+                            />
+                            <path
+                              fill="#EA4335"
+                              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+                            />
+                          </svg>
+                        )}
+                        <span>{googleLoading ? "Menghubungkan Google..." : "Lanjut dengan Google"}</span>
+                      </button>
+                    )}
 
                     <div className="pt-4 border-t border-gc-line text-center">
                       <p className="text-xs sm:text-sm text-gc-muted font-medium">

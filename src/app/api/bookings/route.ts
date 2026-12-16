@@ -2,45 +2,19 @@ import { NextResponse } from 'next/server';
 import { isAdminRequest, getMemberUser } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
-import { customPaketFor, CUSTOM_MIN_PRICE, CUSTOM_MAX_PRICE } from '@/lib/paket';
+import { customPaketFor, BOOKING_MIN_PRICE, CUSTOM_MIN_PRICE, CUSTOM_MAX_PRICE } from '@/lib/paket';
 import { deletableUnpaidBeforeIso } from '@/lib/booking-rules';
 import { normalizeEmail } from '@/lib/invoice';
-
-// In-Memory Rate Limiting untuk Anti-Spam Booking
-const bookingAttempts = new Map<string, { count: number; resetTime: number }>();
-
-function getClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return req.headers.get("x-real-ip") || "127.0.0.1";
-}
-
-function checkBookingRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const windowMs = 3 * 60 * 1000; // 3 menit window
-  const maxBookings = 5; // Maksimal 5 booking per 3 menit
-
-  const record = bookingAttempts.get(ip);
-  if (!record || record.resetTime <= now) {
-    bookingAttempts.set(ip, { count: 1, resetTime: now + windowMs });
-    return true;
-  }
-
-  if (record.count >= maxBookings) {
-    return false;
-  }
-
-  record.count += 1;
-  return true;
-}
+import { generateBookingId } from '@/lib/booking-id';
+import { getClientIp, allowRateLimit } from '@/lib/rate-limit';
 
 export async function POST(req: Request) {
   try {
     const ip = getClientIp(req);
     const isAdmin = isAdminRequest(req);
 
-    // 1. Rate Limiting Check (Hanya untuk request publik/pemain)
-    if (!isAdmin && !checkBookingRateLimit(ip)) {
+    // 1. Rate Limiting Check (Hanya untuk request publik/pemain: maks 5 booking per 3 menit)
+    if (!isAdmin && !(await allowRateLimit('booking', ip, 5, 3 * 60 * 1000))) {
       return NextResponse.json(
         { error: 'Terlalu banyak booking dalam waktu singkat. Tunggu 3 menit dulu ya.' },
         { status: 429 }
@@ -113,11 +87,17 @@ export async function POST(req: Request) {
     }
 
     // 5. Paket Exist Check
-    const { data: paket } = await supabaseAdmin.from('pakets').select('id, name, fixed_start_time, fixed_end_time, is_custom').eq('id', paket_id).maybeSingle();
+    const { data: paket } = await supabaseAdmin.from('pakets').select('id, name, price, fixed_start_time, fixed_end_time, is_custom').eq('id', paket_id).maybeSingle();
     if (!paket) return NextResponse.json({ error: 'Paket tidak ditemukan' }, { status: 404 });
     // An existing custom paket id may hold a forged price or duration from before this check existed.
     if (paket.is_custom && !custom && !isAdmin) {
       return NextResponse.json({ error: 'Paket custom wajib dipilih lewat nominal.' }, { status: 400 });
+    }
+    if (!isAdmin && typeof paket.price === 'number' && paket.price < BOOKING_MIN_PRICE) {
+      return NextResponse.json(
+        { error: `Minimal booking baru Rp${BOOKING_MIN_PRICE.toLocaleString('id-ID')} atau 1 jam. Paket di bawah Rp${BOOKING_MIN_PRICE.toLocaleString('id-ID')} khusus untuk tambah waktu di kasir.` },
+        { status: 400 }
+      );
     }
     
     // 6. Player Name Sanitization (Hapus tag HTML, strip spasi, batasi 30 karakter)
@@ -224,10 +204,10 @@ export async function POST(req: Request) {
       }
     }
 
-    // 8. Insert Booking Payload (Format: GC + 4 angka unik, contoh: GC1001)
-    let bookingId = `GC${Math.floor(1000 + Math.random() * 9000)}`;
+    // 8. Insert Booking Payload (Format: GC + 8 karakter acak kriptografis, contoh: GC7K9M2P4X)
+    let bookingId = generateBookingId();
     for (let i = 0; i < 8; i++) {
-      const candidate = `GC${Math.floor(1000 + Math.random() * 9000)}`;
+      const candidate = generateBookingId();
       const { data: existing } = await supabaseAdmin.from('bookings').select('id').eq('id', candidate).maybeSingle();
       if (!existing) {
         bookingId = candidate;

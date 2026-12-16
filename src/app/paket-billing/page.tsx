@@ -1,19 +1,35 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { 
   Plus, Pencil, Trash2, Sliders, X, Check, 
-  Clock, Sparkles, Zap, Search, Calendar, ChevronDown, CheckCircle2
+  Clock, Sparkles, Zap, Search, Calendar, ChevronDown, CheckCircle2, Calculator
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import type { DatabaseSchema, Paket } from "@/lib/db";
 import GcIcon from "@/components/gc-icon";
+import PricingDecisionHelper from "@/components/pricing-decision-helper";
 
 const ALL_DAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
-export default function PaketBillingPage() {
+function PaketBillingContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
   const [db, setDb] = useState<DatabaseSchema | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pageView, setPageView] = useState<'katalog' | 'simulasi'>(tabParam === "simulasi" ? "simulasi" : "katalog");
+
+  useEffect(() => {
+    setPageView(tabParam === "simulasi" ? "simulasi" : "katalog");
+  }, [tabParam]);
+
+  const switchPageView = (next: 'katalog' | 'simulasi') => {
+    setPageView(next);
+    if (next === "simulasi") setShowAddForm(false);
+    router.replace(next === "simulasi" ? "/paket-billing?tab=simulasi" : "/paket-billing", { scroll: false });
+  };
   const [activeTab, setActiveTab] = useState<'all' | 'jam' | 'uang_pas' | 'spesial'>('all');
   const [searchQuery, setSearchQuery] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
@@ -334,6 +350,15 @@ export default function PaketBillingPage() {
     }
   };
 
+  const defaultHourlyRate = useMemo(() => {
+    const oneHour = db?.pakets?.find(
+      (p) => p.duration_minutes === 60 || p.name.trim().toLowerCase() === "1 jam"
+    );
+    return oneHour?.price || 4000;
+  }, [db?.pakets]);
+
+  const defaultPcCount = db?.pcs?.length || 15;
+
   if (loading || !db) {
     return (
       <div className="min-h-screen bg-gc-bg p-8 font-mono tracking-wider text-gc-muted uppercase text-xs xl:text-sm animate-pulse flex items-center justify-center">
@@ -362,17 +387,53 @@ export default function PaketBillingPage() {
             </div>
           </div>
           
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => setShowAddForm(prev => !prev)}
-              className="bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold flex items-center gap-2 rounded-lg text-xs h-9 sm:h-10 px-3.5 sm:px-4 shadow-sm transition active:scale-95"
-            >
-              <Plus size={15} />
-              <span>{showAddForm ? "Tutup Form" : "Tambah Paket"}</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex p-1 rounded-lg bg-gc-soft border border-gc-line">
+              <button
+                type="button"
+                onClick={() => switchPageView("katalog")}
+                className={`px-3 h-8 rounded-md text-xs font-bold transition ${
+                  pageView === "katalog"
+                    ? "bg-gc-panel text-gc-ink shadow-sm"
+                    : "text-gc-muted hover:text-gc-ink"
+                }`}
+              >
+                Katalog Paket
+              </button>
+              <button
+                type="button"
+                onClick={() => switchPageView("simulasi")}
+                className={`px-3 h-8 rounded-md text-xs font-bold flex items-center gap-1.5 transition ${
+                  pageView === "simulasi"
+                    ? "bg-gc-accent text-gc-on-accent shadow-sm"
+                    : "text-gc-muted hover:text-gc-ink"
+                }`}
+              >
+                <Calculator size={13} />
+                <span>Simulasi Harga</span>
+              </button>
+            </div>
+
+            {pageView === "katalog" && (
+              <button
+                onClick={() => setShowAddForm(prev => !prev)}
+                className="bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold flex items-center gap-2 rounded-lg text-xs h-9 sm:h-10 px-3.5 sm:px-4 shadow-sm transition active:scale-95"
+              >
+                <Plus size={15} />
+                <span>{showAddForm ? "Tutup Form" : "Tambah Paket"}</span>
+              </button>
+            )}
           </div>
         </div>
 
+        {pageView === "simulasi" ? (
+          <PricingDecisionHelper
+            defaultHourlyRate={defaultHourlyRate}
+            defaultPcCount={defaultPcCount}
+            pcs={db.pcs || []}
+          />
+        ) : (
+        <>
         {/* Telemetry Stats Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-3.5 rounded-xl bg-gc-panel border border-gc-line flex flex-col justify-between shadow-sm">
@@ -911,6 +972,8 @@ export default function PaketBillingPage() {
             Tidak ada paket yang sesuai dengan filter atau kata kunci
           </div>
         )}
+        </>
+        )}
       </div>
 
       {/* Edit Modal (Lengkap dengan Tipe, Jadwal & Hari) */}
@@ -1118,5 +1181,13 @@ export default function PaketBillingPage() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+export default function PaketBillingPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[100dvh] bg-gc-bg" />}>
+      <PaketBillingContent />
+    </Suspense>
   );
 }

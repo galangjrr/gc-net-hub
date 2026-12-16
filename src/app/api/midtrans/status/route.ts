@@ -7,23 +7,13 @@
 
 import { NextResponse } from "next/server";
 import { parseOrderId, syncOrderPayment } from "@/lib/midtrans";
-
-// shortcut: per-instance memory, so each serverless instance counts on its own. Move to a table if abused.
-const hits = new Map<string, { count: number; resetAt: number }>();
-function allow(ip: string): boolean {
-  const now = Date.now();
-  const rec = hits.get(ip);
-  if (!rec || rec.resetAt <= now) {
-    hits.set(ip, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  rec.count += 1;
-  return rec.count <= 30;
-}
+import { getClientIp, allowRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
-  if (!allow(ip)) return NextResponse.json({ error: "Terlalu sering cek status. Tunggu sebentar." }, { status: 429 });
+  const ip = getClientIp(req);
+  if (!(await allowRateLimit("midtrans-status", ip, 30, 60_000))) {
+    return NextResponse.json({ error: "Terlalu sering cek status. Tunggu sebentar." }, { status: 429 });
+  }
   try {
     const { order_id } = await req.json().catch(() => ({}));
     if (!parseOrderId(order_id)) return NextResponse.json({ error: "Order tidak valid." }, { status: 400 });

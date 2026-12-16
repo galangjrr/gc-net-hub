@@ -4,9 +4,10 @@ import Link from "next/link";
 import Script from "next/script";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { rupiah, onlinePrice, type PayChannel } from "@/lib/paket";
+import { onlinePrice, type PayChannel } from "@/lib/paket";
 import { Download, Check, CheckCircle2, ChevronLeft, Copy, Gamepad2, HelpCircle, Hourglass, Loader2, Mail, RotateCw, Smartphone, Wallet } from "lucide-react";
 import GcIcon from "@/components/gc-icon";
+import { isValidBookingId } from "@/lib/booking-id";
 
 type BookingView = {
   id: string;
@@ -67,18 +68,18 @@ const RECENT_KEY = "gc-recent-bookings";
 const RECENT_META_KEY = "gc-recent-bookings-v2";
 
 function rememberBookingCode(code: string, pcName?: string, paketName?: string) {
-  if (!/^GC\d{4}$/.test(code)) return;
+  if (!isValidBookingId(code)) return;
   try {
     const raw = localStorage.getItem(RECENT_KEY);
     const prev: string[] = raw ? JSON.parse(raw) : [];
-    const next = [code, ...prev.filter((c) => c !== code && /^GC\d{4}$/.test(c))].slice(0, 5);
+    const next = [code, ...prev.filter((c) => c !== code && isValidBookingId(c))].slice(0, 5);
     localStorage.setItem(RECENT_KEY, JSON.stringify(next));
 
     const rawMeta = localStorage.getItem(RECENT_META_KEY);
     const prevMeta: { code: string; pcName?: string; paketName?: string }[] = rawMeta ? JSON.parse(rawMeta) : [];
     const nextMeta = [
       { code, pcName, paketName },
-      ...prevMeta.filter((m) => m && m.code !== code && /^GC\d{4}$/.test(m.code)),
+      ...prevMeta.filter((m) => m && m.code !== code && isValidBookingId(m.code)),
     ].slice(0, 5);
     localStorage.setItem(RECENT_META_KEY, JSON.stringify(nextMeta));
   } catch { /* ignore private mode */ }
@@ -137,15 +138,25 @@ function scheduleLabel(b: BookingView): string | null {
   return wibTime(iso);
 }
 
+function formatRp(n: number): string {
+  return `Rp ${n.toLocaleString("id-ID")}`;
+}
+
 export function StatusSkeleton() {
   return (
     <div className="min-h-[100dvh] bg-gc-bg">
-      <div className="max-w-lg mx-auto px-4 py-10 animate-pulse" aria-busy="true" aria-label="Memuat status booking">
-        <div className="h-4 w-28 bg-gc-soft rounded mx-auto" />
-        <div className="h-10 w-44 bg-gc-soft rounded mx-auto mt-3" />
-        <div className="h-40 rounded-xl bg-gc-panel border border-gc-line mt-8" />
-        <div className="h-14 rounded-xl bg-gc-panel border border-gc-line mt-4" />
-        <div className="h-14 rounded-xl bg-gc-panel border border-gc-line mt-2" />
+      <div className="max-w-3xl lg:max-w-[1100px] mx-auto px-4 sm:px-6 pt-5 sm:pt-8 lg:pt-10 pb-14 animate-pulse" aria-busy="true" aria-label="Memuat status booking">
+        <div className="flex items-center justify-between mb-6">
+          <div className="h-5 w-28 bg-gc-soft rounded" />
+          <div className="h-5 w-24 bg-gc-soft rounded" />
+        </div>
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_420px] lg:gap-8 lg:items-start">
+          <div className="space-y-4">
+            <div className="h-24 rounded-2xl bg-gc-panel border border-gc-line" />
+            <div className="h-56 rounded-2xl bg-gc-panel border border-gc-line" />
+          </div>
+          <div className="mt-5 lg:mt-0 h-80 rounded-2xl bg-gc-panel border border-gc-line" />
+        </div>
       </div>
     </div>
   );
@@ -494,18 +505,19 @@ export default function BookingStatus() {
   const totalPaid = booking.paid_amount ?? booking.price;
   const serviceFee = !unpaid ? Math.max(0, totalPaid - booking.price) : 0;
   const isKasirPrimary = unpaid && !expired && booking.payment_method === "kasir" && !cameFromPayNow.current;
+  const showPaymentAside = unpaid && !expired;
 
   const renderOnlinePaymentBox = () => {
     if (!ONLINE_ENABLED) return null;
 
     if (!useCoreApi) {
       return (
-        <div className="rounded-xl border border-gc-line bg-gc-panel p-5">
+        <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 shadow-xs">
           <Script src={SNAP_SRC} data-client-key={CLIENT_KEY} strategy="afterInteractive" onReady={() => setSnapReady(true)} />
-          <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center justify-between gap-2 mb-3.5">
             <div className="flex items-center gap-2">
               <GcIcon src="/gcnet/icons/action/act-qris.svg" size={17} className="text-gc-accent" />
-              <h2 className="text-sm font-bold text-gc-ink">Bayar Online</h2>
+              <h2 className="text-sm font-extrabold text-gc-ink">Bayar Online</h2>
             </div>
             <span className="text-[11px] font-bold text-gc-prepay bg-gc-prepay-fill border border-gc-prepay/30 px-2 py-0.5 rounded-md">Otomatis lunas</span>
           </div>
@@ -519,7 +531,7 @@ export default function BookingStatus() {
                   key={m.key}
                   onClick={() => startSnap(m.key)}
                   disabled={!snapReady || snapOpening !== null}
-                  className={`w-full flex items-center gap-3 p-3.5 rounded-xl border transition text-left disabled:opacity-50 ${snapOrder?.channel === m.key ? "border-gc-accent bg-gc-accent/10 ring-1 ring-gc-accent" : "border-gc-line bg-gc-bg hover:border-gc-line-focus hover:bg-gc-soft"}`}
+                  className={`w-full flex items-center gap-3 p-3.5 rounded-xl border transition text-left disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gc-marka ${snapOrder?.channel === m.key ? "border-gc-accent bg-gc-accent/[0.08] ring-1 ring-gc-accent" : "border-gc-line bg-gc-bg hover:border-gc-accent/50 hover:bg-gc-soft"}`}
                 >
                   <span className="w-10 h-10 rounded-lg bg-gc-accent/10 border border-gc-accent/25 flex items-center justify-center shrink-0 text-gc-accent">
                     {snapOpening === m.key || !snapReady ? (
@@ -535,8 +547,8 @@ export default function BookingStatus() {
                     <span className="block text-xs text-gc-muted">{m.hint}</span>
                   </span>
                   <span className="ml-auto text-right shrink-0">
-                    <span className="block font-mono text-sm font-extrabold tabular-nums text-gc-ink">{rupiah(channelTotal)}</span>
-                    {fee > 0 && <span className="block font-mono tabular-nums text-[11px] text-gc-muted">+{rupiah(fee)} biaya</span>}
+                    <span className="block font-mono text-sm font-extrabold tabular-nums text-gc-ink">{formatRp(channelTotal)}</span>
+                    {fee > 0 && <span className="block font-mono tabular-nums text-[11px] text-gc-muted">+{formatRp(fee)} biaya</span>}
                   </span>
                 </button>
               );
@@ -583,7 +595,7 @@ export default function BookingStatus() {
             <p className="mt-4 pt-3.5 border-t border-gc-line text-xs text-gc-muted flex gap-2">
               <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={15} className="shrink-0 text-gc-postpay mt-0.5" />
               <span>
-                Atau bayar tunai <span className="font-mono font-bold tabular-nums text-gc-ink">{rupiah(booking.price)}</span> di meja kasir dengan menunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>.
+                Atau bayar tunai <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(booking.price)}</span> di meja kasir dengan menunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>.
               </span>
             </p>
           )}
@@ -592,10 +604,10 @@ export default function BookingStatus() {
     }
 
     return (
-      <div className="rounded-xl border border-gc-line bg-gc-panel p-5">
+      <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 shadow-xs">
         {!charge ? (
           charging === "qris" && (cameFromPayNow.current || booking.payment_method === "online") ? (
-            <div className="py-10 flex flex-col items-center justify-center gap-3 text-center">
+            <div className="py-12 flex flex-col items-center justify-center gap-3 text-center">
               <Loader2 size={24} className="animate-spin text-gc-accent" />
               <div>
                 <p className="text-sm font-bold text-gc-ink">Menyiapkan kode QRIS...</p>
@@ -604,10 +616,10 @@ export default function BookingStatus() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center justify-between gap-2 mb-3.5">
                 <div className="flex items-center gap-2">
                   <GcIcon src="/gcnet/icons/action/act-qris.svg" size={17} className="text-gc-accent" />
-                  <h2 className="text-sm font-bold text-gc-ink">Bayar Online</h2>
+                  <h2 className="text-sm font-extrabold text-gc-ink">Bayar Online</h2>
                 </div>
                 <span className="text-[11px] font-bold text-gc-prepay bg-gc-prepay-fill border border-gc-prepay/30 px-2 py-0.5 rounded-md">Otomatis lunas</span>
               </div>
@@ -620,7 +632,7 @@ export default function BookingStatus() {
                       key={m.key}
                       onClick={() => startCharge(m.key)}
                       disabled={charging !== null}
-                      className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-gc-line bg-gc-bg hover:border-gc-line-focus hover:bg-gc-soft transition text-left disabled:opacity-50"
+                      className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-gc-line bg-gc-bg hover:border-gc-accent/50 hover:bg-gc-soft transition text-left disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gc-marka"
                     >
                       <span className="w-10 h-10 rounded-lg bg-gc-accent/10 border border-gc-accent/25 flex items-center justify-center shrink-0 text-gc-accent">
                         {charging === m.key ? (
@@ -636,8 +648,8 @@ export default function BookingStatus() {
                         <span className="block text-xs text-gc-muted">{m.hint}</span>
                       </span>
                       <span className="ml-auto text-right shrink-0">
-                        <span className="block font-mono text-sm font-extrabold tabular-nums text-gc-ink">{rupiah(channelTotal)}</span>
-                        {fee > 0 && <span className="block font-mono tabular-nums text-[11px] text-gc-muted">+{rupiah(fee)} biaya</span>}
+                        <span className="block font-mono text-sm font-extrabold tabular-nums text-gc-ink">{formatRp(channelTotal)}</span>
+                        {fee > 0 && <span className="block font-mono tabular-nums text-[11px] text-gc-muted">+{formatRp(fee)} biaya</span>}
                       </span>
                     </button>
                   );
@@ -684,15 +696,15 @@ export default function BookingStatus() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={charge.qrImageUrl} alt={`QR ${charge.method}`} width={208} height={208} className="w-48 h-48 sm:w-52 sm:h-52" />
                   </div>
-                  <p className="mt-3 font-mono text-base font-extrabold tabular-nums text-gc-ink">
-                    {rupiah(onlinePrice(booking.price, charge.method))}
+                  <p className="mt-3 font-mono text-lg font-extrabold tabular-nums text-gc-ink">
+                    {formatRp(onlinePrice(booking.price, charge.method))}
                   </p>
                 </div>
                 {charge.qrDownloadUrl && (
                   <a
                     href={charge.qrDownloadUrl}
                     download={`QRIS-GCNet-${booking.id}.png`}
-                    className="mt-4 min-h-[44px] w-full rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center justify-center gap-2 transition active:scale-[0.98]"
+                    className="mt-4 min-h-[46px] w-full rounded-xl bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center justify-center gap-2 transition active:scale-[0.985]"
                   >
                     <Download size={16} /> Unduh Kartu QRIS
                   </a>
@@ -708,7 +720,7 @@ export default function BookingStatus() {
             {charge.deeplinkUrl && (
               <a
                 href={charge.deeplinkUrl}
-                className="mt-3 min-h-[44px] w-full rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center justify-center gap-2 transition active:scale-[0.98]"
+                className="mt-3 min-h-[46px] w-full rounded-xl bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center justify-center gap-2 transition active:scale-[0.985]"
               >
                 <Smartphone size={16} /> Buka aplikasi GoPay
               </a>
@@ -776,7 +788,7 @@ export default function BookingStatus() {
           <p className="mt-4 pt-3.5 border-t border-gc-line text-xs text-gc-muted flex gap-2">
             <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={15} className="shrink-0 text-gc-postpay mt-0.5" />
             <span>
-              Atau bayar tunai <span className="font-mono font-bold tabular-nums text-gc-ink">{rupiah(booking.price)}</span> di meja kasir dengan menunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>.
+              Atau bayar tunai <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(booking.price)}</span> di meja kasir dengan menunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>.
             </span>
           </p>
         )}
@@ -786,266 +798,351 @@ export default function BookingStatus() {
 
   return (
     <div className="min-h-[100dvh] bg-gc-bg text-gc-ink">
-      <div className="max-w-lg mx-auto px-4 py-6 sm:py-10">
+      <div className={`${showPaymentAside ? "max-w-3xl lg:max-w-[1100px]" : "max-w-2xl"} mx-auto px-4 sm:px-6 pt-5 sm:pt-8 lg:pt-10 pb-14`}>
         {/* Top bar */}
-        <div className="flex items-center justify-between gap-2 mb-6">
+        <header className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <Link
             href="/bayar"
-            className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-bold text-gc-muted hover:text-gc-ink hover:bg-gc-soft transition rounded-lg px-2.5 py-2 -ml-2.5"
+            className="min-h-[40px] inline-flex items-center gap-1.5 text-sm font-semibold text-gc-muted hover:text-gc-ink hover:bg-gc-soft transition rounded-lg px-2.5 py-2 -ml-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gc-marka"
           >
-            <ChevronLeft size={15} /> Cek kode lain
+            <ChevronLeft size={16} /> Cek kode lain
           </Link>
-          {isDebugMode && (
-            <span className="inline-flex items-center px-2.5 py-1 rounded-md border border-gc-postpay/35 bg-gc-postpay-fill text-[11px] font-bold uppercase tracking-wider text-gc-postpay">
-              Mode Sandbox
-            </span>
-          )}
-        </div>
-
-        {/* Booking code */}
-        <div className="text-center">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-gc-muted">Kode booking</p>
-          <button
-            onClick={copyCode}
-            className="mt-1 inline-flex items-center gap-2 font-mono text-4xl font-extrabold tracking-wider tabular-nums text-gc-ink hover:text-gc-accent transition rounded-lg px-3 py-1.5"
-            aria-label={`Salin kode booking ${id}`}
-          >
-            {id} {copied ? <Check size={18} className="text-gc-prepay" /> : <Copy size={16} className="text-gc-muted" />}
-          </button>
-          {copied && <p className="text-xs text-gc-prepay font-semibold mt-1">Kode disalin ke clipboard</p>}
-          {copyError && <p className="text-xs text-gc-muted mt-1">Gagal salin otomatis. Tahan kode di atas untuk menyalin manual.</p>}
-        </div>
-
-        {/* Status & Official Receipt Card */}
-        <div className="mt-6 rounded-xl border border-gc-line bg-gc-panel p-5" aria-live="polite">
-          {booking.status === "active" ? (
-            <StatusLine icon={<Gamepad2 size={18} />} tone="green" title={`Lagi main di ${booking.pc_name}`} sub="Selamat main, GG." />
-          ) : !unpaid ? (
-            <StatusLine
-              icon={<CheckCircle2 size={18} />}
-              tone="green"
-              title="Pembayaran Lunas"
-              sub={sched
-                ? `Jadwal main jam ${sched} di ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat datang.`
-                : booking.queue_position
-                  ? `Antrean ke-${booking.queue_position} di ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat giliran tiba.`
-                  : `Masuk antrean ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat datang.`}
-            />
-          ) : expired ? (
-            <div className="space-y-4">
-              <StatusLine icon={<GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={18} />} tone="red" title="Waktu bayar habis" sub="Booking ini hangus karena melewati batas waktu." />
-              <Link
-                href="/booking"
-                className="min-h-[44px] w-full rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center justify-center transition active:scale-[0.98]"
-              >
-                Booking Ulang
-              </Link>
-            </div>
-          ) : (
-            <StatusLine
-              icon={<Hourglass size={18} />}
-              tone="amber"
-              title={`Menunggu bayar, sisa ${clock(msLeft)}`}
-              sub={isKasirPrimary ? "Datang ke meja kasir untuk konfirmasi tunai dan masuk antrean" : "Nomor antrean keluar otomatis setelah lunas"}
-              monoTitle
-            />
-          )}
-
-          <dl className="mt-4 pt-4 border-t border-gc-line grid grid-cols-2 gap-y-2.5 text-sm">
-            <dt className="text-gc-muted">Nickname</dt>
-            <dd className="text-right font-bold text-gc-ink truncate">{booking.player_name}</dd>
-
-            <dt className="text-gc-muted">Unit PC</dt>
-            <dd className="text-right font-bold text-gc-ink">{booking.pc_name}</dd>
-
-            <dt className="text-gc-muted">Paket</dt>
-            <dd className="text-right font-bold text-gc-ink truncate">{booking.paket_name}</dd>
-
-            {sched && (
-              <>
-                <dt className="text-gc-muted">Jadwal Main</dt>
-                <dd className="text-right font-mono font-bold tabular-nums text-gc-ink">{sched}</dd>
-              </>
+          <div className="flex items-center gap-2">
+            {isDebugMode && (
+              <span className="inline-flex items-center px-2.5 py-1 rounded-md border border-gc-postpay/35 bg-gc-postpay-fill text-[11px] font-bold uppercase tracking-wider text-gc-postpay">
+                Mode Sandbox
+              </span>
             )}
+            <Link
+              href="/booking"
+              className="min-h-[38px] px-3 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-soft text-xs font-bold text-gc-ink inline-flex items-center transition"
+            >
+              Booking lagi
+            </Link>
+          </div>
+        </header>
 
-            {!unpaid && (
-              <>
-                <dt className="text-gc-muted">Metode Bayar</dt>
-                <dd className="text-right font-bold text-gc-ink">
-                  {booking.payment_method === "online" ? "Online (QRIS / E-Wallet)" : "Tunai di Kasir"}
-                </dd>
+        <div className={showPaymentAside ? "lg:grid lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_420px] lg:gap-8 lg:items-start" : ""}>
+          {/* Left / Main column: Booking Code + Status & Receipt Details + Cancel */}
+          <main className="min-w-0 space-y-5">
+            {/* Booking code banner */}
+            <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="text-center sm:text-left">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-gc-muted">Kode Booking</p>
+                <button
+                  onClick={copyCode}
+                  className="mt-1 inline-flex items-center gap-2.5 font-mono text-3xl sm:text-4xl font-extrabold tracking-wider tabular-nums text-gc-ink hover:text-gc-accent transition rounded-lg py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gc-marka"
+                  aria-label={`Salin kode booking ${id}`}
+                >
+                  <span>{id}</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gc-line bg-gc-bg text-xs font-sans font-bold tracking-normal text-gc-muted">
+                    {copied ? (
+                      <>
+                        <Check size={13} className="text-gc-prepay" />
+                        <span className="text-gc-prepay">Disalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={13} />
+                        <span>Salin</span>
+                      </>
+                    )}
+                  </span>
+                </button>
+                {copyError && <p className="text-xs text-gc-muted mt-1">Gagal salin otomatis. Tahan kode di atas untuk menyalin manual.</p>}
+              </div>
 
-                {booking.paid_at && (
-                  <>
-                    <dt className="text-gc-muted">Waktu Lunas</dt>
-                    <dd className="text-right font-mono font-semibold tabular-nums text-gc-ink text-xs self-center">
-                      {wibDateTime(booking.paid_at)}
-                    </dd>
-                  </>
-                )}
-
-                {serviceFee > 0 && (
-                  <>
-                    <dt className="text-gc-muted">Harga Paket</dt>
-                    <dd className="text-right font-mono font-semibold tabular-nums text-gc-ink">
-                      {rupiah(booking.price)}
-                    </dd>
-                    <dt className="text-gc-muted">Biaya Layanan</dt>
-                    <dd className="text-right font-mono font-semibold tabular-nums text-gc-muted">
-                      +{rupiah(serviceFee)}
-                    </dd>
-                  </>
-                )}
-              </>
-            )}
-
-            <dt className="text-gc-ink font-bold pt-2 border-t border-gc-line">
-              {unpaid ? "Harga Paket" : "Total Dibayar"}
-            </dt>
-            <dd className="text-right font-mono text-base font-extrabold tabular-nums text-gc-accent pt-2 border-t border-gc-line">
-              {rupiah(totalPaid)}
-            </dd>
-          </dl>
-
-          {/* Official Receipt Download & Email Confirmation for Paid Bookings */}
-          {!unpaid && (
-            <div className="mt-5 pt-4 border-t border-gc-line space-y-3">
-              <a
-                href={`/api/bookings/${booking.id}/receipt`}
-                download={`Bukti-Bayar-GCNet-${booking.id}.png`}
-                className="min-h-[44px] w-full rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center justify-center gap-2 transition active:scale-[0.98]"
-              >
-                <Download size={16} /> Simpan Bukti Bayar
-              </a>
-
-              {booking.invoice_sent && (
-                <p className="text-xs text-gc-muted flex items-center justify-center gap-1.5 text-center">
-                  <Mail size={13} className="text-gc-prepay shrink-0" />
-                  <span>Salinan invoice sudah dikirim ke email lu.</span>
-                </p>
+              {unpaid && !expired && (
+                <div className="text-center sm:text-right border-t sm:border-t-0 pt-3 sm:pt-0 border-gc-line">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-gc-muted">Batas Bayar</p>
+                  <p className="font-mono text-xl font-extrabold tabular-nums text-gc-postpay mt-0.5">
+                    {clock(msLeft)}
+                  </p>
+                </div>
               )}
             </div>
+
+            {/* Status & Official Receipt Card */}
+            <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 sm:p-6 shadow-xs" aria-live="polite">
+              {booking.status === "active" ? (
+                <StatusLine icon={<Gamepad2 size={18} />} tone="green" title={`Lagi main di ${booking.pc_name}`} sub="Selamat main, GG." />
+              ) : !unpaid ? (
+                <StatusLine
+                  icon={<CheckCircle2 size={18} />}
+                  tone="green"
+                  title="Pembayaran Lunas"
+                  sub={sched
+                    ? `Jadwal main jam ${sched} di ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat datang.`
+                    : booking.queue_position
+                      ? `Antrean ke-${booking.queue_position} di ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat giliran tiba.`
+                      : `Masuk antrean ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat datang.`}
+                />
+              ) : expired ? (
+                <div className="space-y-4">
+                  <StatusLine icon={<GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={18} />} tone="red" title="Waktu bayar habis" sub="Booking ini hangus karena melewati batas waktu." />
+                  <Link
+                    href="/booking"
+                    className="min-h-[46px] w-full rounded-xl bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center justify-center transition active:scale-[0.985]"
+                  >
+                    Booking Ulang
+                  </Link>
+                </div>
+              ) : (
+                <StatusLine
+                  icon={<Hourglass size={18} />}
+                  tone="amber"
+                  title={`Menunggu bayar, sisa ${clock(msLeft)}`}
+                  sub={isKasirPrimary ? "Datang ke meja kasir untuk konfirmasi tunai dan masuk antrean" : "Scan QRIS di samping atau bawah, antrean keluar otomatis setelah lunas"}
+                  monoTitle
+                />
+              )}
+
+              <dl className="mt-5 pt-4 border-t border-gc-line grid grid-cols-2 gap-y-3 text-sm">
+                <dt className="text-gc-muted">Nickname</dt>
+                <dd className="text-right font-bold text-gc-ink truncate">{booking.player_name}</dd>
+
+                <dt className="text-gc-muted">Unit PC</dt>
+                <dd className="text-right font-bold text-gc-ink">{booking.pc_name}</dd>
+
+                <dt className="text-gc-muted">Paket</dt>
+                <dd className="text-right font-bold text-gc-ink truncate">{booking.paket_name}</dd>
+
+                {sched && (
+                  <>
+                    <dt className="text-gc-muted">Jadwal Main</dt>
+                    <dd className="text-right font-mono font-bold tabular-nums text-gc-ink">{sched}</dd>
+                  </>
+                )}
+
+                {!unpaid && (
+                  <>
+                    <dt className="text-gc-muted">Metode Bayar</dt>
+                    <dd className="text-right font-bold text-gc-ink">
+                      {booking.payment_method === "online" ? "Online (QRIS / E-Wallet)" : "Tunai di Kasir"}
+                    </dd>
+
+                    {booking.paid_at && (
+                      <>
+                        <dt className="text-gc-muted">Waktu Lunas</dt>
+                        <dd className="text-right font-mono font-semibold tabular-nums text-gc-ink text-xs self-center">
+                          {wibDateTime(booking.paid_at)}
+                        </dd>
+                      </>
+                    )}
+
+                    {serviceFee > 0 && (
+                      <>
+                        <dt className="text-gc-muted">Harga Paket</dt>
+                        <dd className="text-right font-mono font-semibold tabular-nums text-gc-ink">
+                          {formatRp(booking.price)}
+                        </dd>
+                        <dt className="text-gc-muted">Biaya Layanan</dt>
+                        <dd className="text-right font-mono font-semibold tabular-nums text-gc-muted">
+                          +{formatRp(serviceFee)}
+                        </dd>
+                      </>
+                    )}
+                  </>
+                )}
+
+                <dt className="text-gc-ink font-bold pt-3 border-t border-gc-line">
+                  {unpaid ? "Harga Paket" : "Total Dibayar"}
+                </dt>
+                <dd className="text-right font-mono text-lg font-extrabold tabular-nums text-gc-accent pt-3 border-t border-gc-line">
+                  {formatRp(totalPaid)}
+                </dd>
+              </dl>
+
+              {/* Official Receipt Download & Email Confirmation for Paid Bookings */}
+              {!unpaid && (
+                <div className="mt-5 pt-4 border-t border-gc-line space-y-3">
+                  <a
+                    href={`/api/bookings/${booking.id}/receipt`}
+                    download={`Bukti-Bayar-GCNet-${booking.id}.png`}
+                    className="min-h-[46px] w-full rounded-xl bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center justify-center gap-2 transition active:scale-[0.985]"
+                  >
+                    <Download size={16} /> Simpan Bukti Bayar
+                  </a>
+
+                  {booking.invoice_sent && (
+                    <p className="text-xs text-gc-muted flex items-center justify-center gap-1.5 text-center">
+                      <Mail size={13} className="text-gc-prepay shrink-0" />
+                      <span>Salinan invoice sudah dikirim ke email lu.</span>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {notice && (
+              <p role="alert" className="rounded-xl border border-gc-postpay/35 bg-gc-postpay-fill p-3.5 text-sm font-semibold text-gc-postpay">
+                {notice}
+              </p>
+            )}
+
+            {/* Inline Cancel for Unpaid Pending Booking (shown below details on desktop, after payment on mobile via order) */}
+            {unpaid && !expired && booking.status === "pending" && (
+              <div className="hidden lg:block">
+                {!confirmCancel ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCancel(true)}
+                    className="min-h-[44px] w-full rounded-xl border border-gc-line bg-gc-panel hover:bg-gc-red-soft hover:border-gc-red/35 hover:text-gc-red text-xs font-bold text-gc-muted transition"
+                  >
+                    Salah pilih PC atau paket? Batalkan booking ini
+                  </button>
+                ) : (
+                  <div className="rounded-xl border border-gc-red/35 bg-gc-red-soft p-4 space-y-3" role="alert">
+                    <p className="text-xs font-bold text-gc-red">
+                      Yakin batalkan booking <span className="font-mono">{booking.id}</span>? Slot PC akan langsung dilepas dan lu bisa booking ulang.
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={cancelling}
+                        onClick={cancelBooking}
+                        className="min-h-[40px] flex-1 rounded-lg bg-gc-red text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-90 disabled:opacity-50 transition"
+                      >
+                        {cancelling && <Loader2 size={13} className="animate-spin" />}
+                        {cancelling ? "Membatalkan..." : "Ya, Batalkan"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={cancelling}
+                        onClick={() => setConfirmCancel(false)}
+                        className="min-h-[40px] px-4 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-soft text-xs font-bold text-gc-ink transition"
+                      >
+                        Tidak
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+
+          {/* Right column: Payment Action Panel (QRIS / GoPay / Kasir) */}
+          {showPaymentAside && (
+            <aside className="mt-5 lg:mt-0 lg:sticky lg:top-8 space-y-4">
+              {/* Debug-only Sandbox Switcher (?debug=1) */}
+              {ONLINE_ENABLED && isDebugMode && (
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-gc-postpay/35 bg-gc-postpay-fill">
+                  <span className="text-xs font-bold text-gc-postpay">Mode Uji Sandbox</span>
+                  <div className="inline-flex rounded-lg bg-gc-panel p-0.5 border border-gc-line">
+                    <button
+                      type="button"
+                      onClick={() => { setUseCoreApi(true); setNotice(null); }}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${useCoreApi ? "bg-gc-accent text-gc-on-accent" : "text-gc-muted hover:text-gc-ink"}`}
+                    >
+                      Core API
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setUseCoreApi(false); setCharge(null); setNotice(null); }}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${!useCoreApi ? "bg-gc-accent text-gc-on-accent" : "text-gc-muted hover:text-gc-ink"}`}
+                    >
+                      Snap Popup
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Primary Kasir Card when player chose "Bayar di Kasir" */}
+              {isKasirPrimary && (
+                <div className="space-y-3">
+                  <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={18} className="text-gc-postpay" />
+                        <h2 className="text-sm font-extrabold text-gc-ink">Bayar Tunai di Kasir</h2>
+                      </div>
+                      <span className="text-[11px] font-bold text-gc-postpay bg-gc-postpay-fill border border-gc-postpay/30 px-2 py-0.5 rounded-md">
+                        Tanpa biaya admin
+                      </span>
+                    </div>
+                    <p className="text-sm text-gc-muted leading-relaxed">
+                      Datang ke meja operator kasir, sebutkan kode <strong className="font-mono text-gc-ink">{booking.id}</strong>, lalu bayar tunai{" "}
+                      <strong className="font-mono tabular-nums text-gc-ink">{formatRp(booking.price)}</strong> sebelum waktu habis untuk masuk antrean.
+                    </p>
+                  </div>
+
+                  {ONLINE_ENABLED && (
+                    <div className="rounded-2xl border border-gc-line bg-gc-panel/70 overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setShowOnlineForKasir((v) => !v)}
+                        aria-expanded={showOnlineForKasir}
+                        className="w-full min-h-[44px] px-4 py-3 text-xs font-bold text-gc-accent hover:bg-gc-soft flex items-center justify-between transition"
+                      >
+                        <span>Mau ganti bayar online biar langsung dapat antrean?</span>
+                        <span className="text-gc-muted">{showOnlineForKasir ? "Tutup" : "Buka"}</span>
+                      </button>
+                      {showOnlineForKasir && <div className="p-3 pt-0">{renderOnlinePaymentBox()}</div>}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Online Payment Panel when player chose online */}
+              {!isKasirPrimary && ONLINE_ENABLED && renderOnlinePaymentBox()}
+
+              {!ONLINE_ENABLED && !isKasirPrimary && (
+                <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 text-sm text-gc-muted flex gap-2.5 shadow-xs">
+                  <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={16} className="shrink-0 text-gc-postpay mt-0.5" />
+                  <span>
+                    Datang ke operator kasir, tunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>, dan bayar tunai untuk dapat nomor antrean.
+                  </span>
+                </div>
+              )}
+
+              {/* Mobile & tablet cancel button placed neatly after payment box */}
+              {booking.status === "pending" && (
+                <div className="lg:hidden">
+                  {!confirmCancel ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmCancel(true)}
+                      className="min-h-[44px] w-full rounded-xl border border-gc-line bg-gc-panel hover:bg-gc-red-soft hover:border-gc-red/35 hover:text-gc-red text-xs font-bold text-gc-muted transition"
+                    >
+                      Salah pilih PC atau paket? Batalkan booking ini
+                    </button>
+                  ) : (
+                    <div className="rounded-xl border border-gc-red/35 bg-gc-red-soft p-4 space-y-3" role="alert">
+                      <p className="text-xs font-bold text-gc-red">
+                        Yakin batalkan booking <span className="font-mono">{booking.id}</span>? Slot PC akan langsung dilepas dan lu bisa booking ulang.
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={cancelling}
+                          onClick={cancelBooking}
+                          className="min-h-[40px] flex-1 rounded-lg bg-gc-red text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-90 disabled:opacity-50 transition"
+                        >
+                          {cancelling && <Loader2 size={13} className="animate-spin" />}
+                          {cancelling ? "Membatalkan..." : "Ya, Batalkan"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={cancelling}
+                          onClick={() => setConfirmCancel(false)}
+                          className="min-h-[40px] px-4 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-soft text-xs font-bold text-gc-ink transition"
+                        >
+                          Tidak
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </aside>
           )}
         </div>
 
-        {/* Debug-only Sandbox Switcher (?debug=1) */}
-        {unpaid && !expired && ONLINE_ENABLED && isDebugMode && (
-          <div className="mt-5 flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-gc-postpay/35 bg-gc-postpay-fill">
-            <span className="text-xs font-bold text-gc-postpay">Mode Uji Sandbox</span>
-            <div className="inline-flex rounded-lg bg-gc-panel p-0.5 border border-gc-line">
-              <button
-                type="button"
-                onClick={() => { setUseCoreApi(true); setNotice(null); }}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${useCoreApi ? "bg-gc-accent text-gc-on-accent" : "text-gc-muted hover:text-gc-ink"}`}
-              >
-                Core API
-              </button>
-              <button
-                type="button"
-                onClick={() => { setUseCoreApi(false); setCharge(null); setNotice(null); }}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${!useCoreApi ? "bg-gc-accent text-gc-on-accent" : "text-gc-muted hover:text-gc-ink"}`}
-              >
-                Snap Popup
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Primary Kasir Card when player chose "Bayar di Kasir" */}
-        {isKasirPrimary && (
-          <div className="mt-5 space-y-3">
-            <div className="rounded-xl border border-gc-line bg-gc-panel p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={18} className="text-gc-postpay" />
-                  <h2 className="text-sm font-bold text-gc-ink">Bayar Tunai di Kasir</h2>
-                </div>
-                <span className="text-[11px] font-bold text-gc-postpay bg-gc-postpay-fill border border-gc-postpay/30 px-2 py-0.5 rounded-md">
-                  Tanpa biaya admin
-                </span>
-              </div>
-              <p className="text-sm text-gc-muted leading-relaxed">
-                Datang ke meja operator kasir, sebutkan kode <strong className="font-mono text-gc-ink">{booking.id}</strong>, lalu bayar tunai{" "}
-                <strong className="font-mono tabular-nums text-gc-ink">{rupiah(booking.price)}</strong> sebelum waktu habis untuk masuk antrean.
-              </p>
-            </div>
-
-            {ONLINE_ENABLED && (
-              <div className="rounded-xl border border-gc-line bg-gc-panel/60 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setShowOnlineForKasir((v) => !v)}
-                  aria-expanded={showOnlineForKasir}
-                  className="w-full min-h-[44px] px-4 py-3 text-xs font-bold text-gc-accent hover:bg-gc-soft flex items-center justify-between transition"
-                >
-                  <span>Mau ganti bayar online biar langsung dapat antrean?</span>
-                  <span className="text-gc-muted">{showOnlineForKasir ? "Tutup" : "Buka"}</span>
-                </button>
-                {showOnlineForKasir && <div className="p-3 pt-0">{renderOnlinePaymentBox()}</div>}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Online Payment Panel when player chose online */}
-        {unpaid && !expired && !isKasirPrimary && ONLINE_ENABLED && (
-          <div className="mt-5">{renderOnlinePaymentBox()}</div>
-        )}
-
-        {unpaid && !expired && !ONLINE_ENABLED && !isKasirPrimary && (
-          <p className="mt-4 rounded-xl border border-gc-line bg-gc-panel p-3.5 text-xs text-gc-muted flex gap-2">
-            <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={15} className="shrink-0 text-gc-postpay mt-0.5" />
-            <span>Datang ke operator kasir, tunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>, dan bayar tunai untuk dapat nomor antrean.</span>
-          </p>
-        )}
-
-        {notice && <p role="alert" className="mt-4 rounded-lg border border-gc-postpay/35 bg-gc-postpay-fill p-3 text-sm font-semibold text-gc-postpay">{notice}</p>}
-
-        {/* Inline Cancel for Unpaid Pending Booking */}
-        {unpaid && !expired && booking.status === "pending" && (
-          <div className="mt-5">
-            {!confirmCancel ? (
-              <button
-                type="button"
-                onClick={() => setConfirmCancel(true)}
-                className="min-h-[44px] w-full rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-red-soft hover:border-gc-red/35 hover:text-gc-red text-xs font-bold text-gc-muted transition"
-              >
-                Salah pilih PC atau paket? Batalkan booking ini
-              </button>
-            ) : (
-              <div className="rounded-xl border border-gc-red/35 bg-gc-red-soft p-4 space-y-3" role="alert">
-                <p className="text-xs font-bold text-gc-red">
-                  Yakin batalkan booking <span className="font-mono">{booking.id}</span>? Slot PC akan langsung dilepas dan lu bisa booking ulang.
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={cancelling}
-                    onClick={cancelBooking}
-                    className="min-h-[40px] flex-1 rounded-lg bg-gc-red text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-90 disabled:opacity-50 transition"
-                  >
-                    {cancelling && <Loader2 size={13} className="animate-spin" />}
-                    {cancelling ? "Membatalkan..." : "Ya, Batalkan"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={cancelling}
-                    onClick={() => setConfirmCancel(false)}
-                    className="min-h-[40px] px-4 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-soft text-xs font-bold text-gc-ink transition"
-                  >
-                    Tidak
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="mt-8 flex justify-center gap-5 text-sm font-semibold">
+        <footer className="mt-10 pt-5 border-t border-gc-line/70 flex flex-wrap justify-center gap-6 text-sm font-semibold">
           <Link href="/" className="min-h-[44px] inline-flex items-center text-gc-muted hover:text-gc-ink transition px-1">Beranda</Link>
           <Link href="/booking" className="min-h-[44px] inline-flex items-center text-gc-muted hover:text-gc-ink transition px-1">Booking lagi</Link>
           <Link href="/bayar" className="min-h-[44px] inline-flex items-center text-gc-muted hover:text-gc-ink transition px-1">Cek kode lain</Link>
-        </div>
+        </footer>
       </div>
     </div>
   );

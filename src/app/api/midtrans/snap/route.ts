@@ -12,6 +12,8 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { createSnapTransaction, makeOrderId } from "@/lib/midtrans";
 import { unpaidExpiresAt } from "@/lib/booking-rules";
 import { onlinePrice, PAY_CHANNELS, type PayChannel } from "@/lib/paket";
+import { isValidBookingId } from "@/lib/booking-id";
+import { getClientIp, allowRateLimit } from "@/lib/rate-limit";
 
 type CachedSnapPayload = {
   token: string;
@@ -25,26 +27,14 @@ type CachedSnapPayload = {
 const activeSnaps = new Map<string, CachedSnapPayload>();
 const inflightSnaps = new Map<string, Promise<CachedSnapPayload>>();
 
-const snapHits = new Map<string, { count: number; resetAt: number }>();
-function allowSnap(ip: string): boolean {
-  const now = Date.now();
-  const rec = snapHits.get(ip);
-  if (!rec || rec.resetAt <= now) {
-    snapHits.set(ip, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  rec.count += 1;
-  return rec.count <= 15;
-}
-
 export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
-  if (!allowSnap(ip)) {
+  const ip = getClientIp(req);
+  if (!(await allowRateLimit("midtrans-snap", ip, 15, 60_000))) {
     return NextResponse.json({ error: "Terlalu banyak permintaan pembayaran. Tunggu sebentar ya." }, { status: 429 });
   }
   try {
     const { booking_id, channel } = await req.json().catch(() => ({}));
-    if (typeof booking_id !== "string" || !/^GC\d{4}$/.test(booking_id)) {
+    if (!isValidBookingId(booking_id)) {
       return NextResponse.json({ error: "Kode booking tidak valid." }, { status: 400 });
     }
     if (!Object.hasOwn(PAY_CHANNELS, channel)) {

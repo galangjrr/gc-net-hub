@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,
+  serverExternalPackages: ["pdf-parse", "pdfjs-dist"],
   experimental: {
     optimizePackageImports: ["lucide-react", "motion"],
   },

@@ -15,6 +15,7 @@ import { qrImageUrl } from "@/lib/midtrans";
 import { supabaseAdmin } from "@/lib/supabase";
 import { onlinePrice, rupiah } from "@/lib/paket";
 import { unpaidExpiresAt } from "@/lib/booking-rules";
+import { isValidBookingId } from "@/lib/booking-id";
 
 const BG = "#eeeff4";
 const PANEL = "#fbfbfd";
@@ -49,7 +50,7 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const url = qrImageUrl(params.get("kind") || "", params.get("tx") || "");
   const bookingId = params.get("booking") || "";
-  if (!url || !/^GC\d{4}$/.test(bookingId)) return NextResponse.json({ error: "QR tidak valid." }, { status: 400 });
+  if (!url || !isValidBookingId(bookingId)) return NextResponse.json({ error: "QR tidak valid." }, { status: 400 });
 
   const [qrRes, { data: booking }] = await Promise.all([
     fetch(url, { cache: "no-store" }).catch(() => null),

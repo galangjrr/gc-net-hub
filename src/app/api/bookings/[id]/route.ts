@@ -4,12 +4,13 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
 import { inQueue, isExpired, queueTime, unpaidExpiresAt } from '@/lib/booking-rules';
 import { sendBookingInvoice } from '@/lib/invoice';
+import { isValidBookingId } from '@/lib/booking-id';
 
 // Public status for /booking/[id]. Same fields the public queue already shows, never the e-mail.
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    if (!/^GC\d{4}$/.test(id)) return NextResponse.json({ error: 'Kode booking tidak valid.' }, { status: 400 });
+    if (!isValidBookingId(id)) return NextResponse.json({ error: 'Kode booking tidak valid.' }, { status: 400 });
 
     const { data: booking } = await supabaseAdmin
       .from('bookings')

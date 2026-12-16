@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { logActivity } from "@/lib/activity-log";
+import { isValidBookingId } from "@/lib/booking-id";
 
 /**
  * POST /api/bookings/[id]/cancel
@@ -11,7 +12,7 @@ import { logActivity } from "@/lib/activity-log";
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    if (!/^GC\d{4}$/.test(id)) {
+    if (!isValidBookingId(id)) {
       return NextResponse.json({ error: "Kode booking tidak valid." }, { status: 400 });
     }
 

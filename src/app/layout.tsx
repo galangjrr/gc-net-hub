@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Nunito, Geist_Mono } from "next/font/google";
+import { Nunito, Geist } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/sidebar";
 
@@ -13,7 +13,7 @@ const nunito = Nunito({
   display: "swap",
 });
 
-const geistMono = Geist_Mono({
+const geistNum = Geist({
   variable: "--font-geist-mono",
   subsets: ["latin"],
   display: "swap",
@@ -53,7 +53,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body
-        className={`${nunito.variable} ${geistMono.variable} antialiased min-h-[100dvh] flex flex-col md:flex-row bg-gc-bg text-gc-ink transition-colors duration-200`}
+        className={`${nunito.variable} ${geistNum.variable} antialiased min-h-[100dvh] flex flex-col md:flex-row bg-gc-bg text-gc-ink transition-colors duration-200`}
         suppressHydrationWarning
       >
         <AuthButton />

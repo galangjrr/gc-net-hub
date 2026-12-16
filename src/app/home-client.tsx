@@ -34,7 +34,6 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const [activeSection, setActiveSection] = useState("home");
   const [isMobile, setIsMobile] = useState(false);
   const [showTcModal, setShowTcModal] = useState(false);
   const [antreanSearch, setAntreanSearch] = useState("");
@@ -132,33 +131,6 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
       }
     });
 
-    let scrollTicking = false;
-    const handleScroll = () => {
-      if (scrollTicking) return;
-      scrollTicking = true;
-      requestAnimationFrame(() => {
-        const antreanEl = document.getElementById("antrean");
-        const showcaseEl = document.getElementById("showcase");
-
-        const scrollY = window.scrollY;
-        const innerHeight = window.innerHeight;
-        const scrollHeight = document.documentElement.scrollHeight;
-        const isAtBottom = Math.ceil(scrollY + innerHeight) >= scrollHeight - 200;
-
-        if (isAtBottom || (showcaseEl && showcaseEl.getBoundingClientRect().top < innerHeight * 0.8)) {
-          setActiveSection("showcase");
-        } else if (antreanEl && antreanEl.getBoundingClientRect().top < innerHeight * 0.5) {
-          setActiveSection("antrean");
-        } else if ((document.getElementById("harga")?.getBoundingClientRect().top ?? Infinity) < innerHeight * 0.5) {
-          setActiveSection("harga");
-        } else {
-          setActiveSection("home");
-        }
-        scrollTicking = false;
-      });
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-
     const channel = supabase
       .channel('public:gc-booking-home')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pcs' }, () => {
@@ -174,7 +146,6 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
       subscription.unsubscribe();
       clearInterval(interval);
       clearInterval(timerInterval);
-      window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("resize", handleResize);
     };
   }, []);
@@ -198,18 +169,6 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
 
   const totalPcs = db?.pcs?.length || 0;
   const bookedPcsCount = db?.pcs?.filter(pc => (pc.status === 'occupied' || Boolean(pc.expected_empty_time)) || db?.bookings?.some(b => b.pc_id === pc.id)).length || 0;
-
-  const scrollToSection = (id: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-  };
-  const scrollToAntrean = scrollToSection("antrean");
-  const scrollToShowcase = scrollToSection("showcase");
-
-  const scrollToHome = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
 
   const allAntreanBookings = useMemo(() => {
     if (!db?.bookings) return [];
@@ -303,53 +262,11 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
   }
 
   const freeCount = Math.max(0, totalPcs - bookedPcsCount);
-  const occupancyPct = totalPcs > 0 ? Math.round((bookedPcsCount / totalPcs) * 100) : 0;
 
   return (
     <div className="relative bg-gc-bg text-gc-ink">
-
-      {/* ── Top Section Pill Navigation ── */}
-      <motion.nav
-        aria-label="Navigasi bagian halaman"
-        initial={{ y: -20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ type: "spring", damping: 26, stiffness: 220 }}
-        className="fixed top-[72px] md:top-4 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[90] max-md:hidden bg-gc-panel/92 backdrop-blur-xl border border-gc-line shadow-[0_8px_28px_rgba(52,59,88,0.12)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] rounded-full px-1.5 py-1.5 flex items-center"
-      >
-        <div className="flex items-center gap-1 relative">
-          {[
-            { id: "home", label: "Home", fn: scrollToHome },
-            { id: "harga", label: "Harga", fn: scrollToSection("harga") },
-            { id: "antrean", label: "Antrean", fn: scrollToAntrean },
-            { id: "booking", label: "Booking", href: "/booking" },
-            { id: "showcase", label: "Spek PC", fn: scrollToShowcase }
-          ].map((item: { id: string; label: string; fn?: (e: React.MouseEvent<HTMLAnchorElement>) => void; href?: string }) => {
-            const isActive = activeSection === item.id;
-            return (
-              <a
-                key={item.id}
-                href={item.href ?? `#${item.id}`}
-                onClick={item.fn}
-                className={`relative py-1.5 px-3.5 rounded-full font-bold text-xs tracking-wide transition-colors duration-200 z-10 whitespace-nowrap ${
-                  isActive ? "text-gc-on-accent" : "text-gc-muted hover:text-gc-ink hover:bg-gc-soft/70"
-                }`}
-              >
-                {isActive && (
-                  <motion.div
-                    layoutId="active-pill"
-                    className="absolute inset-0 bg-gc-accent rounded-full -z-10"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                  />
-                )}
-                {item.label}
-              </a>
-            );
-          })}
-        </div>
-      </motion.nav>
-
       {/* ── Hero Section (Tokyo Light Diorama Kucing Pastel / Tokyo Night Dusk) ── */}
-      <section className="relative w-full border-b border-gc-line overflow-hidden pt-6 pb-10 md:pt-20 md:pb-14">
+      <section className="relative w-full border-b border-gc-line overflow-hidden pt-6 pb-10 md:pt-12 md:pb-14">
         <div className="absolute inset-0 z-0 pointer-events-none select-none">
           {/* Light Mode Wallpaper: Diorama Kucing Pastel */}
           <img
@@ -382,12 +299,12 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               />
               <div>
                 <img
-                  src="/gcnet/brand/wordmark-sidebar-horizontal.svg"
+                  src="/gcnet/brand/wordmark-sidebar-horizontal.svg?v=2"
                   alt="GC Net"
                   className="h-5 w-auto dark:hidden"
                 />
                 <img
-                  src="/gcnet/brand/wordmark-sidebar-horizontal-dark.svg"
+                  src="/gcnet/brand/wordmark-sidebar-horizontal-dark.svg?v=2"
                   alt="GC Net"
                   className="h-5 w-auto hidden dark:block"
                 />
@@ -477,7 +394,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2 mb-4">
-                <div className="flex items-center gap-2 bg-gc-panel/95 border border-gc-line px-3 py-1 rounded-full shadow-2xs">
+                <div className="md:hidden flex items-center gap-2 bg-gc-panel/95 border border-gc-line px-3 py-1 rounded-full shadow-2xs">
                   <span className="inline-flex rounded-full h-2 w-2 bg-gc-prepay" aria-hidden="true" />
                   <span className="text-xs font-bold text-gc-ink">
                     {freeCount} PC Kosong
@@ -580,7 +497,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               <div className="grid grid-cols-2 divide-x divide-gc-line pb-4 mb-4 border-b border-gc-line">
                 <div className="pr-3">
                   <span className="block text-[11px] font-bold text-gc-muted">PC Tersedia</span>
-                  <span className="mt-1 block font-mono text-2xl font-extrabold text-gc-prepay tabular-nums">
+                  <span className="mt-1 block font-mono text-2xl font-extrabold text-gc-ink tabular-nums">
                     {freeCount}
                     <span className="text-xs font-sans font-semibold text-gc-muted ml-1">Unit</span>
                   </span>
@@ -594,24 +511,9 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 </div>
               </div>
 
-              <div className="mb-4">
-                <div className="flex justify-between text-[11px] text-gc-muted mb-1.5 font-semibold">
-                  <span>Keterisian Saat Ini</span>
-                  <span className="font-mono tabular-nums font-bold text-gc-ink">
-                    {occupancyPct}% ({bookedPcsCount}/{totalPcs})
-                  </span>
-                </div>
-                <div className="w-full h-2 bg-gc-soft rounded-full overflow-hidden border border-gc-line">
-                  <div
-                    style={{ width: `${occupancyPct}%` }}
-                    className="h-full bg-gc-accent rounded-full transition-all duration-500"
-                  />
-                </div>
-              </div>
-
               {/* Quick Live PC Seat Grid */}
               {db?.pcs && db.pcs.length > 0 && (
-                <div className="pt-3.5 border-t border-gc-line">
+                <div>
                   <div className="flex items-center justify-between text-[11px] text-gc-muted mb-2.5">
                     <span className="font-bold uppercase tracking-wider">Pilih Unit PC</span>
                     <span className="text-gc-accent font-bold">Klik untuk pesan</span>
@@ -625,17 +527,23 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                         <Link
                           key={pc.id}
                           href={isMaint ? "/booking" : `/booking?pc=${encodeURIComponent(pc.id)}`}
-                          className={`px-2 py-1.5 rounded-lg border text-center transition ${
-                            isFree
-                              ? "border-gc-prepay/40 bg-gc-prepay-fill text-gc-prepay hover:border-gc-prepay"
-                              : isMaint
-                                ? "border-gc-red/30 bg-gc-red-soft text-gc-red"
-                                : "border-gc-line bg-gc-soft text-gc-ink hover:border-gc-accent"
+                          className={`px-2 py-2 rounded-lg border text-center transition ${
+                            isMaint
+                              ? "border-gc-red/30 bg-gc-red-soft/60 text-gc-red"
+                              : "border-gc-line bg-gc-bg/65 text-gc-ink hover:border-gc-accent hover:bg-gc-soft"
                           }`}
                         >
                           <span className="block font-mono text-[11px] font-extrabold truncate">{pc.name}</span>
-                          <span className="block text-[11px] font-bold opacity-90">
-                            {isMaint ? "Off" : isFree ? "Kosong" : `±${waitMin}m`}
+                          <span className="mt-0.5 inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-gc-muted">
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                isMaint ? "bg-gc-red" : isFree ? "bg-gc-prepay" : "bg-gc-postpay"
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span className={isMaint ? "text-gc-red" : isFree ? "text-gc-ink/80" : "text-gc-postpay"}>
+                              {isMaint ? "Off" : isFree ? "Kosong" : `±${waitMin}m`}
+                            </span>
                           </span>
                         </Link>
                       );
