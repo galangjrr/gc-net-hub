@@ -39,7 +39,6 @@ import Link from "next/link";
 import Script from "next/script";
 import { supabase } from "@/lib/supabase";
 import { memberFetch } from "@/lib/member-fetch";
-import FloatingChatMessenger from "@/components/chat/FloatingChatMessenger";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 
@@ -462,9 +461,6 @@ export default function MemberPage() {
 
   // Topup Info Modal State
   const [showTopupInfoModal, setShowTopupInfoModal] = useState(false);
-
-  // Floating Chat State
-  const [isChatOpen, setIsChatOpen] = useState(false);
 
   // Forgot Password Modal State
   const [showForgotModal, setShowForgotModal] = useState(false);
@@ -1328,7 +1324,7 @@ export default function MemberPage() {
                   type="button"
                   whileHover={{ scale: 1.01, y: -2 }}
                   whileTap={{ scale: 0.98 }}
-                  onClick={() => setIsChatOpen(true)}
+                  onClick={() => window.dispatchEvent(new Event("gc-open-member-chat"))}
                   className="p-4 rounded-xl bg-gc-soft hover:bg-gc-hover border border-gc-accent/40 hover:border-gc-accent text-left transition-all duration-200 space-y-2 flex flex-col justify-between group/chat cursor-pointer"
                 >
                   <div className="flex items-center justify-between w-full">
@@ -2886,18 +2882,6 @@ export default function MemberPage() {
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* ── FLOATING CHAT MESSENGER (Facebook style dock on desktop, bottom sheet on mobile) ── */}
-        {sessionUser && (
-          <FloatingChatMessenger
-            currentUser={{
-              id: sessionUser.id,
-              name: profile?.username || sessionUser.email?.split("@")[0] || "Member"
-            }}
-            isOpen={isChatOpen}
-            onOpenChange={setIsChatOpen}
-          />
-        )}
       </div>
     </div>
   );

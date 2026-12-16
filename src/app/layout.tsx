@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Nunito, Geist } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/sidebar";
+import GlobalChatDock from "@/components/chat/GlobalChatDock";
 
 import PinGuard from "@/components/PinGuard";
 import AuthButton from "@/components/auth-button";
@@ -58,6 +59,7 @@ export default function RootLayout({
       >
         <AuthButton />
         <Sidebar />
+        <GlobalChatDock />
         <div className="flex-1 flex flex-col min-h-[100dvh] overflow-x-hidden">
           <main className="flex-1">
             <PinGuard>{children}</PinGuard>
