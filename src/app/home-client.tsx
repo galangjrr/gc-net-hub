@@ -775,6 +775,16 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                             ~{pcMins}m Lagi
                           </span>
                         </>
+                      ) : billingStale(db.settings?.pc_synced_at, now) ? (
+                        <>
+                          <div className="flex items-center gap-1.5 min-w-0 text-gc-ink">
+                            <Hourglass size={13} className="text-gc-muted shrink-0" />
+                            <span className="truncate font-semibold">Menunggu giliran {pcLabel}</span>
+                          </div>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-gc-panel text-gc-muted border border-gc-line shrink-0 ml-2">
+                            Antre
+                          </span>
+                        </>
                       ) : (
                         <>
                           <div className="flex items-center gap-1.5 min-w-0 text-gc-prepay">
