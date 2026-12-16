@@ -247,6 +247,9 @@ export default function CompanionPage() {
                 if (hasTimer && diff > 0) {
                   remainingMin = Math.ceil(diff / 60000);
                 }
+                const hh = String(Math.floor(remainingMin / 60)).padStart(2, "0");
+                const mm = String(remainingMin % 60).padStart(2, "0");
+                const gcbTimeLabel = `${hh}:${mm}`;
 
                 return (
                   <motion.div
@@ -317,11 +320,11 @@ export default function CompanionPage() {
                         </div>
                       ) : isWarning ? (
                         <div className="flex items-center gap-1 text-gc-postpay font-bold font-mono tabular-nums">
-                          <Clock size={11} className="animate-spin" /> {remainingMin}m tersisa
+                          <Clock size={11} className="animate-spin" /> {gcbTimeLabel} tersisa
                         </div>
                       ) : isOccupied ? (
                         <div className="flex items-center gap-1 text-gc-prepay font-bold font-mono tabular-nums">
-                          <Clock size={11} /> {remainingMin > 0 ? `${remainingMin}m tersisa` : "Aktif"}
+                          <Clock size={11} /> {remainingMin > 0 ? `${gcbTimeLabel} tersisa` : "Aktif"}
                         </div>
                       ) : (
                         <div className="text-gc-accent font-bold flex items-center gap-0.5">

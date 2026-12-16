@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, RotateCw, Sparkles } from "lucid
 import GcIcon from "@/components/gc-icon";
 import type { DatabaseSchema, Paket } from "@/lib/db";
 import { customPaketFor, BOOKING_MIN_PRICE, CUSTOM_MIN_PRICE, CUSTOM_MAX_PRICE, paketGroupOf as groupOf, groupPakets, durationLabel, rupiah, onlinePrice, type PaketGroup as Group } from "@/lib/paket";
-import { pcWaitMinutes, billingStale, waitLabel } from "@/lib/booking-rules";
+import { pcWaitMinutes, billingStale, waitLabel, inQueue } from "@/lib/booking-rules";
 import { supabase } from "@/lib/supabase";
 import { memberFetch } from "@/lib/member-fetch";
 
@@ -280,7 +280,11 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
     if (!db) return [];
     return [...db.pcs]
       .sort((a, b) => a.name.localeCompare(b.name, "id", { numeric: true }))
-      .map((pc) => ({ pc, wait: pcWaitMinutes(pc, db.bookings, db.pakets) }));
+      .map((pc) => ({
+        pc,
+        wait: pcWaitMinutes(pc, db.bookings, db.pakets),
+        queueCount: db.bookings.filter((b) => b.pc_id === pc.id && inQueue(b)).length,
+      }));
   }, [db]);
   const bookableWaits = pcOptions.map((o) => o.wait).filter((w): w is number => w !== null);
   const bestWait = bookableWaits.length ? Math.min(...bookableWaits) : null;
@@ -296,11 +300,15 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
       ? `${dayParam === "tomorrow" ? "Besok" : "Hari ini"}, ${startTime} WIB`
       : chosen && !stale
         ? chosen.wait === 0
-          ? "Langsung main"
+          ? chosen.queueCount > 0
+            ? `Ronde ${chosen.queueCount + 1} (setelah ${chosen.queueCount} booking)`
+            : "Langsung main"
           : chosen.wait !== null && chosen.wait > 0
-            ? `Antre sekitar ${chosen.wait < 60 ? `${chosen.wait} mnt` : `${Math.floor(chosen.wait / 60)} jam${chosen.wait % 60 ? ` ${chosen.wait % 60} mnt` : ""}`}`
+            ? `Antre ±${chosen.wait < 60 ? `${chosen.wait} mnt` : `${Math.floor(chosen.wait / 60)} jam${chosen.wait % 60 ? ` ${chosen.wait % 60} mnt` : ""}`}${chosen.queueCount > 0 ? ` · Ronde ${chosen.queueCount + 1}` : ""}`
             : "Antre sekarang"
-        : "Antre sekarang";
+        : chosen && chosen.queueCount > 0
+          ? `Ronde ${chosen.queueCount + 1} (setelah ${chosen.queueCount} booking)`
+          : "Antre sekarang";
 
   const freePcs = useMemo(() => pcOptions.filter((o) => o.wait === 0), [pcOptions]);
   const queuedPcs = useMemo(() => pcOptions.filter((o) => o.wait !== null && o.wait > 0), [pcOptions]);
@@ -576,7 +584,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
     );
   };
 
-  const renderPcButton = ({ pc, wait }: { pc: DatabaseSchema["pcs"][number]; wait: number | null }) => {
+  const renderPcButton = ({ pc, wait, queueCount }: { pc: DatabaseSchema["pcs"][number]; wait: number | null; queueCount: number }) => {
     const active = chosen?.pc.id === pc.id;
     const recommended = !startTime && !stale && hasFasterPcs && wait === bestWait;
     return (
@@ -613,11 +621,18 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
         <span className={`block text-[11px] mt-1 font-semibold ${wait === null ? "text-gc-red" : stale ? "text-gc-muted" : wait === 0 ? "text-gc-prepay" : "text-gc-postpay"}`}>
           {wait === null ? "Maintenance" : stale ? "Status tidak live" : waitLabel(wait)}
         </span>
-        {recommended && (
-          <span className="mt-1.5 inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-gc-accent text-gc-on-accent">
-            Tercepat
-          </span>
-        )}
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+          {recommended && (
+            <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-gc-accent text-gc-on-accent">
+              Tercepat
+            </span>
+          )}
+          {queueCount > 0 && (
+            <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-gc-postpay-fill text-gc-postpay border border-gc-postpay/35">
+              {queueCount} booking · Ronde {queueCount + 1}
+            </span>
+          )}
+        </div>
       </button>
     );
   };
