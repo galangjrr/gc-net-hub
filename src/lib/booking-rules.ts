@@ -73,12 +73,20 @@ export function pcWaitMinutes(pc: PcLike, bookings: QueuedLike[], pakets: PaketL
   return wait;
 }
 
+/** Compact duration matching gcbServer.exe: "9m", "44m", "1j 13m", "2j". */
+export function formatCompactWait(minutes: number): string {
+  const safe = Math.max(0, Math.round(minutes));
+  if (safe < 60) return `${safe}m`;
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  return m > 0 ? `${h}j ${m}m` : `${h}j`;
+}
+
 /** Player-facing label for a pcWaitMinutes result. */
 export function waitLabel(wait: number | null): string {
   if (wait === null) return "Maintenance";
   if (wait <= 0) return "Kosong";
-  if (wait < 60) return `Kosong ±${wait} mnt lagi`;
-  return `Kosong ±${Math.floor(wait / 60)} jam${wait % 60 ? ` ${wait % 60} mnt` : ""} lagi`;
+  return `Kosong ±${formatCompactWait(wait)}`;
 }
 
 // GBilling watcher freshness. syncedAt null means billing integration is not in use (manual timers),

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import type { DatabaseSchema, PC, Paket } from "@/lib/db";
-import { pcWaitMinutes, billingStale } from "@/lib/booking-rules";
+import { pcWaitMinutes, billingStale, formatCompactWait } from "@/lib/booking-rules";
 import { supabase } from "@/lib/supabase";
 import { memberFetch } from "@/lib/member-fetch";
 import PCCarousel from "@/components/pc-carousel";
@@ -462,8 +462,8 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
             </div>
           </div>
 
-          {/* Live PC Panel (Kanan Hero) */}
-          <div className="hidden md:flex w-full lg:w-[410px] xl:w-[430px] shrink-0">
+          {/* Live PC Panel (Kanan Hero di Desktop, Full Grid di Mobile) */}
+          <div className="flex w-full lg:w-[410px] xl:w-[430px] shrink-0">
             <div className="p-5 w-full bg-gc-panel/95 backdrop-blur-md border border-gc-line rounded-2xl relative shadow-[0_12px_32px_rgba(52,59,88,0.08)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
               <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-gc-line">
                 <div className="flex items-center gap-2">
@@ -523,8 +523,8 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                               }`}
                               aria-hidden="true"
                             />
-                            <span className={isMaint ? "text-gc-red" : isFree ? "text-gc-ink/80" : "text-gc-postpay"}>
-                              {isMaint ? "Off" : isFree ? "Kosong" : `±${waitMin}m`}
+                            <span className={isMaint ? "text-gc-red" : isFree ? "text-gc-ink/80" : "text-gc-postpay font-mono tabular-nums"}>
+                              {isMaint ? "Off" : isFree ? "Kosong" : formatCompactWait(waitMin)}
                             </span>
                           </span>
                         </Link>
@@ -772,7 +772,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                             <span className="truncate font-semibold">Antre di PC ini</span>
                           </div>
                           <span suppressHydrationWarning className="text-gc-accent font-mono font-bold tabular-nums shrink-0 ml-2">
-                            ~{pcMins}m Lagi
+                            ~{formatCompactWait(pcMins)}
                           </span>
                         </>
                       ) : billingStale(db.settings?.pc_synced_at, now) ? (

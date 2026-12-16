@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, RotateCw, Sparkles } from "lucid
 import GcIcon from "@/components/gc-icon";
 import type { DatabaseSchema, Paket } from "@/lib/db";
 import { customPaketFor, BOOKING_MIN_PRICE, CUSTOM_MIN_PRICE, CUSTOM_MAX_PRICE, paketGroupOf as groupOf, groupPakets, durationLabel, rupiah, onlinePrice, type PaketGroup as Group } from "@/lib/paket";
-import { pcWaitMinutes, billingStale, waitLabel, inQueue } from "@/lib/booking-rules";
+import { pcWaitMinutes, billingStale, waitLabel, inQueue, formatCompactWait } from "@/lib/booking-rules";
 import { supabase } from "@/lib/supabase";
 import { memberFetch } from "@/lib/member-fetch";
 
@@ -304,7 +304,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
             ? `Ronde ${chosen.queueCount + 1} (setelah ${chosen.queueCount} booking)`
             : "Langsung main"
           : chosen.wait !== null && chosen.wait > 0
-            ? `Antre ±${chosen.wait < 60 ? `${chosen.wait} mnt` : `${Math.floor(chosen.wait / 60)} jam${chosen.wait % 60 ? ` ${chosen.wait % 60} mnt` : ""}`}${chosen.queueCount > 0 ? ` · Ronde ${chosen.queueCount + 1}` : ""}`
+            ? `Antre ±${formatCompactWait(chosen.wait)}${chosen.queueCount > 0 ? ` · Ronde ${chosen.queueCount + 1}` : ""}`
             : "Antre sekarang"
         : chosen && chosen.queueCount > 0
           ? `Ronde ${chosen.queueCount + 1} (setelah ${chosen.queueCount} booking)`

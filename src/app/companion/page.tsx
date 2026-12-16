@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from "motion/react";
 import type { DatabaseSchema, PC } from "@/lib/db";
 import PinGuard from "@/components/PinGuard";
 import GcIcon from "@/components/gc-icon";
+import { formatCompactWait } from "@/lib/booking-rules";
 import { supabase } from "@/lib/supabase";
 
 export default function CompanionPage() {
@@ -247,9 +248,7 @@ export default function CompanionPage() {
                 if (hasTimer && diff > 0) {
                   remainingMin = Math.ceil(diff / 60000);
                 }
-                const hh = String(Math.floor(remainingMin / 60)).padStart(2, "0");
-                const mm = String(remainingMin % 60).padStart(2, "0");
-                const gcbTimeLabel = `${hh}:${mm}`;
+                const gcbTimeLabel = formatCompactWait(remainingMin);
 
                 return (
                   <motion.div
