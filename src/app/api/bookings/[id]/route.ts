@@ -123,7 +123,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
       const { data: existingActive } = await supabaseAdmin
         .from('bookings')
-        .select('id, booking_type, scheduled_at, start_time')
+        .select('id, player_name, booking_type, scheduled_at, start_time')
         .eq('pc_id', booking.pc_id)
         .eq('status', 'active')
         .neq('id', id)
@@ -139,6 +139,11 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
             console.error('Approve update error:', updateErr);
             return NextResponse.json({ error: updateErr.message }, { status: 500 });
           }
+        } else {
+          return NextResponse.json(
+            { error: `${pc?.name || booking.pc_id} masih aktif di antrean pertama atas nama ${existingActive.player_name}. Tandai ${existingActive.player_name} masuk/selesai dulu sebelum memasukkan ${booking.player_name}.` },
+            { status: 409 }
+          );
         }
       } else {
         const { error: updateErr } = await supabaseAdmin.from('bookings').update(activatePayload).eq('id', id);
@@ -163,6 +168,24 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       }
       // Delete booking
       await supabaseAdmin.from('bookings').delete().eq('id', id);
+
+      // Auto-promote next paid pending queue booking on the same PC when the active one leaves
+      if (booking.status === 'active') {
+        const { data: nextInLine } = await supabaseAdmin
+          .from('bookings')
+          .select('id')
+          .eq('pc_id', booking.pc_id)
+          .eq('status', 'pending')
+          .eq('payment_status', 'paid')
+          .order('paid_at', { ascending: true })
+          .order('created_at', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+
+        if (nextInLine) {
+          await supabaseAdmin.from('bookings').update({ status: 'active' }).eq('id', nextInLine.id);
+        }
+      }
 
       // Check if there are other bookings for this PC, if not clear timer
       const { data: remainingBookings } = await supabaseAdmin.from('bookings').select('id').eq('pc_id', booking.pc_id);
@@ -205,6 +228,24 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     } else if (action === 'complete') {
       // Delete booking
       await supabaseAdmin.from('bookings').delete().eq('id', id);
+
+      // Auto-promote next paid pending queue booking on the same PC when the active one leaves
+      if (booking.status === 'active') {
+        const { data: nextInLine } = await supabaseAdmin
+          .from('bookings')
+          .select('id')
+          .eq('pc_id', booking.pc_id)
+          .eq('status', 'pending')
+          .eq('payment_status', 'paid')
+          .order('paid_at', { ascending: true })
+          .order('created_at', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+
+        if (nextInLine) {
+          await supabaseAdmin.from('bookings').update({ status: 'active' }).eq('id', nextInLine.id);
+        }
+      }
 
       // Clear PC expected_empty_time and set status to available
       await supabaseAdmin.from('pcs').update({

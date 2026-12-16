@@ -472,9 +472,12 @@ export default function DataBookingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, reason })
       });
-      if (!res.ok) throw new Error("Gagal memproses aksi");
-    } catch (err) {
-      alert("Gagal memproses aksi. Perubahan dikembalikan.");
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error || "Gagal memproses aksi");
+      }
+    } catch (err: any) {
+      alert(err?.message || "Gagal memproses aksi. Perubahan dikembalikan.");
     } finally {
       setLoadingId(null);
       endMutation();
@@ -1044,13 +1047,22 @@ export default function DataBookingPage() {
                     <Banknote size={13} /> Terima Bayar
                   </button>
                 )}
-                <button
-                  disabled={loadingId === b.id}
-                  onClick={() => handleAction(b.id, 'approve', b.player_name, pc?.name || b.pc_id)}
-                  className="h-8 px-3 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold text-xs rounded-lg transition shadow-sm flex items-center gap-1.5"
-                >
-                  <Check size={13} /> {b.payment_status === 'paid' ? 'Konfirmasi Masuk' : 'Konfirmasi'}
-                </button>
+                {isLayered && b.payment_status === 'paid' ? (
+                  <span
+                    className="h-8 px-3 bg-gc-soft text-gc-muted border border-gc-line font-bold text-xs rounded-lg inline-flex items-center gap-1.5"
+                    title={`Otomatis naik aktif begitu ${prevPlayerName} selesai`}
+                  >
+                    <Clock size={13} /> Menunggu {prevPlayerName}
+                  </span>
+                ) : (
+                  <button
+                    disabled={loadingId === b.id}
+                    onClick={() => handleAction(b.id, 'approve', b.player_name, pc?.name || b.pc_id)}
+                    className="h-8 px-3 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold text-xs rounded-lg transition shadow-sm flex items-center gap-1.5"
+                  >
+                    <Check size={13} /> {b.payment_status === 'paid' ? 'Konfirmasi Masuk' : 'Konfirmasi'}
+                  </button>
+                )}
                 {b.payment_status === 'paid' && b.payment_method === 'online' ? (
                   <button
                     type="button"
@@ -1319,13 +1331,19 @@ export default function DataBookingPage() {
                 <Banknote size={13} /> Terima Bayar
               </button>
             )}
-            <button
-              disabled={loadingId === b.id}
-              onClick={() => handleAction(b.id, 'approve', b.player_name, pc?.name || b.pc_id)}
-              className="flex-1 h-9 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold rounded-lg text-xs uppercase flex items-center justify-center gap-1.5"
-            >
-              <Check size={13} /> {b.payment_status === 'paid' ? 'Konfirmasi Masuk' : 'Konfirmasi'}
-            </button>
+            {isLayered && b.payment_status === 'paid' ? (
+              <span className="flex-1 h-9 px-3 bg-gc-soft text-gc-muted border border-gc-line font-bold rounded-lg text-xs flex items-center justify-center gap-1.5">
+                <Clock size={13} /> Menunggu {prevPlayerName}
+              </span>
+            ) : (
+              <button
+                disabled={loadingId === b.id}
+                onClick={() => handleAction(b.id, 'approve', b.player_name, pc?.name || b.pc_id)}
+                className="flex-1 h-9 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold rounded-lg text-xs uppercase flex items-center justify-center gap-1.5"
+              >
+                <Check size={13} /> {b.payment_status === 'paid' ? 'Konfirmasi Masuk' : 'Konfirmasi'}
+              </button>
+            )}
             {b.payment_status === 'paid' && b.payment_method === 'online' ? (
               <button
                 type="button"
