@@ -12,6 +12,12 @@ import {
   Sparkles,
   ExternalLink,
   UserCheck,
+  Play,
+  Plus,
+  Square,
+  Lock,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import type { DatabaseSchema, PC, Booking } from "@/lib/db";
@@ -21,6 +27,26 @@ import { formatCompactWait, billingStale, inQueue, queueTime } from "@/lib/booki
 import { supabase } from "@/lib/supabase";
 
 type FilterMode = "unbooked" | "all" | "booked";
+
+interface RemoteCmdState {
+  id: number;
+  action: string;
+  status: "pending" | "done" | "failed" | "expired";
+  message: string;
+}
+
+const QUICK_UNLOCK_PRESETS = [
+  { label: "1 Jam", minutes: 60, price: 4000 },
+  { label: "2 Jam", minutes: 120, price: 8000 },
+  { label: "3 Jam", minutes: 180, price: 12000 },
+  { label: "5 Jam", minutes: 300, price: 20000 },
+];
+
+const QUICK_ADDTIME_PRESETS = [
+  { label: "+30m", minutes: 30, price: 2000 },
+  { label: "+1 Jam", minutes: 60, price: 4000 },
+  { label: "+2 Jam", minutes: 120, price: 8000 },
+];
 
 interface EnrichedPc {
   pc: PC;
@@ -59,6 +85,10 @@ export default function CompanionPage() {
   const [now, setNow] = useState<number>(() => Date.now());
   const [togglingMaint, setTogglingMaint] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [unlockPresetIdx, setUnlockPresetIdx] = useState<number>(0);
+  const [sendingCmd, setSendingCmd] = useState<boolean>(false);
+  const [confirmStop, setConfirmStop] = useState<boolean>(false);
+  const [cmdState, setCmdState] = useState<RemoteCmdState | null>(null);
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setRefreshing(true);
@@ -196,6 +226,85 @@ export default function CompanionPage() {
       }
     } finally {
       setTogglingMaint(false);
+    }
+  };
+
+  useEffect(() => {
+    setConfirmStop(false);
+    setCmdState(null);
+  }, [selectedPcId]);
+
+  const sendRemoteCommand = async (
+    pcId: string,
+    action: "unlock" | "add_time" | "stop" | "lock",
+    minutes = 0,
+    price = 0,
+    note = ""
+  ) => {
+    if (sendingCmd) return;
+    setSendingCmd(true);
+    setConfirmStop(false);
+    try {
+      const res = await fetch("/api/pc-commands", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pc_id: pcId, action, minutes, price, note }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.command) {
+        setCmdState({
+          id: 0,
+          action,
+          status: "failed",
+          message: data?.error || "Gagal mengirim perintah ke server.",
+        });
+        return;
+      }
+
+      const cmdId: number = data.command.id;
+      setCmdState({
+        id: cmdId,
+        action,
+        status: "pending",
+        message: "Terkirim. Menunggu gcnet-server mengeksekusi...",
+      });
+
+      // Poll status up to 15s (10 x 1.5s)
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const pollRes = await fetch(`/api/pc-commands?id=${cmdId}`, { cache: "no-store" });
+        if (!pollRes.ok) continue;
+        const pollData = await pollRes.json().catch(() => null);
+        const cmd = pollData?.command;
+        if (cmd && cmd.status !== "pending") {
+          setCmdState({
+            id: cmd.id,
+            action: cmd.action,
+            status: cmd.status,
+            message: cmd.result_message || (cmd.status === "done" ? "Perintah berhasil dijalankan." : "Perintah gagal."),
+          });
+          if (cmd.status === "done") {
+            await loadData(true);
+          }
+          return;
+        }
+      }
+
+      setCmdState({
+        id: cmdId,
+        action,
+        status: "pending",
+        message: "Masih antre. Pastikan gcnet-server di PC kasir aktif dan bridge tersambung.",
+      });
+    } catch {
+      setCmdState({
+        id: 0,
+        action,
+        status: "failed",
+        message: "Koneksi terputus saat mengirim perintah.",
+      });
+    } finally {
+      setSendingCmd(false);
     }
   };
 
@@ -545,6 +654,155 @@ export default function CompanionPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Remote Billing Control (2-way bridge to gcnet-server) */}
+                {!selectedItem.isMaintenance && (
+                  <div className="rounded-xl bg-gc-soft/60 border border-gc-line p-3.5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-gc-muted">
+                        Kontrol Remote Billing
+                      </span>
+                      <span className="text-[10px] font-mono text-gc-muted">
+                        gcnet-server
+                      </span>
+                    </div>
+
+                    {!selectedItem.isOccupied ? (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {QUICK_UNLOCK_PRESETS.map((preset, idx) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              disabled={sendingCmd}
+                              onClick={() => setUnlockPresetIdx(idx)}
+                              className={`py-2 px-1 rounded-lg border text-center transition ${
+                                unlockPresetIdx === idx
+                                  ? "bg-gc-accent text-gc-on-accent border-gc-accent font-bold"
+                                  : "bg-gc-panel border-gc-line text-gc-ink hover:border-gc-line-focus font-semibold"
+                              }`}
+                            >
+                              <div className="text-xs leading-tight">{preset.label}</div>
+                              <div className={`text-[10px] font-mono mt-0.5 ${unlockPresetIdx === idx ? "text-gc-on-accent/85" : "text-gc-muted"}`}>
+                                {preset.price / 1000}rb
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            disabled={sendingCmd}
+                            onClick={() => {
+                              const p = QUICK_UNLOCK_PRESETS[unlockPresetIdx];
+                              sendRemoteCommand(selectedItem.pc.id, "unlock", p.minutes, p.price, p.label);
+                            }}
+                            className="col-span-2 h-10 px-3 rounded-xl bg-gc-prepay hover:opacity-90 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+                          >
+                            {sendingCmd ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+                            <span>Buka {QUICK_UNLOCK_PRESETS[unlockPresetIdx].label}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={sendingCmd}
+                            onClick={() => sendRemoteCommand(selectedItem.pc.id, "lock")}
+                            className="h-10 px-2.5 rounded-xl bg-gc-panel border border-gc-line hover:border-gc-line-focus text-gc-ink text-xs font-bold inline-flex items-center justify-center gap-1 transition disabled:opacity-50"
+                          >
+                            <Lock size={13} />
+                            <span>Kunci</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {QUICK_ADDTIME_PRESETS.map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              disabled={sendingCmd}
+                              onClick={() =>
+                                sendRemoteCommand(
+                                  selectedItem.pc.id,
+                                  "add_time",
+                                  preset.minutes,
+                                  preset.price,
+                                  `Tambah ${preset.label}`
+                                )
+                              }
+                              className="py-2 px-2 rounded-lg bg-gc-panel border border-gc-line hover:border-gc-accent text-gc-ink text-xs font-bold inline-flex flex-col items-center justify-center transition disabled:opacity-50"
+                            >
+                              <span className="inline-flex items-center gap-0.5 text-gc-accent">
+                                <Plus size={12} />
+                                {preset.label.replace("+", "")}
+                              </span>
+                              <span className="text-[10px] font-mono text-gc-muted">
+                                Rp{(preset.price / 1000).toFixed(0)}rb
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          {confirmStop ? (
+                            <button
+                              type="button"
+                              disabled={sendingCmd}
+                              onClick={() => sendRemoteCommand(selectedItem.pc.id, "stop")}
+                              className="h-10 px-3 rounded-xl bg-gc-red text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+                            >
+                              <Square size={13} />
+                              <span>Yakin Hentikan</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={sendingCmd}
+                              onClick={() => setConfirmStop(true)}
+                              className="h-10 px-3 rounded-xl bg-gc-red-soft border border-gc-red/35 text-gc-red text-xs font-bold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+                            >
+                              <Square size={13} />
+                              <span>Hentikan Sesi</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={sendingCmd}
+                            onClick={() => sendRemoteCommand(selectedItem.pc.id, "lock")}
+                            className="h-10 px-3 rounded-xl bg-gc-panel border border-gc-line hover:border-gc-line-focus text-gc-ink text-xs font-bold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+                          >
+                            <Lock size={13} />
+                            <span>Kunci Paksa</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {cmdState && (
+                      <div
+                        className={`p-2.5 rounded-lg border text-xs font-semibold flex items-start gap-2 ${
+                          cmdState.status === "done"
+                            ? "bg-gc-prepay-fill border-gc-prepay/35 text-gc-prepay"
+                            : cmdState.status === "failed" || cmdState.status === "expired"
+                              ? "bg-gc-red-soft border-gc-red/35 text-gc-red"
+                              : "bg-gc-amber-soft border-gc-amber/35 text-gc-amber"
+                        }`}
+                      >
+                        {cmdState.status === "pending" ? (
+                          <Loader2 size={14} className="animate-spin shrink-0 mt-0.5" />
+                        ) : cmdState.status === "done" ? (
+                          <CheckCircle2 size={14} className="shrink-0 mt-0.5" />
+                        ) : (
+                          <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                        )}
+                        <span>{cmdState.message}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Quick Operator Actions */}
                 <div className="grid grid-cols-2 gap-2.5 pt-1">

@@ -15,12 +15,15 @@ export function pcTimerUpdate(minutesLeft: number, nowMs = Date.now()): PcTimerU
 }
 
 /** Parse the request body into a clean { pcId: minutesLeft } map, or null if it is malformed. */
-export function parseSyncBody(body: unknown): Record<string, number> | null {
+export function parseSyncBody(
+  body: unknown,
+  opts?: { allowEmpty?: boolean }
+): Record<string, number> | null {
   if (!body || typeof body !== "object") return null;
   const pcs = (body as { pcs?: unknown }).pcs;
-  if (!pcs || typeof pcs !== "object") return null;
+  if (!pcs || typeof pcs !== "object" || Array.isArray(pcs)) return null;
   const entries = Object.entries(pcs as Record<string, unknown>);
-  if (entries.length === 0 || entries.length > 200) return null;
+  if ((!opts?.allowEmpty && entries.length === 0) || entries.length > 200) return null;
   const out: Record<string, number> = {};
   for (const [rawId, rawMin] of entries) {
     const id = rawId.trim().toLowerCase();
