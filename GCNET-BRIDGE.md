@@ -41,7 +41,7 @@ Member tidak dipisah antara "member web" dan "member warnet". Satu akun member b
 
 ## 1. Arsitektur Umum
 
-Karena `gcnet-server` berjalan di PC kasir di belakang NAT/router lokal tanpa IP publik, jembatan ini menggunakan pola **outbound polling 2 arah** tiap 4 detik. Tidak diperlukan port forwarding, ngrok, atau Cloudflare Tunnel.
+Karena `gcnet-server` berjalan di PC kasir di belakang NAT/router lokal tanpa IP publik, jembatan ini menggunakan pola **outbound polling 2 arah adaptif** (12 detik saat ada sesi aktif, 30 detik saat semua PC idle) dengan **delta-only sync** agar sangat hemat kuota Vercel dan Supabase Free. Tidak diperlukan port forwarding, ngrok, atau Cloudflare Tunnel.
 
 ```mermaid
 flowchart LR
@@ -65,17 +65,17 @@ flowchart LR
         MOB["GC Hub Mobile\n(/companion)"]
     end
 
-    SRV -->|"1. Push timer PC tiap 4 detik"| SYNC
+    SRV -->|"1. Push delta timer (12d aktif / 30d idle)"| SYNC
     SYNC -->|"2. Response bawa pending commands"| SRV
     SRV -->|"3. Eksekusi & lapor done/failed"| ACK
     MOB <-->|"4. Kirim perintah & pantau status"| CMDAPI
 ```
 
-### Alur Kerja Satu Siklus (4 Detik)
-1. **Arah 1 (Timer Live):** `gcnet-server` mengumpulkan sisa waktu seluruh workstation dari `Engine` + `Db`, membulatkannya ke menit ke atas (`(secs + 59) / 60`, `0` jika idle), lalu mengirim `POST /api/gcnet-bridge/sync`.
+### Alur Kerja Satu Siklus (Adaptif 12 Detik / 30 Detik + Delta-Only)
+1. **Arah 1 (Delta Timer Live):** `gcnet-server` mengumpulkan sisa waktu seluruh workstation dari `Engine` + `Db` (`(secs + 59) / 60`, `0` jika idle), lalu hanya mengirim PC yang menitnya berubah ke `POST /api/gcnet-bridge/sync` (resync penuh tiap 10 menit atau saat koneksi pulih). Saat tidak ada menit yang berubah, payload `pcs` dikirim `{}` sehingga tidak ada write sia-sia dan tidak ada spam Supabase Realtime.
 2. **Piggyback Perintah:** Dalam response HTTP yang sama, Vercel mengembalikan hingga 20 perintah `pending` terlama dari tabel `public.pc_commands` setelah lebih dulu menandai perintah yang lebih tua dari 5 menit sebagai `expired`.
 3. **Arah 2 (Eksekusi Remote):** Untuk tiap perintah (`unlock`, `add_time`, `stop`, `lock`), `gcnet-server` mengeksekusi langsung ke `Engine` dan mengirim sinyal WebSocket ke `gcnet-client`, lalu melaporkan hasil ke `POST /api/gcnet-bridge/ack`.
-4. **Refresh Instan:** Jika ada minimal satu perintah yang berhasil dieksekusi, `gcnet-server` langsung mengirim satu kali push timer tambahan tanpa menunggu siklus 4 detik berikutnya supaya tampilan HP langsung terbarui.
+4. **Refresh Instan:** Jika ada minimal satu perintah yang berhasil dieksekusi, `gcnet-server` langsung mengirim satu kali push delta timer tambahan tanpa menunggu siklus berikutnya supaya tampilan HP langsung terbarui.
 
 ---
 

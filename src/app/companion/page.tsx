@@ -109,7 +109,7 @@ export default function CompanionPage() {
     loadData(false);
     const poll = setInterval(() => {
       if (!document.hidden) loadData(true);
-    }, 10000);
+    }, 30000);
     const clock = setInterval(() => setNow(Date.now()), 15000);
 
     const channel = supabase
@@ -269,9 +269,9 @@ export default function CompanionPage() {
         message: "Terkirim. Menunggu gcnet-server mengeksekusi...",
       });
 
-      // Poll status up to 15s (10 x 1.5s)
-      for (let i = 0; i < 10; i++) {
-        await new Promise((r) => setTimeout(r, 1500));
+      // Poll status up to 32s (16 x 2s) to match adaptive 12s/30s bridge interval
+      for (let i = 0; i < 16; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
         const pollRes = await fetch(`/api/pc-commands?id=${cmdId}`, { cache: "no-store" });
         if (!pollRes.ok) continue;
         const pollData = await pollRes.json().catch(() => null);
