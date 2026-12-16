@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Database, CheckCircle2, AlertTriangle, Clock, XCircle, Plus, Search, Monitor, Sparkles, RotateCw, Pencil, Check, Trash2, Hourglass, User, Play, X, Volume2, VolumeX, Banknote, Lock, Moon, Zap, ChevronDown } from "lucide-react";
+import Link from "next/link";
+import { Database, CheckCircle2, AlertTriangle, Clock, XCircle, Plus, Search, Monitor, Sparkles, RotateCw, Pencil, Check, Trash2, Hourglass, User, Play, X, Volume2, VolumeX, Banknote, Lock, Moon, Zap, ChevronDown, Receipt, Download, ExternalLink } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import useSound from "use-sound";
 import type { DatabaseSchema, Booking, PC, Paket } from "@/lib/db";
@@ -19,6 +20,24 @@ export default function DataBookingPage() {
   const [manualScheduleTime, setManualScheduleTime] = useState("");
 
   const [popoverTime, setPopoverTime] = useState<string>("");
+  const [receiptModal, setReceiptModal] = useState<{ id: string; playerName: string; pcName: string } | null>(null);
+  const [receiptImgLoaded, setReceiptImgLoaded] = useState(false);
+  const [receiptImgError, setReceiptImgError] = useState(false);
+
+  const openReceiptModal = (id: string, playerName: string, pcName: string) => {
+    setReceiptImgLoaded(false);
+    setReceiptImgError(false);
+    setReceiptModal({ id, playerName, pcName });
+  };
+
+  useEffect(() => {
+    if (!receiptModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setReceiptModal(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [receiptModal]);
 
   const getDefaultScheduleTime = (b?: Booking | null) => {
     const raw = b?.start_time || b?.scheduled_at;
@@ -1032,13 +1051,24 @@ export default function DataBookingPage() {
                 >
                   <Check size={13} /> {b.payment_status === 'paid' ? 'Konfirmasi Masuk' : 'Konfirmasi'}
                 </button>
-                <button
-                  disabled={loadingId === b.id}
-                  onClick={() => handleAction(b.id, 'reject')}
-                  className="h-8 px-2.5 bg-gc-red-soft hover:bg-gc-red text-gc-red hover:text-white border border-gc-red/30 rounded-lg text-xs font-semibold transition"
-                >
-                  Batal
-                </button>
+                {b.payment_status === 'paid' && b.payment_method === 'online' ? (
+                  <button
+                    type="button"
+                    onClick={() => openReceiptModal(b.id, b.player_name, pc?.name || b.pc_id)}
+                    className="h-8 px-2.5 bg-gc-prepay-fill hover:bg-gc-prepay/20 text-gc-prepay border border-gc-prepay/35 rounded-lg text-xs font-bold transition inline-flex items-center gap-1.5"
+                    title="Lihat tiket & bukti pembayaran resmi"
+                  >
+                    <Receipt size={13} /> Bukti Bayar
+                  </button>
+                ) : (
+                  <button
+                    disabled={loadingId === b.id}
+                    onClick={() => handleAction(b.id, 'reject')}
+                    className="h-8 px-2.5 bg-gc-red-soft hover:bg-gc-red text-gc-red hover:text-white border border-gc-red/30 rounded-lg text-xs font-semibold transition"
+                  >
+                    Batal
+                  </button>
+                )}
               </>
             ) : (
               <>
@@ -1296,13 +1326,23 @@ export default function DataBookingPage() {
             >
               <Check size={13} /> {b.payment_status === 'paid' ? 'Konfirmasi Masuk' : 'Konfirmasi'}
             </button>
-            <button
-              disabled={loadingId === b.id}
-              onClick={() => handleAction(b.id, 'reject')}
-              className="h-9 px-3 bg-gc-red-soft text-gc-red border border-gc-red/30 rounded-lg text-xs font-bold"
-            >
-              Batal
-            </button>
+            {b.payment_status === 'paid' && b.payment_method === 'online' ? (
+              <button
+                type="button"
+                onClick={() => openReceiptModal(b.id, b.player_name, pc?.name || b.pc_id)}
+                className="h-9 px-3 bg-gc-prepay-fill text-gc-prepay border border-gc-prepay/35 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5"
+              >
+                <Receipt size={13} /> Bukti
+              </button>
+            ) : (
+              <button
+                disabled={loadingId === b.id}
+                onClick={() => handleAction(b.id, 'reject')}
+                className="h-9 px-3 bg-gc-red-soft text-gc-red border border-gc-red/30 rounded-lg text-xs font-bold"
+              >
+                Batal
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-1.5 pt-0.5">
@@ -2190,6 +2230,103 @@ export default function DataBookingPage() {
           )}
         </AnimatePresence>
 
+        {/* Modal Preview Bukti Pembayaran Online (Struk PNG Resmi) */}
+        <AnimatePresence>
+          {receiptModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.14 }}
+              onClick={() => setReceiptModal(null)}
+              className="fixed inset-0 z-[105] bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={{ duration: 0.16, ease: "easeOut" }}
+                onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="receipt-modal-title"
+                className="w-full max-w-md rounded-2xl bg-gc-panel border border-gc-line shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+              >
+                <div className="px-4 py-3.5 border-b border-gc-line flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-gc-prepay-fill border border-gc-prepay/30 text-gc-prepay flex items-center justify-center shrink-0">
+                      <Receipt size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 id="receipt-modal-title" className="text-sm font-extrabold text-gc-ink truncate">
+                        Bukti Bayar {receiptModal.id}
+                      </h3>
+                      <p className="text-[11px] text-gc-muted truncate">
+                        {receiptModal.playerName} · {receiptModal.pcName}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReceiptModal(null)}
+                    aria-label="Tutup modal bukti bayar"
+                    className="w-8 h-8 rounded-lg border border-gc-line bg-gc-soft hover:bg-gc-hover text-gc-muted hover:text-gc-ink flex items-center justify-center transition shrink-0"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+
+                <div className="p-4 bg-gc-soft/60 overflow-y-auto flex flex-col items-center justify-center min-h-[280px]">
+                  {!receiptImgLoaded && !receiptImgError && (
+                    <div className="w-full max-w-[340px] aspect-[3/4] rounded-xl bg-gc-panel border border-gc-line animate-pulse flex flex-col items-center justify-center gap-2 text-gc-muted">
+                      <Receipt size={24} className="opacity-40" />
+                      <span className="text-xs font-semibold">Memuat struk resmi...</span>
+                    </div>
+                  )}
+                  {receiptImgError ? (
+                    <div role="alert" className="w-full p-4 rounded-xl bg-gc-red-soft border border-gc-red/30 text-center space-y-1.5">
+                      <p className="text-xs font-bold text-gc-red">Struk belum bisa dimuat</p>
+                      <p className="text-[11px] text-gc-muted">Coba cek langsung di halaman Bukti Bayar Midtrans.</p>
+                    </div>
+                  ) : (
+                    <img
+                      src={`/api/bookings/${receiptModal.id}/receipt`}
+                      alt={`Bukti pembayaran ${receiptModal.id}`}
+                      onLoad={() => setReceiptImgLoaded(true)}
+                      onError={() => setReceiptImgError(true)}
+                      className={`w-full max-w-[360px] rounded-xl border border-gc-line shadow-sm ${receiptImgLoaded ? "block" : "hidden"}`}
+                    />
+                  )}
+                </div>
+
+                <div className="px-4 py-3 border-t border-gc-line bg-gc-panel flex flex-wrap items-center justify-between gap-2">
+                  <Link
+                    href="/admin/pembayaran"
+                    className="h-9 px-3 rounded-lg border border-gc-line bg-gc-soft hover:bg-gc-hover text-gc-ink text-xs font-bold inline-flex items-center gap-1.5 transition"
+                  >
+                    <ExternalLink size={13} /> Cek Midtrans
+                  </Link>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`/api/bookings/${receiptModal.id}/receipt`}
+                      download={`bukti-gcnet-${receiptModal.id}.png`}
+                      className="h-9 px-3.5 rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-xs font-bold inline-flex items-center gap-1.5 transition shadow-sm"
+                    >
+                      <Download size={13} /> Simpan PNG
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setReceiptModal(null)}
+                      className="h-9 px-3 rounded-lg border border-gc-line bg-gc-soft hover:bg-gc-hover text-gc-ink text-xs font-bold transition"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
       </div>
     </PinGuard>

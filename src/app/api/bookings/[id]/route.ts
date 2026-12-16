@@ -155,6 +155,12 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       });
       if (booking.payment_status !== 'paid') await sendBookingInvoice(id);
     } else if (action === 'reject') {
+      if (booking.payment_status === 'paid' && booking.payment_method === 'online') {
+        return NextResponse.json(
+          { error: 'Booking yang sudah lunas online tidak bisa ditolak langsung.' },
+          { status: 400 }
+        );
+      }
       // Delete booking
       await supabaseAdmin.from('bookings').delete().eq('id', id);
 
