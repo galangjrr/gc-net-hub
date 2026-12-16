@@ -1,6 +1,33 @@
 # Dokumentasi Integrasi Bridge: GC Net Booking & gcnet-server
 
-Dokumen ini menjadi panduan teknis dan operasional satu pintu untuk jembatan komunikasi 2 arah antara aplikasi web **GC Net Booking** (Next.js + Supabase + Vercel) dan software billing lokal **gcnet-server** (Rust + SQLite + Slint di LAN warnet).
+Dokumen ini menjadi panduan teknis dan operasional satu pintu untuk jembatan komunikasi 2 arah antara aplikasi web **GC Net Booking** (Next.js + Supabase + Vercel) dan software billing lokal **GC Net Billing** (`gcnet-server` + `gcnet-client`, Rust + SQLite + Slint di LAN warnet).
+
+---
+
+## 0. Peran Masing-Masing Sistem & Batas Tanggung Jawab
+
+Kedua aplikasi dirancang saling melengkapi dengan pembagian peran yang tegas agar tidak tumpang tindih. Analogi sederhananya: **GC Net Booking** adalah resepsionis online di depan pintu, sedangkan **GC Net Billing** adalah ruang mesin fisik yang menyalakan, menghitung waktu, dan mengunci komputer di dalam warnet.
+
+### Peran GC Net Booking (Web Cloud — Vercel & Supabase)
+- **Portal Antrean & Booking Online:** Menangani daftar tunggu pemain saat PC penuh, pilihan paket durasi, serta urutan giliran otomatis (`Urutan 1`, `Antre #2`, dst).
+- **Pembayaran Online QRIS & Bukti Bayar:** Mengelola transaksi Midtrans Production, verifikasi status lunas otomatis lewat webhook, pengiriman invoice email, dan generator struk resmi PNG.
+- **Informasi Publik & Komunikasi Member:** Menampilkan status live ketersediaan PC, estimasi waktu kosong, lokasi warnet, aturan main, akun member web, serta chat privat 1 lawan 1 antara member dan kasir.
+- **Remote Companion Mobile (`/companion`):** Dashboard HP operator untuk memantau sisa waktu seluruh bilik dari ruangan terpisah, menandai PC `Maintenance`, dan mengirim perintah remote (`unlock`, `add_time`, `stop`, `lock`) ke kasir.
+
+### Peran GC Net Billing / `gcnet` (Desktop LAN — PC Kasir & 11 Bilik)
+- **Kontrol Fisik Bilik (`gcnet-client`):** Menjalankan lock screen anti-kill (Windows Service + Watchdog), membuka layar saat sesi dimulai, menghitung mundur timer di layar pemain, memberi peringatan suara, mengunci otomatis saat waktu habis, dan mematikan PC yang nganggur (`idle_shutdown_min`).
+- **Mesin Billing & Timer Otoritatif (`gcnet-server`):** Menjadi satu-satunya sumber kebenaran sisa waktu bermain tiap bilik secara detik-demi-detik (`Engine`), tetap jalan 100 persen di LAN walaupun internet warnet sedang mati.
+- **Operasional Kasir Harian Lokal:** Mencatat transaksi tunai/paket di meja kasir, login akun member & kupon di lock screen bilik, kasir kantin/POS (makanan, minuman, stok), void transaksi, log sistem, dan backup database lokal (`gcnet.db`).
+
+### Peta Source of Truth (Siapa Pemegang Data Utama)
+
+| Domain Data | Pemegang Utama (Source of Truth) | Arah Sinkronisasi |
+| --- | --- | --- |
+| Sisa waktu main & status aktif/kosong PC | **GC Net Billing (`gcnet-server`)** | Push ke Web Booking tiap 4 detik |
+| Status `Maintenance` PC (sedang rusak/ganti unit) | **GC Net Booking (Supabase `pcs`)** | Web Booking menolak timpaan sync pada PC maintenance |
+| Antrean booking, urutan giliran & pembayaran QRIS | **GC Net Booking (Supabase)** | Dikelola penuh di Web Booking & HP Operator |
+| Perintah kontrol PC dari HP (`/companion`) | **GC Net Booking -> `gcnet-server`** | Web menaruh antrean di `pc_commands`, `gcnet-server` mengeksekusi & melapor hasil |
+| Transaksi kasir fisik, POS kantin, & lock screen bilik | **GC Net Billing (`gcnet.db`)** | Lokal LAN (tetap jalan meski offline) |
 
 ---
 
