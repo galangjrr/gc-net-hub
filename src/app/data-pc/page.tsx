@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Plus, Pencil, Trash2, Search, X, Check, ShieldAlert } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, X, Check, ShieldAlert, Wrench } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import type { DatabaseSchema, PC } from "@/lib/db";
 import GcIcon from "@/components/gc-icon";
+import PinGuard from "@/components/PinGuard";
 
 export default function DataPC() {
   const [db, setDb] = useState<DatabaseSchema | null>(null);
@@ -20,6 +21,48 @@ export default function DataPC() {
   // Modal State for Confirm Delete
   const [deletingPc, setDeletingPc] = useState<PC | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  const toggleMaintenance = async (pc: PC) => {
+    if (togglingId) return;
+    const isCurrentlyMaint = pc.status === "maintenance";
+    const nextStatus: "available" | "maintenance" = isCurrentlyMaint ? "available" : "maintenance";
+
+    setTogglingId(pc.id);
+    setDb((prev) =>
+      prev
+        ? {
+            ...prev,
+            pcs: prev.pcs.map((item) =>
+              item.id === pc.id
+                ? {
+                    ...item,
+                    status: nextStatus,
+                    expected_empty_time: nextStatus === "maintenance" ? undefined : item.expected_empty_time,
+                  }
+                : item
+            ),
+          }
+        : prev
+    );
+
+    try {
+      const res = await fetch("/api/pcs", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: pc.id,
+          status: nextStatus,
+          ...(nextStatus === "maintenance" ? { expected_empty_time: null } : {}),
+        }),
+      });
+      if (!res.ok) throw new Error("Gagal mengubah status maintenance");
+    } catch {
+      await loadData();
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   // Form State
   const initialFormState: PC = {
@@ -236,7 +279,10 @@ export default function DataPC() {
     );
   }
 
+  const maintCount = (db?.pcs || []).filter((p) => p.status === "maintenance").length;
+
   return (
+    <PinGuard>
     <div className="min-h-screen bg-gc-bg p-3 sm:p-5 md:p-6 pt-14 md:pt-6 text-gc-ink space-y-4 sm:space-y-5 pb-28">
       <div className="w-full max-w-[1680px] 2xl:max-w-[2200px] mx-auto space-y-4 sm:space-y-5">
         
@@ -256,10 +302,16 @@ export default function DataPC() {
             </div>
           </div>
           
-          <div className="flex items-center gap-2.5 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
             <span className="bg-gc-panel border border-gc-line px-3 py-2 rounded-lg text-xs font-bold font-mono tabular-nums text-gc-ink">
               Total: {totalCount} Unit PC
             </span>
+            {maintCount > 0 && (
+              <span className="bg-gc-red-soft border border-gc-red/30 px-3 py-2 rounded-lg text-xs font-bold font-mono tabular-nums text-gc-red inline-flex items-center gap-1.5">
+                <Wrench size={13} />
+                {maintCount} Maintenance
+              </span>
+            )}
             <button 
               type="button"
               onClick={openAdd}
@@ -310,17 +362,47 @@ export default function DataPC() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gc-line bg-gc-panel">
-                {filteredPcs.map(pc => (
-                  <tr key={pc.id} className="hover:bg-gc-soft/50 transition-colors">
+                {filteredPcs.map(pc => {
+                  const isMaint = pc.status === "maintenance";
+                  const isBusy = togglingId === pc.id;
+                  return (
+                  <tr key={pc.id} className={`transition-colors ${isMaint ? "bg-gc-red-soft/25 hover:bg-gc-red-soft/40" : "hover:bg-gc-soft/50"}`}>
                     {/* ID dan Nama Unit */}
                     <td className="px-5 xl:px-6 py-4 align-top">
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1.5">
                         <span className="font-extrabold text-gc-ink text-base xl:text-lg tracking-tight">
                           {pc.name || pc.id}
                         </span>
                         <span className="text-xs text-gc-accent font-bold uppercase tracking-wide font-mono tabular-nums">
                           ID: {pc.id}
                         </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isMaint}
+                          disabled={isBusy}
+                          onClick={() => toggleMaintenance(pc)}
+                          className={`mt-1 inline-flex items-center gap-2 self-start px-2.5 py-1 rounded-full border text-[11px] font-bold transition disabled:opacity-50 ${
+                            isMaint
+                              ? "bg-gc-red-soft border-gc-red/40 text-gc-red"
+                              : "bg-gc-soft border-gc-line text-gc-muted hover:text-gc-ink hover:border-gc-line-focus"
+                          }`}
+                          title={isMaint ? "Matikan mode maintenance" : "Aktifkan mode maintenance"}
+                        >
+                          <span
+                            className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                              isMaint ? "bg-gc-red" : "bg-gc-line-focus/60"
+                            }`}
+                          >
+                            <span
+                              className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
+                                isMaint ? "translate-x-3.5" : "translate-x-0.5"
+                              }`}
+                            />
+                          </span>
+                          <Wrench size={11} />
+                          <span>{isMaint ? "Maintenance" : "Aktif"}</span>
+                        </button>
                       </div>
                     </td>
 
@@ -402,7 +484,8 @@ export default function DataPC() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
                 {filteredPcs.length === 0 && (
                   <tr>
                     <td colSpan={5} className="p-12 text-center">
@@ -431,8 +514,11 @@ export default function DataPC() {
 
         {/* Mobile View Cards */}
         <div className="md:hidden flex flex-col gap-3.5">
-          {filteredPcs.map(pc => (
-            <div key={pc.id} className="bg-gc-panel border border-gc-line p-4 rounded-xl space-y-3.5">
+          {filteredPcs.map(pc => {
+            const isMaint = pc.status === "maintenance";
+            const isBusy = togglingId === pc.id;
+            return (
+            <div key={pc.id} className={`border p-4 rounded-xl space-y-3.5 ${isMaint ? "bg-gc-red-soft/20 border-gc-red/35" : "bg-gc-panel border-gc-line"}`}>
               <div className="flex justify-between items-start gap-2">
                 <div>
                   <h3 className="font-extrabold text-gc-ink text-base">{pc.name || pc.id}</h3>
@@ -458,6 +544,31 @@ export default function DataPC() {
                     <Trash2 size={15} />
                   </button>
                 </div>
+              </div>
+
+              {/* Mobile Maintenance Toggle */}
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-gc-soft/70 border border-gc-line">
+                <span className={`text-xs font-bold inline-flex items-center gap-1.5 ${isMaint ? "text-gc-red" : "text-gc-ink"}`}>
+                  <Wrench size={13} />
+                  {isMaint ? "Sedang Maintenance" : "Status Unit Aktif"}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isMaint}
+                  aria-label={`Toggle maintenance ${pc.name || pc.id}`}
+                  disabled={isBusy}
+                  onClick={() => toggleMaintenance(pc)}
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-50 ${
+                    isMaint ? "bg-gc-red" : "bg-gc-line-focus/60"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      isMaint ? "translate-x-4.5" : "translate-x-0.5"
+                    }`}
+                  />
+                </button>
               </div>
 
               <div className="space-y-2.5 text-xs bg-gc-soft/60 p-3.5 rounded-lg border border-gc-line">
@@ -487,7 +598,8 @@ export default function DataPC() {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
           {filteredPcs.length === 0 && (
             <div className="p-8 text-center bg-gc-panel border border-gc-line rounded-xl flex flex-col items-center gap-2.5">
               <img
@@ -834,5 +946,6 @@ export default function DataPC() {
         )}
       </AnimatePresence>
     </div>
+    </PinGuard>
   );
 }
