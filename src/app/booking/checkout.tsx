@@ -301,13 +301,13 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
       : chosen && !stale
         ? chosen.wait === 0
           ? chosen.queueCount > 0
-            ? `Ronde ${chosen.queueCount + 1} (setelah ${chosen.queueCount} booking)`
+            ? `Giliran ke-${chosen.queueCount + 1} (setelah ${chosen.queueCount} antre)`
             : "Langsung main"
           : chosen.wait !== null && chosen.wait > 0
-            ? `Antre ±${formatCompactWait(chosen.wait)}${chosen.queueCount > 0 ? ` · Ronde ${chosen.queueCount + 1}` : ""}`
+            ? `Antre ±${formatCompactWait(chosen.wait)}${chosen.queueCount > 0 ? ` · Giliran ke-${chosen.queueCount + 1}` : ""}`
             : "Antre sekarang"
         : chosen && chosen.queueCount > 0
-          ? `Ronde ${chosen.queueCount + 1} (setelah ${chosen.queueCount} booking)`
+          ? `Giliran ke-${chosen.queueCount + 1} (setelah ${chosen.queueCount} antre)`
           : "Antre sekarang";
 
   const freePcs = useMemo(() => pcOptions.filter((o) => o.wait === 0), [pcOptions]);
@@ -629,7 +629,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
           )}
           {queueCount > 0 && (
             <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-gc-postpay-fill text-gc-postpay border border-gc-postpay/35">
-              {queueCount} booking · Ronde {queueCount + 1}
+              {queueCount} antre · giliran ke-{queueCount + 1}
             </span>
           )}
         </div>

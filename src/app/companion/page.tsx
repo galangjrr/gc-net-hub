@@ -411,7 +411,7 @@ export default function CompanionPage() {
                       ) : hasBooking ? (
                         <div className="space-y-1">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gc-postpay-fill border border-gc-postpay/35 text-gc-postpay text-[10px] font-extrabold">
-                            <Users size={10} /> {queueBookings.length} Booking · Ronde {queueBookings.length + 1}
+                            <Users size={10} /> {queueBookings.length} Antre
                           </span>
                           <p className="text-[11px] font-bold text-gc-ink truncate">
                             {firstBooker}
@@ -525,7 +525,7 @@ export default function CompanionPage() {
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <span className="px-1.5 py-0.5 rounded bg-gc-accent/12 text-gc-accent text-[10px] font-mono font-extrabold">
-                                  Ronde {idx + 1}
+                                  Antre #{idx + 1}
                                 </span>
                                 <span className="text-xs font-extrabold text-gc-ink truncate">
                                   {b.player_name}
