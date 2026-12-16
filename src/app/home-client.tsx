@@ -421,40 +421,44 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               ))}
             </div>
 
-            <div className="flex flex-wrap gap-2.5 items-center">
-              <Link
-                href="/booking"
-                className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold text-sm transition active:scale-[0.98] shadow-xs group"
-              >
-                <span>Booking Sekarang</span>
-                <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />
-              </Link>
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 items-center">
+                <Link
+                  href="/booking"
+                  className="inline-flex items-center justify-center gap-2 h-10 px-4 sm:px-5 rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold text-sm transition active:scale-[0.98] shadow-xs group"
+                >
+                  <span>Booking Sekarang</span>
+                  <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5 shrink-0" />
+                </Link>
 
-              <Link
-                href="/bayar"
-                className="inline-flex items-center justify-center gap-2 h-10 px-4 bg-gc-panel hover:bg-gc-soft text-gc-ink border border-gc-line hover:border-gc-line-focus rounded-lg font-bold text-sm transition active:scale-[0.98]"
-              >
-                <GcIcon src="/gcnet/icons/action/act-qris.svg" size={15} className="text-gc-accent" />
-                <span>Bayar Booking</span>
-              </Link>
+                <Link
+                  href="/bayar"
+                  className="inline-flex items-center justify-center gap-2 h-10 px-4 bg-gc-panel hover:bg-gc-soft text-gc-ink border border-gc-line hover:border-gc-line-focus rounded-lg font-bold text-sm transition active:scale-[0.98]"
+                >
+                  <GcIcon src="/gcnet/icons/action/act-qris.svg" size={15} className="text-gc-accent shrink-0" />
+                  <span>Bayar Booking</span>
+                </Link>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => setShowTcModal(true)}
-                className="inline-flex items-center justify-center gap-2 h-10 px-4 bg-gc-soft/80 hover:bg-gc-hover text-gc-muted hover:text-gc-ink border border-gc-line rounded-lg font-bold text-xs transition"
-              >
-                Aturan Main
-              </button>
-
-              <a
-                href="https://maps.app.goo.gl/8cUKdmQDwXJ4vh9L9"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 h-10 px-4 bg-gc-soft/80 hover:bg-gc-hover text-gc-muted hover:text-gc-ink border border-gc-line rounded-lg font-bold text-xs transition"
-              >
-                <MapPin size={14} className="text-gc-accent shrink-0" />
-                <span>Lokasi Warnet</span>
-              </a>
+              <div className="flex items-center gap-4 text-xs font-bold text-gc-muted pl-0.5">
+                <button
+                  type="button"
+                  onClick={() => setShowTcModal(true)}
+                  className="inline-flex items-center gap-1.5 hover:text-gc-ink transition"
+                >
+                  <span>Aturan Main</span>
+                </button>
+                <span className="text-gc-line" aria-hidden="true">•</span>
+                <a
+                  href="https://maps.app.goo.gl/8cUKdmQDwXJ4vh9L9"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 hover:text-gc-ink transition"
+                >
+                  <MapPin size={13} className="text-gc-accent shrink-0" />
+                  <span>Lokasi Warnet (Google Maps)</span>
+                </a>
+              </div>
             </div>
           </div>
 
@@ -775,10 +779,10 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                         <>
                           <div className="flex items-center gap-1.5 min-w-0 text-gc-prepay">
                             <CheckCircle2 size={13} className="shrink-0" />
-                            <span className="truncate font-bold">{pcLabel} Kosong</span>
+                            <span className="truncate font-bold">Siap Masuk {pcLabel}</span>
                           </div>
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-gc-prepay-fill text-gc-prepay border border-gc-prepay/25 shrink-0 ml-2">
-                            Standby
+                            Aktif
                           </span>
                         </>
                       )}
