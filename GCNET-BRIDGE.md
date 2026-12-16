@@ -28,6 +28,14 @@ Kedua aplikasi dirancang saling melengkapi dengan pembagian peran yang tegas aga
 | Antrean booking, urutan giliran & pembayaran QRIS | **GC Net Booking (Supabase)** | Dikelola penuh di Web Booking & HP Operator |
 | Perintah kontrol PC dari HP (`/companion`) | **GC Net Booking -> `gcnet-server`** | Web menaruh antrean di `pc_commands`, `gcnet-server` mengeksekusi & melapor hasil |
 | Transaksi kasir fisik, POS kantin, & lock screen bilik | **GC Net Billing (`gcnet.db`)** | Lokal LAN (tetap jalan meski offline) |
+| Akun member, saldo deposit, & riwayat top-up | **Terpadu (Web Booking <-> `gcnet-server`, Fase 2)** | Satu akun berlaku untuk booking online dan login bilik; sinkron 2 arah berbasis ledger idempoten |
+
+### Visi Member & Saldo Terpadu (Berlaku untuk Booking & Billing)
+Member tidak dipisah antara "member web" dan "member warnet". Satu akun member berlaku penuh di kedua sisi:
+- **Satu Saldo Serbaguna:** Saldo member bisa diisi lewat **QRIS Midtrans di `/member`** maupun **tunai di meja kasir `gcnet-server`**, lalu bisa dipakai untuk membayar antrean booking online atau otomatis terpakai saat login di lock screen PC bilik.
+- **Konversi Rupiah vs Detik:** Di Supabase saldo tercatat dalam satuan Rupiah (`members.balance`), sedangkan di `gcnet.db` billing memakai satuan detik (`members.balance_secs`) berbasis tarif per jam (`hourly_rate`). Pada Fase 2 sinkronisasi member, konversi dan mutasi akan dicatat lewat **ledger idempoten** agar top-up atau potongan tidak pernah ganda.
+- **Offline-First di Bilik:** Member yang mendaftar di web (termasuk lewat Google) dapat mengatur username & password/PIN khusus bilik yang hash-nya disinkronkan ke `gcnet.db`, sehingga tetap bisa login di bilik walaupun internet warnet sedang putus.
+- **Anti Double-Spend:** Saat member sedang aktif bermain di bilik (`gcnet-server`), pemakaian saldo di web dijaga agar tidak bisa dibelanjakan ganda sampai sesi selesai atau saldo terkunci sinkron.
 
 ---
 
@@ -296,8 +304,11 @@ cargo test -p gcnet-server
 
 ---
 
-## 10. Roadmap Pengembangan Lanjutan (Opsional)
+## 10. Roadmap Pengembangan Lanjutan
 
+- **Fase 2 — Sinkronisasi Member & Saldo Terpadu (Prioritas Utama):**
+  - Top-up saldo member via Midtrans QRIS di `/member` dengan idempotency key.
+  - Sinkronisasi 2 arah akun member (username, hash password/PIN bilik, status lock) dan mutasi saldo antara Supabase dan `gcnet.db` lewat ledger agar top-up web langsung bisa dipakai login di bilik, dan top-up tunai kasir / sisa main bilik langsung terbarui di web.
+  - Guard anti-double-spend saat akun member sedang aktif di bilik.
 - **Auto-Unlock dari Data Booking:** Menambahkan tombol atau hook di `/data-booking` agar klik **Konfirmasi Masuk** otomatis mengirim perintah `unlock` sesuai durasi paket booking ke `public.pc_commands`.
 - **Sinkronisasi Daftar Paket & Harga:** Menyamakan daftar paket di `gcnet.db` dengan tabel `pakets` di Supabase.
-- **Sinkronisasi Saldo Member:** Menghubungkan top-up saldo QRIS di `/member` langsung ke `balance_secs` akun member di `gcnet-server`.
