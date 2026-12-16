@@ -17,13 +17,24 @@ export async function GET(request: Request) {
       .from('chat_messages')
       .select('*')
       .order('created_at', { ascending: true })
-      .limit(100);
+      .limit(adminSession ? 300 : 100);
 
     if (memberUser) {
       // Member hanya boleh melihat thread privat miliknya sendiri (pesan sendiri + balasan operator ke dirinya)
       query = query.eq('member_id', memberUser.id);
     } else if (adminSession) {
       const { searchParams } = new URL(request.url);
+      if (searchParams.get('unread_only') === '1') {
+        const { count, error: countErr } = await supabaseAdmin
+          .from('chat_messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('sender_role', 'member')
+          .eq('is_read', false);
+        if (countErr && countErr.code !== 'PGRST205') {
+          return NextResponse.json({ success: false, error: countErr.message }, { status: 400 });
+        }
+        return NextResponse.json({ success: true, unread: count || 0 }, { headers: { 'Cache-Control': 'no-store' } });
+      }
       const requestedMember = searchParams.get('member_id') || searchParams.get('sender_id');
       if (requestedMember) {
         const safeId = requestedMember.replace(/[^a-zA-Z0-9_-]/g, '');
@@ -129,6 +140,38 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, data }, { status: 201 });
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : 'Internal Server Error';
+    return NextResponse.json({ success: false, error: errorMessage }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const adminSession = getAdminSession(request);
+    if (!adminSession) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const rawMemberId = typeof body?.member_id === 'string' ? body.member_id : '';
+    const safeMemberId = rawMemberId.replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!safeMemberId) {
+      return NextResponse.json({ success: false, error: 'member_id wajib diisi.' }, { status: 400 });
+    }
+
+    const { error } = await supabaseAdmin
+      .from('chat_messages')
+      .update({ is_read: true })
+      .eq('member_id', safeMemberId)
+      .eq('sender_role', 'member')
+      .eq('is_read', false);
+
+    if (error && error.code !== 'PGRST205') {
+      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+    }
+
+    return NextResponse.json({ success: true });
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'Internal Server Error';
     return NextResponse.json({ success: false, error: errorMessage }, { status: 500 });

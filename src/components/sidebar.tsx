@@ -36,6 +36,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/companion", label: "GC Hub Mobile", iconSrc: "/gcnet/icons/nav/nav-komputer.svg" },
       { href: "/data-booking", label: "Antrean Booking", iconSrc: "/gcnet/icons/badge/badge-clock.svg" },
+      { href: "/admin/chat", label: "Chat Member", iconSrc: "/gcnet/icons/nav/nav-account.svg" },
       { href: "/admin/pembayaran", label: "Pembayaran & Bukti", iconSrc: "/gcnet/icons/action/act-qris.svg" },
       { href: "/data-pc", label: "Data PC & Spek", iconSrc: "/gcnet/icons/nav/nav-komputer.svg" },
     ],
@@ -89,8 +90,10 @@ function SidebarContent() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [memberUser, setMemberUser] = useState<any>(null);
+  const [memberProfileUsername, setMemberProfileUsername] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [isDark, setIsDark] = useState(false);
 
   const [clickCount, setClickCount] = useState(0);
@@ -154,18 +157,49 @@ function SidebarContent() {
       } catch (_) {}
     };
 
+    const fetchUnreadChat = async () => {
+      try {
+        const res = await fetch("/api/chat/messages?unread_only=1", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data?.unread === "number") {
+            setUnreadChatCount(data.unread);
+          }
+        }
+      } catch (_) {}
+    };
+
+    const syncMemberProfile = async (user: any) => {
+      setMemberUser(user || null);
+      if (!user?.id) {
+        setMemberProfileUsername(null);
+        return;
+      }
+      try {
+        const { data } = await supabase
+          .from("members")
+          .select("username")
+          .eq("id", user.id)
+          .maybeSingle();
+        setMemberProfileUsername(data?.username || null);
+      } catch (_) {
+        setMemberProfileUsername(null);
+      }
+    };
+
     checkAuth().then((authed) => {
       if (authed) {
         fetchPending();
+        fetchUnreadChat();
       }
     });
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setMemberUser(session?.user || null);
+      syncMemberProfile(session?.user || null);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setMemberUser(session?.user || null);
+      syncMemberProfile(session?.user || null);
     });
 
     const interval = setInterval(async () => {
@@ -173,6 +207,7 @@ function SidebarContent() {
       const authed = await checkAuth();
       if (authed) {
         fetchPending();
+        fetchUnreadChat();
       }
     }, 30000);
 
@@ -204,7 +239,11 @@ function SidebarContent() {
     ? NAV_GROUPS.filter((g) => !g.admin)
     : NAV_GROUPS.filter((g) => !g.admin || isUnlocked);
   const showGroupHeaders = visibleGroups.length > 1;
-  const memberDisplayName = memberUser?.user_metadata?.username || memberUser?.email?.split("@")[0] || "Member";
+  const memberDisplayName =
+    memberProfileUsername ||
+    memberUser?.user_metadata?.username ||
+    memberUser?.email?.split("@")[0] ||
+    "Member";
 
   const wordmarkSrc = isDark
     ? "/gcnet/brand/wordmark-sidebar-horizontal-dark.svg?v=2"
@@ -229,6 +268,7 @@ function SidebarContent() {
               );
               const isActive = pathname === item.href && !activeChild;
               const isBookingTab = item.href === "/data-booking";
+              const isChatTab = item.href === "/admin/chat";
 
               return (
                 <div key={item.href}>
@@ -251,6 +291,11 @@ function SidebarContent() {
                     {isBookingTab && pendingCount > 0 && (
                       <span className="px-1.5 py-0.5 bg-gc-red text-white text-[11px] font-mono font-bold rounded-full tabular-nums">
                         {pendingCount}
+                      </span>
+                    )}
+                    {isChatTab && unreadChatCount > 0 && (
+                      <span className="px-1.5 py-0.5 bg-gc-red text-white text-[11px] font-mono font-bold rounded-full tabular-nums">
+                        {unreadChatCount}
                       </span>
                     )}
                   </Link>

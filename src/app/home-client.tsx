@@ -288,30 +288,6 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
         <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 lg:gap-10">
 
           <div className="max-w-xl flex-1 w-full">
-            {/* Mobile Hero Brand Badge */}
-            <div className="md:hidden flex items-center gap-3 mb-4">
-              <img
-                src="/gcnet/animated/gc-logo-animated.svg"
-                alt="GC Net"
-                width={42}
-                height={42}
-                className="w-[42px] h-[42px] shrink-0"
-              />
-              <div>
-                <img
-                  src="/gcnet/brand/wordmark-sidebar-horizontal.svg?v=2"
-                  alt="GC Net"
-                  className="h-5 w-auto dark:hidden"
-                />
-                <img
-                  src="/gcnet/brand/wordmark-sidebar-horizontal-dark.svg?v=2"
-                  alt="GC Net"
-                  className="h-5 w-auto hidden dark:block"
-                />
-                <span className="text-[11px] font-semibold text-gc-muted block">Booking & Arena</span>
-              </div>
-            </div>
-
             {/* ── Member Personalization Widget ── */}
             {myActiveBooking ? (
               <div className="mb-4 p-3.5 rounded-xl bg-gc-panel/95 border border-gc-accent/35 shadow-sm backdrop-blur-md">
@@ -377,20 +353,12 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <Link
-                    href="/booking"
-                    className="px-3 py-1.5 rounded-lg bg-gc-accent text-gc-on-accent text-xs font-bold hover:bg-gc-accent-hover transition"
-                  >
-                    Booking
-                  </Link>
-                  <Link
-                    href="/member"
-                    className="px-2.5 py-1.5 rounded-lg bg-gc-soft hover:bg-gc-hover text-gc-ink text-xs font-bold transition"
-                  >
-                    Profil
-                  </Link>
-                </div>
+                <Link
+                  href="/member"
+                  className="px-3 py-1.5 rounded-lg bg-gc-soft hover:bg-gc-hover text-gc-ink text-xs font-bold transition"
+                >
+                  Profil
+                </Link>
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2 mb-4">
