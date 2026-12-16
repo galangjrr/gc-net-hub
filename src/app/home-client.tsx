@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence, Variants } from "motion/react";
-import { Monitor, ArrowRight, CheckCircle2, Sparkles, Clock, Crown, UtensilsCrossed, Ban, Banknote, AlertTriangle, Check, X, Hourglass, Flame, MapPin } from "lucide-react";
+import { Monitor, ArrowRight, CheckCircle2, Sparkles, Clock, Crown, UtensilsCrossed, Ban, Banknote, AlertTriangle, Check, X, Hourglass, Flame, MapPin, ScrollText } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
@@ -440,23 +440,23 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 </Link>
               </div>
 
-              <div className="flex items-center gap-4 text-xs font-bold text-gc-muted pl-0.5">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 items-center">
                 <button
                   type="button"
                   onClick={() => setShowTcModal(true)}
-                  className="inline-flex items-center gap-1.5 hover:text-gc-ink transition"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg bg-gc-panel/85 hover:bg-gc-soft text-gc-ink border border-gc-line hover:border-gc-line-focus font-bold text-xs transition active:scale-[0.98]"
                 >
+                  <ScrollText size={14} className="text-gc-accent shrink-0" />
                   <span>Aturan Main</span>
                 </button>
-                <span className="text-gc-line" aria-hidden="true">•</span>
                 <a
                   href="https://maps.app.goo.gl/8cUKdmQDwXJ4vh9L9"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 hover:text-gc-ink transition"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg bg-gc-panel/85 hover:bg-gc-soft text-gc-ink border border-gc-line hover:border-gc-line-focus font-bold text-xs transition active:scale-[0.98]"
                 >
-                  <MapPin size={13} className="text-gc-accent shrink-0" />
-                  <span>Lokasi Warnet (Google Maps)</span>
+                  <MapPin size={14} className="text-gc-accent shrink-0" />
+                  <span>Lokasi Warnet</span>
                 </a>
               </div>
             </div>
