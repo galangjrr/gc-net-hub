@@ -514,8 +514,8 @@ export default function KasirPage() {
           </div>
 
           {/* Sisi Kanan: Keranjang Kasir & Konteks Pengantaran */}
-          <div className="w-full lg:w-[340px] xl:w-[360px] 2xl:w-[400px] shrink-0 lg:sticky lg:top-6">
-            <div className="bg-gc-panel border border-gc-line rounded-xl p-3.5 sm:p-4 flex flex-col shadow-sm gap-3 lg:h-[calc(100dvh-3rem)]">
+          <div className="w-full lg:w-[340px] xl:w-[360px] 2xl:w-[400px] shrink-0 lg:sticky lg:top-6 pb-20 lg:pb-0">
+            <div className="bg-gc-panel border border-gc-line rounded-xl p-3.5 sm:p-4 flex flex-col shadow-sm gap-3 lg:h-[calc(100dvh-6.5rem)]">
               
               {/* Header Keranjang */}
               <div className="flex items-center justify-between pb-2.5 border-b border-gc-line shrink-0">
