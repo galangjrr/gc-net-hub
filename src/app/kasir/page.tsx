@@ -207,8 +207,8 @@ export default function KasirPage() {
 
   return (
     <PinGuard>
-      <div className="min-h-screen bg-gc-bg p-3 sm:p-5 md:p-6 pt-14 md:pt-6 text-gc-ink space-y-4">
-        <div className="max-w-[1400px] 2xl:max-w-[1720px] mx-auto flex flex-col xl:flex-row gap-4 sm:gap-5 items-start">
+      <div className="min-h-screen bg-gc-bg p-3 sm:p-5 md:p-6 pt-14 md:pt-6 text-gc-ink">
+        <div className="max-w-[1440px] 2xl:max-w-[1720px] mx-auto flex flex-col lg:flex-row gap-4 sm:gap-5 items-start">
           
           {/* Sisi Kiri: Katalog Barang */}
           <div className="flex-1 w-full space-y-4">
@@ -514,14 +514,19 @@ export default function KasirPage() {
           </div>
 
           {/* Sisi Kanan: Keranjang Kasir & Konteks Pengantaran */}
-          <div className="w-full xl:w-[340px] 2xl:w-[380px] shrink-0 xl:sticky xl:top-6">
-            <div className="bg-gc-panel border border-gc-line rounded-xl p-3.5 sm:p-4 flex flex-col justify-between shadow-sm space-y-3">
+          <div className="w-full lg:w-[340px] xl:w-[360px] 2xl:w-[400px] shrink-0 lg:sticky lg:top-6">
+            <div className="bg-gc-panel border border-gc-line rounded-xl p-3.5 sm:p-4 flex flex-col shadow-sm gap-3 lg:h-[calc(100dvh-3rem)]">
               
               {/* Header Keranjang */}
-              <div className="flex items-center justify-between pb-2.5 border-b border-gc-line">
+              <div className="flex items-center justify-between pb-2.5 border-b border-gc-line shrink-0">
                 <h2 className="font-bold text-xs sm:text-sm text-gc-ink flex items-center gap-2 tracking-tight">
                   <GcIcon src="/gcnet/icons/nav/nav-pos.svg" size={16} className="text-gc-accent" />
                   <span>Keranjang Kasir</span>
+                  {cart.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-gc-accent/10 text-gc-accent border border-gc-accent/25 font-mono text-[10px] font-bold tabular-nums">
+                      {cart.reduce((sum, i) => sum + i.qty, 0)} pcs
+                    </span>
+                  )}
                 </h2>
                 {cart.length > 0 && (
                   <button
@@ -534,7 +539,7 @@ export default function KasirPage() {
               </div>
 
               {/* Konteks Target Pesanan Kasir */}
-              <div className="space-y-2 bg-gc-soft border border-gc-line p-2.5 rounded-lg">
+              <div className="space-y-2 bg-gc-soft border border-gc-line p-2.5 rounded-lg shrink-0">
                 <span className="text-[11px] font-semibold text-gc-muted block">
                   Tujuan Pesanan
                 </span>
@@ -589,18 +594,18 @@ export default function KasirPage() {
 
               {/* Daftar Barang di Keranjang */}
               {cart.length === 0 ? (
-                <div className="py-8 flex flex-col items-center justify-center text-gc-muted font-medium text-xs space-y-1.5 border border-dashed border-gc-line rounded-lg bg-gc-soft/40">
+                <div className="flex-1 min-h-[200px] py-8 flex flex-col items-center justify-center text-gc-muted font-medium text-xs space-y-1.5 border border-dashed border-gc-line rounded-lg bg-gc-soft/40">
                   <GcIcon src="/gcnet/icons/nav/nav-pos.svg" size={24} className="opacity-45" />
                   <span>Keranjang Masih Kosong</span>
                 </div>
               ) : (
-                <div className="max-h-[240px] overflow-y-auto divide-y divide-gc-line pr-1 space-y-2 custom-scrollbar">
+                <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-gc-line pr-1 custom-card-scrollbar">
                   {cart.map((item) => {
                     const lineTotal = calcItemLineTotal(item.product, item.qty);
                     const normalTotal = item.product.price * item.qty;
                     const saved = normalTotal - lineTotal;
                     return (
-                    <div key={item.product.id} className="pt-2 flex items-center justify-between gap-2">
+                    <div key={item.product.id} className="py-2.5 first:pt-1 flex items-center justify-between gap-2">
                       <div className="flex-1 min-w-0 pr-1">
                         <h4 className="font-semibold text-gc-ink text-xs break-words line-clamp-1">
                           {cleanName(item.product.name)}
@@ -649,7 +654,7 @@ export default function KasirPage() {
               )}
 
               {/* Total dan Tombol Bayar */}
-              <div className="pt-2.5 border-t border-gc-line space-y-2.5">
+              <div className="pt-3 border-t border-gc-line space-y-2.5 shrink-0 mt-auto">
                 <div className="flex justify-between items-center">
                   <span className="text-xs text-gc-muted font-medium">
                     Total Pembayaran
