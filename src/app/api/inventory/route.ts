@@ -3,18 +3,77 @@ import { isAdminRequest } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+const VALID_CATEGORIES = new Set(['food', 'drink', 'other']);
+
+function normalizeCategory(raw: unknown): 'food' | 'drink' | 'other' {
+  if (typeof raw === 'string' && VALID_CATEGORIES.has(raw)) {
+    return raw as 'food' | 'drink' | 'other';
+  }
+  return 'food';
+}
+
+export async function GET(req: Request) {
+  if (!isAdminRequest(req)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('inventory')
+      .select('id, name, price, cost_price, pack_size, stock, category')
+      .neq('category', 'staff_account')
+      .order('name', { ascending: true });
+
+    if (error) throw error;
+
+    return NextResponse.json(
+      { items: data || [] },
+      { headers: { 'Cache-Control': 'private, no-store, max-age=0' } }
+    );
+  } catch (error) {
+    console.error('Fetch inventory error:', error);
+    return NextResponse.json({ error: 'Gagal memuat data stok etalase' }, { status: 500 });
+  }
+}
+
 export async function POST(req: Request) {
   if (!isAdminRequest(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
     const data = await req.json();
+    const name = typeof data?.name === 'string' ? data.name.trim() : '';
+    const price = Number(data?.price);
+    const costPrice = data?.cost_price !== undefined ? Number(data.cost_price) : 0;
+    const packSize = data?.pack_size !== undefined ? Number(data.pack_size) : 1;
+    const stock = Number(data?.stock);
+
+    if (!name) {
+      return NextResponse.json({ error: 'Nama barang wajib diisi' }, { status: 400 });
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      return NextResponse.json({ error: 'Harga jual tidak valid' }, { status: 400 });
+    }
+    if (!Number.isFinite(costPrice) || costPrice < 0) {
+      return NextResponse.json({ error: 'Harga modal tidak valid' }, { status: 400 });
+    }
+    if (!Number.isFinite(packSize) || packSize < 1) {
+      return NextResponse.json({ error: 'Isi per pack minimal 1 pcs' }, { status: 400 });
+    }
+    if (!Number.isFinite(stock) || stock < 0) {
+      return NextResponse.json({ error: 'Stok awal tidak valid' }, { status: 400 });
+    }
+
     const newItem = {
       id: `inv-${crypto.randomUUID()}`,
-      name: data.name,
-      price: Number(data.price),
-      stock: Number(data.stock),
-      category: data.category || 'food',
+      name,
+      price: Math.round(price),
+      cost_price: Math.round(costPrice),
+      pack_size: Math.floor(packSize),
+      stock: Math.floor(stock),
+      category: normalizeCategory(data?.category),
     };
     const { error } = await supabaseAdmin.from('inventory').insert(newItem);
     if (error) throw error;
@@ -22,12 +81,13 @@ export async function POST(req: Request) {
     await logActivity(req, {
       action: 'Tambah Stok Etalase',
       target: newItem.name,
-      details: `Stok: ${newItem.stock} | Harga: Rp ${newItem.price.toLocaleString('id-ID')}`
+      details: `Stok: ${newItem.stock} | Modal: Rp ${newItem.cost_price.toLocaleString('id-ID')} | Jual: Rp ${newItem.price.toLocaleString('id-ID')}${newItem.pack_size > 1 ? ` | 1 Pack = ${newItem.pack_size} pcs` : ''}`
     });
 
     return NextResponse.json(newItem);
   } catch (error) {
-    return NextResponse.json({ error: 'Failed' }, { status: 500 });
+    console.error('Create inventory error:', error);
+    return NextResponse.json({ error: 'Gagal menambah barang ke etalase' }, { status: 500 });
   }
 }
 
@@ -37,28 +97,67 @@ export async function PUT(req: Request) {
   }
   try {
     const data = await req.json();
+    const id = typeof data?.id === 'string' ? data.id.trim() : '';
+    const name = typeof data?.name === 'string' ? data.name.trim() : '';
+    const price = Number(data?.price);
+    const costPrice = data?.cost_price !== undefined ? Number(data.cost_price) : 0;
+    const packSize = data?.pack_size !== undefined ? Number(data.pack_size) : 1;
+    const stock = Number(data?.stock);
+
+    if (!id) {
+      return NextResponse.json({ error: 'ID barang tidak valid' }, { status: 400 });
+    }
+    if (!name) {
+      return NextResponse.json({ error: 'Nama barang wajib diisi' }, { status: 400 });
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      return NextResponse.json({ error: 'Harga jual tidak valid' }, { status: 400 });
+    }
+    if (!Number.isFinite(costPrice) || costPrice < 0) {
+      return NextResponse.json({ error: 'Harga modal tidak valid' }, { status: 400 });
+    }
+    if (!Number.isFinite(packSize) || packSize < 1) {
+      return NextResponse.json({ error: 'Isi per pack minimal 1 pcs' }, { status: 400 });
+    }
+    if (!Number.isFinite(stock) || stock < 0) {
+      return NextResponse.json({ error: 'Jumlah stok tidak valid' }, { status: 400 });
+    }
+
+    const updatedItem = {
+      id,
+      name,
+      price: Math.round(price),
+      cost_price: Math.round(costPrice),
+      pack_size: Math.floor(packSize),
+      stock: Math.floor(stock),
+      category: normalizeCategory(data?.category),
+    };
+
     const { error } = await supabaseAdmin
       .from('inventory')
       .update({
-        name: data.name,
-        price: Number(data.price),
-        stock: Number(data.stock),
-        category: data.category
+        name: updatedItem.name,
+        price: updatedItem.price,
+        cost_price: updatedItem.cost_price,
+        pack_size: updatedItem.pack_size,
+        stock: updatedItem.stock,
+        category: updatedItem.category,
       })
-      .eq('id', data.id);
+      .eq('id', updatedItem.id);
 
     if (error) throw error;
 
     await logActivity(req, {
       action: 'Ubah Stok Etalase',
-      target: data.name || data.id,
-      details: `Stok baru: ${data.stock} | Harga: Rp ${Number(data.price).toLocaleString('id-ID')}`
+      target: updatedItem.name || updatedItem.id,
+      details: `Stok baru: ${updatedItem.stock} | Modal: Rp ${updatedItem.cost_price.toLocaleString('id-ID')} | Jual: Rp ${updatedItem.price.toLocaleString('id-ID')}`
     });
 
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
+    return NextResponse.json({ success: true, item: updatedItem });
+  } catch (error: unknown) {
     console.error('Update inventory error:', error);
-    return NextResponse.json({ error: error?.message || 'Failed' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Gagal memperbarui stok';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -68,18 +167,22 @@ export async function DELETE(req: Request) {
   }
   try {
     const { id } = await req.json();
-    const { error } = await supabaseAdmin.from('inventory').delete().eq('id', id);
+    if (typeof id !== 'string' || !id.trim()) {
+      return NextResponse.json({ error: 'ID barang tidak valid' }, { status: 400 });
+    }
+    const { error } = await supabaseAdmin.from('inventory').delete().eq('id', id.trim());
     if (error) throw error;
 
     await logActivity(req, {
       action: 'Hapus Item Etalase',
-      target: id,
+      target: id.trim(),
       details: 'Item F&B dihapus dari etalase kasir'
     });
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete inventory error:', error);
-    return NextResponse.json({ error: error?.message || 'Failed' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Gagal menghapus barang';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

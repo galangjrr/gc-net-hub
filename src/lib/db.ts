@@ -42,6 +42,8 @@ export type InventoryItem = {
   id: string;
   name: string;
   price: number;
+  cost_price?: number;
+  pack_size?: number;
   stock: number;
   category: 'food' | 'drink' | 'other' | 'staff_account';
 };
