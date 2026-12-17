@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { ShoppingCart, Coffee, Utensils, Package, Trash2, Check, LayoutGrid, List, Monitor, User, Plus, Minus, X } from "lucide-react";
-import type { DatabaseSchema, InventoryItem } from "@/lib/db";
+import { calcItemLineTotal, type DatabaseSchema, type InventoryItem } from "@/lib/db";
 import PinGuard from "@/components/PinGuard";
 import GcIcon from "@/components/gc-icon";
 
@@ -80,7 +80,7 @@ export default function KasirPage() {
     );
   };
 
-  const total = cart.reduce((sum, item) => sum + item.product.price * item.qty, 0);
+  const total = cart.reduce((sum, item) => sum + calcItemLineTotal(item.product, item.qty), 0);
 
   const handleCheckout = async () => {
     setShowConfirm(false);
@@ -388,6 +388,11 @@ export default function KasirPage() {
                           <span className="text-[10px] font-semibold mr-0.5">Rp</span>
                           {p.price.toLocaleString("id-ID")}
                         </p>
+                        {p.bundle_qty && p.bundle_qty >= 2 && p.bundle_price && p.bundle_price > 0 ? (
+                          <p className="text-[10px] font-mono font-bold text-gc-prepay tabular-nums mt-0.5">
+                            Beli {p.bundle_qty} jadi Rp {p.bundle_price.toLocaleString("id-ID")}
+                          </p>
+                        ) : null}
                       </div>
                     </button>
                   );
@@ -445,9 +450,16 @@ export default function KasirPage() {
                               {isOutOfStock ? "Habis" : `Sisa ${p.stock}`}
                             </span>
                           </div>
-                          <span className="text-[11px] text-gc-muted font-medium">
-                            {getCategoryLabel(p.category)}
-                          </span>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[11px] text-gc-muted font-medium">
+                              {getCategoryLabel(p.category)}
+                            </span>
+                            {p.bundle_qty && p.bundle_qty >= 2 && p.bundle_price && p.bundle_price > 0 ? (
+                              <span className="text-[10px] font-mono font-bold text-gc-prepay tabular-nums">
+                                {p.bundle_qty}x Rp {p.bundle_price.toLocaleString("id-ID")}
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
                       </div>
 
@@ -583,16 +595,27 @@ export default function KasirPage() {
                 </div>
               ) : (
                 <div className="max-h-[240px] overflow-y-auto divide-y divide-gc-line pr-1 space-y-2 custom-scrollbar">
-                  {cart.map((item) => (
+                  {cart.map((item) => {
+                    const lineTotal = calcItemLineTotal(item.product, item.qty);
+                    const normalTotal = item.product.price * item.qty;
+                    const saved = normalTotal - lineTotal;
+                    return (
                     <div key={item.product.id} className="pt-2 flex items-center justify-between gap-2">
                       <div className="flex-1 min-w-0 pr-1">
                         <h4 className="font-semibold text-gc-ink text-xs break-words line-clamp-1">
                           {cleanName(item.product.name)}
                         </h4>
-                        <p className="text-gc-accent font-mono font-bold text-xs tabular-nums mt-0.5">
-                          <span className="text-[10px] font-semibold mr-0.5">Rp</span>
-                          {(item.product.price * item.qty).toLocaleString("id-ID")}
-                        </p>
+                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                          <p className="text-gc-accent font-mono font-bold text-xs tabular-nums">
+                            <span className="text-[10px] font-semibold mr-0.5">Rp</span>
+                            {lineTotal.toLocaleString("id-ID")}
+                          </p>
+                          {saved > 0 && (
+                            <span className="text-[10px] font-mono font-bold text-gc-prepay tabular-nums">
+                              hemat Rp {saved.toLocaleString("id-ID")}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-1 shrink-0">
@@ -620,7 +643,8 @@ export default function KasirPage() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

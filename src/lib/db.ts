@@ -44,9 +44,26 @@ export type InventoryItem = {
   price: number;
   cost_price?: number;
   pack_size?: number;
+  bundle_qty?: number;
+  bundle_price?: number;
   stock: number;
   category: 'food' | 'drink' | 'other' | 'staff_account';
 };
+
+export function calcItemLineTotal(
+  item: Pick<InventoryItem, 'price' | 'bundle_qty' | 'bundle_price'>,
+  qty: number
+): number {
+  if (!Number.isFinite(qty) || qty <= 0) return 0;
+  const bQty = item.bundle_qty ?? 0;
+  const bPrice = item.bundle_price ?? 0;
+  if (bQty >= 2 && bPrice > 0 && qty >= bQty) {
+    const bundles = Math.floor(qty / bQty);
+    const remainder = qty % bQty;
+    return bundles * bPrice + remainder * item.price;
+  }
+  return qty * item.price;
+}
 
 export type Booking = {
   id: string;
@@ -117,7 +134,7 @@ export async function getDB(options?: { includeLogs?: boolean; includeRevenue?: 
     logsRes
   ] = await Promise.all([
     supabaseAdmin.from('settings').select('id, user_counter, daily_pdf_revenue, pc_synced_at').limit(1).maybeSingle(),
-    supabaseAdmin.from('inventory').select('id, name, price, stock, category').neq('category', 'staff_account'),
+    supabaseAdmin.from('inventory').select('id, name, price, stock, category, bundle_qty, bundle_price').neq('category', 'staff_account'),
     supabaseAdmin.from('pcs').select('id, name, status, expected_empty_time, image, specs').order('id', { ascending: true }),
     supabaseAdmin.from('pakets').select('id, name, price, duration_minutes, fixed_start_time, fixed_end_time, days, is_custom').order('price', { ascending: true }),
     supabaseAdmin.from('bookings').select('id, pc_id, paket_id, player_name, status, created_at, payment_status, payment_method, paid_at, paid_amount, member_id, booking_type, scheduled_at, start_time').order('created_at', { ascending: false }).limit(60),

@@ -15,6 +15,7 @@ import {
   ArrowUpDown,
   Package,
   Boxes,
+  Tag,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import type { InventoryItem } from "@/lib/db";
@@ -109,6 +110,8 @@ export default function StokKasirPage() {
     packCount: string;
     packSize: string;
     unitQty: string;
+    bundleQty: string;
+    bundlePrice: string;
     category: ItemCategory;
   }>({
     name: "",
@@ -117,6 +120,8 @@ export default function StokKasirPage() {
     packCount: "1",
     packSize: "24",
     unitQty: "",
+    bundleQty: "",
+    bundlePrice: "",
     category: "drink",
   });
   const [formError, setFormError] = useState<string | null>(null);
@@ -135,9 +140,20 @@ export default function StokKasirPage() {
     price: string;
     costPrice: string;
     packSize: string;
+    bundleQty: string;
+    bundlePrice: string;
     stock: string;
     category: ItemCategory;
-  }>({ name: "", price: "", costPrice: "", packSize: "1", stock: "", category: "food" });
+  }>({
+    name: "",
+    price: "",
+    costPrice: "",
+    packSize: "1",
+    bundleQty: "",
+    bundlePrice: "",
+    stock: "",
+    category: "food",
+  });
   const [editError, setEditError] = useState<string | null>(null);
   const [deletingInv, setDeletingInv] = useState<InventoryItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -290,13 +306,15 @@ export default function StokKasirPage() {
     setTimeout(() => nameInputRef.current?.focus(), 60);
   };
 
-  // Live calculation for Add Item form
+  // Live calculation for Add Item modal
   const formCalc = useMemo(() => {
     const sellPrice = parseDigits(newInv.sellPrice);
     const costRaw = parseDigits(newInv.costInput);
     const packCount = Math.max(0, parseDigits(newInv.packCount));
     const packSize = Math.max(1, parseDigits(newInv.packSize) || 1);
     const unitQty = Math.max(0, parseDigits(newInv.unitQty));
+    const bundleQty = parseDigits(newInv.bundleQty);
+    const bundlePrice = parseDigits(newInv.bundlePrice);
 
     const totalStock = qtyMode === "pack" ? packCount * packSize : unitQty;
     const effectivePackSize = qtyMode === "pack" ? packSize : 1;
@@ -314,7 +332,9 @@ export default function StokKasirPage() {
         : unitCost * totalStock;
 
     const { profit, pct } = computeMargin(sellPrice, unitCost);
-    const estTotalProfit = unitCost > 0 && sellPrice > 0 ? profit * totalStock : 0;
+    const hasBundle = bundleQty >= 2 && bundlePrice > 0;
+    const bundleUnitPrice = hasBundle ? Math.round(bundlePrice / bundleQty) : 0;
+    const bundleSave = hasBundle && sellPrice > 0 ? sellPrice * bundleQty - bundlePrice : 0;
 
     return {
       sellPrice,
@@ -325,7 +345,11 @@ export default function StokKasirPage() {
       totalCapital,
       profit,
       pct,
-      estTotalProfit,
+      hasBundle,
+      bundleQty,
+      bundlePrice,
+      bundleUnitPrice,
+      bundleSave,
     };
   }, [newInv, qtyMode, costBasis]);
 
@@ -367,6 +391,17 @@ export default function StokKasirPage() {
       return;
     }
 
+    const rawBundleQty = parseDigits(newInv.bundleQty);
+    const rawBundlePrice = parseDigits(newInv.bundlePrice);
+    if ((rawBundleQty > 0 && rawBundlePrice <= 0) || (rawBundleQty <= 0 && rawBundlePrice > 0)) {
+      setFormError("Lengkapi jumlah beli dan harga paketnya, atau kosongkan keduanya.");
+      return;
+    }
+    if (rawBundleQty === 1) {
+      setFormError("Jumlah beli harga paket minimal 2 pcs.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const res = await fetch("/api/inventory", {
@@ -377,6 +412,8 @@ export default function StokKasirPage() {
           price: formCalc.sellPrice,
           cost_price: formCalc.unitCost,
           pack_size: formCalc.packSize,
+          bundle_qty: formCalc.hasBundle ? formCalc.bundleQty : 0,
+          bundle_price: formCalc.hasBundle ? formCalc.bundlePrice : 0,
           stock: formCalc.totalStock,
           category: newInv.category,
         }),
@@ -399,6 +436,8 @@ export default function StokKasirPage() {
         costInput: "",
         packCount: "1",
         unitQty: "",
+        bundleQty: "",
+        bundlePrice: "",
       }));
       setShowAddModal(false);
       flashRow(created.id);
@@ -418,6 +457,8 @@ export default function StokKasirPage() {
       price: formatThousands(String(inv.price)),
       costPrice: inv.cost_price ? formatThousands(String(inv.cost_price)) : "",
       packSize: String(inv.pack_size && inv.pack_size > 0 ? inv.pack_size : 1),
+      bundleQty: inv.bundle_qty && inv.bundle_qty >= 2 ? String(inv.bundle_qty) : "",
+      bundlePrice: inv.bundle_price && inv.bundle_price > 0 ? formatThousands(String(inv.bundle_price)) : "",
       stock: String(inv.stock),
       category: inv.category === "drink" || inv.category === "other" ? inv.category : "food",
     });
@@ -437,6 +478,8 @@ export default function StokKasirPage() {
     const costNum = parseDigits(editForm.costPrice);
     const packNum = Math.max(1, parseDigits(editForm.packSize) || 1);
     const stockNum = parseDigits(editForm.stock);
+    const bundleQtyNum = parseDigits(editForm.bundleQty);
+    const bundlePriceNum = parseDigits(editForm.bundlePrice);
 
     if (!trimmedName) {
       setEditError("Nama barang tidak boleh kosong.");
@@ -450,6 +493,16 @@ export default function StokKasirPage() {
       setEditError("Jumlah stok wajib diisi.");
       return;
     }
+    if ((bundleQtyNum > 0 && bundlePriceNum <= 0) || (bundleQtyNum <= 0 && bundlePriceNum > 0)) {
+      setEditError("Lengkapi jumlah beli dan harga paketnya, atau kosongkan keduanya.");
+      return;
+    }
+    if (bundleQtyNum === 1) {
+      setEditError("Jumlah beli harga paket minimal 2 pcs.");
+      return;
+    }
+
+    const hasBundle = bundleQtyNum >= 2 && bundlePriceNum > 0;
 
     setIsSubmitting(true);
     try {
@@ -462,6 +515,8 @@ export default function StokKasirPage() {
           price: priceNum,
           cost_price: costNum,
           pack_size: packNum,
+          bundle_qty: hasBundle ? bundleQtyNum : 0,
+          bundle_price: hasBundle ? bundlePriceNum : 0,
           stock: stockNum,
           category: editForm.category,
         }),
@@ -477,6 +532,8 @@ export default function StokKasirPage() {
         price: priceNum,
         cost_price: costNum,
         pack_size: packNum,
+        bundle_qty: hasBundle ? bundleQtyNum : 0,
+        bundle_price: hasBundle ? bundlePriceNum : 0,
         stock: stockNum,
         category: editForm.category,
       };
@@ -694,22 +751,22 @@ export default function StokKasirPage() {
       <div className="max-w-[1400px] 2xl:max-w-[1640px] mx-auto space-y-5">
         {/* Header */}
         <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 border-b border-gc-line pb-4">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="p-2.5 bg-gc-accent/10 border border-gc-accent/25 rounded-lg text-gc-accent shrink-0">
               <GcIcon src="/gcnet/icons/nav/nav-pos.svg" size={22} />
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-lg sm:text-xl font-bold tracking-tight text-gc-ink">
                 Stok Etalase POS
               </h1>
               <p className="text-xs text-gc-muted mt-0.5">
-                Kelola modal, harga jual, isi pack atau dus, dan restok cepat kasir
+                Kelola modal, harga jual, harga paket beli banyak, dan restok cepat kasir
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 sm:flex-initial min-w-[210px] sm:w-64">
+            <div className="relative flex-1 sm:flex-initial min-w-[200px] sm:w-60">
               <Search
                 size={15}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-gc-muted pointer-events-none"
@@ -739,23 +796,23 @@ export default function StokKasirPage() {
               type="button"
               onClick={handleManualRefresh}
               disabled={isRefreshing}
-              className="h-10 px-3.5 bg-gc-panel hover:bg-gc-soft border border-gc-line hover:border-gc-line-focus text-gc-ink rounded-lg text-xs font-bold inline-flex items-center gap-2 transition active:scale-[0.98] disabled:opacity-60 shrink-0"
+              className="h-10 px-3.5 bg-gc-panel hover:bg-gc-soft border border-gc-line hover:border-gc-line-focus text-gc-ink rounded-lg text-xs font-bold inline-flex items-center gap-2 transition active:scale-[0.98] disabled:opacity-60 shrink-0 whitespace-nowrap"
               title="Sinkron ulang data dari server"
             >
               <RefreshCw
                 size={14}
-                className={`text-gc-accent ${isRefreshing ? "animate-spin" : ""}`}
+                className={`text-gc-accent shrink-0 ${isRefreshing ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
-              <span>{isRefreshing ? "Menyinkronkan..." : "Refresh"}</span>
+              <span>{isRefreshing ? "Sinkron..." : "Refresh"}</span>
             </button>
 
             <button
               type="button"
               onClick={handleOpenAddModal}
-              className="h-10 px-4 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold rounded-lg text-xs inline-flex items-center gap-1.5 transition active:scale-[0.98] shrink-0"
+              className="h-10 px-4 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold rounded-lg text-xs inline-flex items-center gap-1.5 transition active:scale-[0.98] shrink-0 whitespace-nowrap"
             >
-              <Plus size={15} aria-hidden="true" />
+              <Plus size={15} className="shrink-0" aria-hidden="true" />
               <span>Tambah Item</span>
             </button>
           </div>
@@ -786,7 +843,7 @@ export default function StokKasirPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setCategoryFilter(tab.id)}
-                  className={`h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition ${
+                  className={`h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition whitespace-nowrap ${
                     active
                       ? "bg-gc-accent text-gc-on-accent border-gc-accent"
                       : isLowAlert
@@ -796,7 +853,7 @@ export default function StokKasirPage() {
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`font-mono text-[11px] tabular-nums px-1.5 py-0.2 rounded ${
+                    className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded leading-none ${
                       active
                         ? "bg-white/20 text-gc-on-accent"
                         : isLowAlert
@@ -811,11 +868,11 @@ export default function StokKasirPage() {
             })}
           </div>
 
-          <div className="flex items-center justify-between md:justify-end gap-3 text-xs text-gc-muted">
-            <span className="font-mono tabular-nums text-[11px]">
+          <div className="flex items-center justify-between md:justify-end gap-3 text-xs text-gc-muted shrink-0">
+            <span className="font-mono tabular-nums text-[11px] whitespace-nowrap">
               Sinkron {formatSyncTime(lastSyncedAt)}
             </span>
-            <label className="inline-flex items-center gap-1.5 bg-gc-panel border border-gc-line rounded-lg px-2.5 h-8">
+            <label className="inline-flex items-center gap-1.5 bg-gc-panel border border-gc-line rounded-lg px-2.5 h-8 shrink-0">
               <ArrowUpDown size={13} className="text-gc-muted shrink-0" aria-hidden="true" />
               <span className="sr-only">Urutkan tabel</span>
               <select
@@ -832,7 +889,7 @@ export default function StokKasirPage() {
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden md:block bg-gc-panel border border-gc-line rounded-xl overflow-hidden shadow-xs relative">
+        <div className="hidden lg:block bg-gc-panel border border-gc-line rounded-xl overflow-hidden shadow-xs relative">
           {/* Non-intrusive top refresh bar */}
           <div className="h-0.5 w-full bg-transparent overflow-hidden">
             {isRefreshing && (
@@ -844,12 +901,12 @@ export default function StokKasirPage() {
             <table className="w-full text-left border-collapse">
               <thead className="bg-gc-soft/75 text-gc-muted text-[11px] uppercase tracking-wider font-bold border-b border-gc-line">
                 <tr>
-                  <th className="px-5 py-3 font-bold">Item Etalase</th>
-                  <th className="px-4 py-3 font-bold">Kategori</th>
-                  <th className="px-4 py-3 font-bold text-right">Stok</th>
-                  <th className="px-4 py-3 font-bold text-right">Modal</th>
-                  <th className="px-4 py-3 font-bold text-right">Harga Jual</th>
-                  <th className="px-5 py-3 font-bold text-right">Restok Cepat &amp; Aksi</th>
+                  <th className="px-4 py-3 font-bold">Item Etalase</th>
+                  <th className="px-3.5 py-3 font-bold whitespace-nowrap">Kategori</th>
+                  <th className="px-3.5 py-3 font-bold text-right whitespace-nowrap">Stok</th>
+                  <th className="px-3.5 py-3 font-bold text-right whitespace-nowrap">Modal</th>
+                  <th className="px-3.5 py-3 font-bold text-right whitespace-nowrap">Harga Jual</th>
+                  <th className="px-4 py-3 font-bold text-right whitespace-nowrap">Restok &amp; Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gc-line">
@@ -859,6 +916,7 @@ export default function StokKasirPage() {
                   const isRowSyncing = Boolean(syncingIds[inv.id]);
                   const costPrice = inv.cost_price ?? 0;
                   const packSize = inv.pack_size && inv.pack_size > 1 ? inv.pack_size : 1;
+                  const hasBundle = Boolean(inv.bundle_qty && inv.bundle_qty >= 2 && inv.bundle_price && inv.bundle_price > 0);
                   const { profit } = computeMargin(inv.price, costPrice);
 
                   return (
@@ -868,13 +926,13 @@ export default function StokKasirPage() {
                         isFlashing ? "bg-gc-accent/8" : "hover:bg-gc-soft/50"
                       }`}
                     >
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3 min-w-0">
+                      <td className="px-4 py-3.5 min-w-[200px]">
+                        <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-lg bg-gc-soft border border-gc-line flex items-center justify-center shrink-0">
                             <GcIcon src={iconSrc} size={16} />
                           </div>
                           <div className="min-w-0">
-                            <div className="font-bold text-sm text-gc-ink truncate">
+                            <div className="font-bold text-sm text-gc-ink leading-snug">
                               {inv.name}
                             </div>
                             {packSize > 1 && (
@@ -886,7 +944,7 @@ export default function StokKasirPage() {
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5 text-xs whitespace-nowrap">
+                      <td className="px-3.5 py-3.5 text-xs whitespace-nowrap">
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-md border font-semibold ${
                             inv.category === "food"
@@ -900,7 +958,7 @@ export default function StokKasirPage() {
                         </span>
                       </td>
 
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <td className="px-3.5 py-3.5 text-right whitespace-nowrap">
                         <span
                           key={`${inv.id}-${inv.stock}`}
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-mono font-bold text-xs tabular-nums border ${
@@ -920,32 +978,39 @@ export default function StokKasirPage() {
                         </span>
                       </td>
 
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap font-mono text-xs text-gc-muted tabular-nums">
+                      <td className="px-3.5 py-3.5 text-right whitespace-nowrap font-mono text-xs text-gc-muted tabular-nums">
                         {costPrice > 0 ? `Rp ${costPrice.toLocaleString("id-ID")}` : "-"}
                       </td>
 
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <td className="px-3.5 py-3.5 text-right whitespace-nowrap">
                         <div className="font-mono font-bold text-sm text-gc-ink tabular-nums">
                           Rp {inv.price.toLocaleString("id-ID")}
                         </div>
-                        {costPrice > 0 && (
-                          <div
-                            className={`text-[11px] font-mono font-semibold tabular-nums ${
-                              profit > 0
-                                ? "text-gc-prepay"
-                                : profit === 0
-                                ? "text-gc-postpay"
-                                : "text-gc-red"
-                            }`}
-                          >
-                            {profit >= 0 ? "+" : ""}
-                            Rp {profit.toLocaleString("id-ID")}
-                          </div>
-                        )}
+                        <div className="flex items-center justify-end gap-1.5 mt-0.5">
+                          {costPrice > 0 && (
+                            <span
+                              className={`text-[11px] font-mono font-semibold tabular-nums ${
+                                profit > 0
+                                  ? "text-gc-prepay"
+                                  : profit === 0
+                                  ? "text-gc-postpay"
+                                  : "text-gc-red"
+                              }`}
+                            >
+                              {profit >= 0 ? "+" : ""}
+                              Rp {profit.toLocaleString("id-ID")}
+                            </span>
+                          )}
+                          {hasBundle && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-gc-accent/10 text-gc-accent border border-gc-accent/25 text-[10px] font-mono font-bold tabular-nums">
+                              {inv.bundle_qty}x Rp {(inv.bundle_price ?? 0).toLocaleString("id-ID")}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-2">
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
                           {/* Grouped Quick Stock Controls */}
                           <div className="inline-flex items-center bg-gc-soft/80 border border-gc-line rounded-lg p-0.5">
                             <button
@@ -1003,7 +1068,7 @@ export default function StokKasirPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(inv)}
-                            className="h-8 w-8 inline-flex items-center justify-center bg-gc-soft hover:bg-gc-accent hover:text-gc-on-accent text-gc-ink border border-gc-line rounded-lg transition"
+                            className="h-8 w-8 inline-flex items-center justify-center bg-gc-soft hover:bg-gc-accent hover:text-gc-on-accent text-gc-ink border border-gc-line rounded-lg transition shrink-0"
                             title="Edit barang"
                             aria-label={`Edit ${inv.name}`}
                           >
@@ -1013,7 +1078,7 @@ export default function StokKasirPage() {
                           <button
                             type="button"
                             onClick={() => setDeletingInv(inv)}
-                            className="h-8 w-8 inline-flex items-center justify-center bg-gc-red-soft hover:bg-gc-red hover:text-white text-gc-red border border-gc-red/25 rounded-lg transition"
+                            className="h-8 w-8 inline-flex items-center justify-center bg-gc-red-soft hover:bg-gc-red hover:text-white text-gc-red border border-gc-red/25 rounded-lg transition shrink-0"
                             title="Hapus barang"
                             aria-label={`Hapus ${inv.name}`}
                           >
@@ -1069,8 +1134,8 @@ export default function StokKasirPage() {
           </div>
         </div>
 
-        {/* Mobile Cards */}
-        <div className="md:hidden space-y-2.5">
+        {/* Mobile & Tablet Cards */}
+        <div className="lg:hidden space-y-2.5">
           {isRefreshing && (
             <div className="h-0.5 w-full bg-gc-soft rounded-full overflow-hidden">
               <div className="h-full w-1/3 bg-gc-accent animate-shimmer rounded-full" />
@@ -1083,6 +1148,7 @@ export default function StokKasirPage() {
             const isRowSyncing = Boolean(syncingIds[inv.id]);
             const costPrice = inv.cost_price ?? 0;
             const packSize = inv.pack_size && inv.pack_size > 1 ? inv.pack_size : 1;
+            const hasBundle = Boolean(inv.bundle_qty && inv.bundle_qty >= 2 && inv.bundle_price && inv.bundle_price > 0);
             const { profit } = computeMargin(inv.price, costPrice);
 
             return (
@@ -1093,13 +1159,13 @@ export default function StokKasirPage() {
                 }`}
               >
                 <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-gc-soft border border-gc-line flex items-center justify-center shrink-0">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-gc-soft border border-gc-line flex items-center justify-center shrink-0 mt-0.5">
                       <GcIcon src={iconSrc} size={17} />
                     </div>
                     <div className="min-w-0">
-                      <h3 className="font-bold text-sm text-gc-ink truncate">{inv.name}</h3>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                      <h3 className="font-bold text-sm text-gc-ink leading-snug">{inv.name}</h3>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
                         <span className="font-mono font-bold text-xs text-gc-accent tabular-nums">
                           Jual Rp {inv.price.toLocaleString("id-ID")}
                         </span>
@@ -1116,6 +1182,11 @@ export default function StokKasirPage() {
                           >
                             {profit >= 0 ? "+" : ""}
                             Rp {profit.toLocaleString("id-ID")}
+                          </span>
+                        )}
+                        {hasBundle && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-gc-accent/10 text-gc-accent border border-gc-accent/25 text-[10px] font-mono font-bold tabular-nums">
+                            {inv.bundle_qty}x Rp {(inv.bundle_price ?? 0).toLocaleString("id-ID")}
                           </span>
                         )}
                       </div>
@@ -1146,7 +1217,7 @@ export default function StokKasirPage() {
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-gc-line pt-2.5 gap-2">
+                <div className="flex items-center justify-between border-t border-gc-line pt-2.5 gap-2 flex-wrap">
                   <div className="inline-flex items-center bg-gc-soft border border-gc-line rounded-lg p-0.5">
                     <button
                       type="button"
@@ -1176,7 +1247,7 @@ export default function StokKasirPage() {
                       <button
                         type="button"
                         onClick={() => updateStockQuick(inv, packSize)}
-                        className="h-7 px-2 text-xs font-mono tabular-nums font-bold text-gc-accent hover:bg-gc-accent hover:text-gc-on-accent rounded-md"
+                        className="h-7 px-2 text-xs font-mono tabular-nums font-bold text-gc-accent hover:bg-gc-accent hover:text-gc-on-accent rounded-md whitespace-nowrap"
                       >
                         +1 Pack
                       </button>
@@ -1258,7 +1329,7 @@ export default function StokKasirPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => !isSubmitting && setShowAddModal(false)}
-            className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
           >
             <motion.div
               initial={{ scale: 0.96, opacity: 0, y: 8 }}
@@ -1268,15 +1339,15 @@ export default function StokKasirPage() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="add-modal-title"
-              className="bg-gc-panel border border-gc-line p-5 sm:p-6 w-full max-w-lg rounded-2xl shadow-xl text-gc-ink max-h-[90dvh] overflow-y-auto"
+              className="bg-gc-panel border border-gc-line p-5 sm:p-6 w-full max-w-xl rounded-2xl shadow-xl text-gc-ink max-h-[90dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-gc-line">
                 <h3
                   id="add-modal-title"
                   className="text-base font-bold text-gc-ink flex items-center gap-2"
                 >
-                  <Plus size={18} className="text-gc-accent" aria-hidden="true" />
-                  Tambah Item Etalase
+                  <Plus size={18} className="text-gc-accent shrink-0" aria-hidden="true" />
+                  <span>Tambah Item Etalase</span>
                 </h3>
                 <button
                   type="button"
@@ -1289,81 +1360,6 @@ export default function StokKasirPage() {
               </div>
 
               <form onSubmit={handleAddInv} className="space-y-4" noValidate>
-                {/* Mode & Category */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-gc-muted">
-                      Mode Beli Qty
-                    </span>
-                    <div
-                      role="radiogroup"
-                      aria-label="Mode input qty"
-                      className="grid grid-cols-2 gap-1 bg-gc-soft p-1 rounded-lg border border-gc-line"
-                    >
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={qtyMode === "pack"}
-                        onClick={() => handleSwitchQtyMode("pack")}
-                        className={`py-1.5 rounded-md text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
-                          qtyMode === "pack"
-                            ? "bg-gc-panel text-gc-accent shadow-xs border border-gc-line"
-                            : "text-gc-muted hover:text-gc-ink border border-transparent"
-                        }`}
-                      >
-                        <Boxes size={13} aria-hidden="true" />
-                        <span>Pack / Dus</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={qtyMode === "unit"}
-                        onClick={() => handleSwitchQtyMode("unit")}
-                        className={`py-1.5 rounded-md text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
-                          qtyMode === "unit"
-                            ? "bg-gc-panel text-gc-accent shadow-xs border border-gc-line"
-                            : "text-gc-muted hover:text-gc-ink border border-transparent"
-                        }`}
-                      >
-                        <Package size={13} aria-hidden="true" />
-                        <span>Satuan</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-gc-muted">
-                      Kategori
-                    </span>
-                    <div
-                      role="radiogroup"
-                      aria-label="Kategori item baru"
-                      className="grid grid-cols-3 gap-1 bg-gc-soft p-1 rounded-lg border border-gc-line"
-                    >
-                      {CATEGORY_OPTIONS.map((opt) => {
-                        const active = newInv.category === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            onClick={() => setNewInv((prev) => ({ ...prev, category: opt.value }))}
-                            className={`py-1.5 rounded-md text-[11px] font-bold inline-flex items-center justify-center gap-1 transition ${
-                              active
-                                ? "bg-gc-panel text-gc-accent shadow-xs border border-gc-line"
-                                : "text-gc-muted hover:text-gc-ink border border-transparent"
-                            }`}
-                          >
-                            <GcIcon src={opt.icon} size={12} />
-                            <span>{opt.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
                 {/* Nama Barang */}
                 <div className="space-y-1.5">
                   <label
@@ -1387,126 +1383,201 @@ export default function StokKasirPage() {
                   />
                 </div>
 
-                {/* Qty Section */}
-                {qtyMode === "pack" ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                    <div className="sm:col-span-4 space-y-1.5">
-                      <label
-                        htmlFor="inv-pack-count"
-                        className="block text-[11px] font-bold uppercase tracking-wider text-gc-muted"
-                      >
-                        Beli Berapa
-                      </label>
-                      <div className="flex items-center h-10 bg-gc-bg/60 border border-gc-line hover:border-gc-line-focus focus-within:border-gc-accent focus-within:bg-gc-panel rounded-lg overflow-hidden transition">
-                        <input
-                          id="inv-pack-count"
-                          type="text"
-                          inputMode="numeric"
-                          placeholder="1"
-                          value={newInv.packCount}
-                          onChange={(e) => {
-                            setFormError(null);
-                            setNewInv((prev) => ({
-                              ...prev,
-                              packCount: e.target.value.replace(/[^\d]/g, ""),
-                            }));
-                          }}
-                          className="w-full h-full bg-transparent pl-3 pr-1.5 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
-                        />
-                        <span className="pr-2.5 text-[11px] font-mono font-bold text-gc-muted select-none">
-                          PACK
-                        </span>
-                      </div>
-                    </div>
+                {/* Kategori (full width so labels never clip) */}
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-gc-muted">
+                    Kategori
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Kategori item baru"
+                    className="grid grid-cols-3 gap-1.5 bg-gc-soft p-1 rounded-lg border border-gc-line"
+                  >
+                    {CATEGORY_OPTIONS.map((opt) => {
+                      const active = newInv.category === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setNewInv((prev) => ({ ...prev, category: opt.value }))}
+                          className={`py-2 px-2 rounded-md text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition ${
+                            active
+                              ? "bg-gc-panel text-gc-accent shadow-xs border border-gc-line"
+                              : "text-gc-muted hover:text-gc-ink border border-transparent"
+                          }`}
+                        >
+                          <GcIcon src={opt.icon} size={13} />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                    <div className="sm:col-span-8 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
+                {/* Mode Beli Qty */}
+                <div className="space-y-2.5 bg-gc-bg/45 border border-gc-line rounded-xl p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-gc-muted">
+                      Cara Input Stok Masuk
+                    </span>
+                    <div
+                      role="radiogroup"
+                      aria-label="Mode input qty"
+                      className="inline-flex items-center bg-gc-soft p-0.5 rounded-lg border border-gc-line"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={qtyMode === "pack"}
+                        onClick={() => handleSwitchQtyMode("pack")}
+                        className={`px-2.5 py-1 rounded-md text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition ${
+                          qtyMode === "pack"
+                            ? "bg-gc-panel text-gc-accent shadow-xs border border-gc-line"
+                            : "text-gc-muted hover:text-gc-ink border border-transparent"
+                        }`}
+                      >
+                        <Boxes size={13} className="shrink-0" aria-hidden="true" />
+                        <span>Pack / Dus</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={qtyMode === "unit"}
+                        onClick={() => handleSwitchQtyMode("unit")}
+                        className={`px-2.5 py-1 rounded-md text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition ${
+                          qtyMode === "unit"
+                            ? "bg-gc-panel text-gc-accent shadow-xs border border-gc-line"
+                            : "text-gc-muted hover:text-gc-ink border border-transparent"
+                        }`}
+                      >
+                        <Package size={13} className="shrink-0" aria-hidden="true" />
+                        <span>Satuan</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {qtyMode === "pack" ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                      <div className="sm:col-span-5 space-y-1.5">
                         <label
-                          htmlFor="inv-pack-size"
+                          htmlFor="inv-pack-count"
                           className="block text-[11px] font-bold uppercase tracking-wider text-gc-muted"
                         >
-                          Isi per Pack
+                          Beli Berapa
                         </label>
-                        <div className="flex items-center gap-1">
-                          {PACK_PRESETS.map((preset) => {
-                            const selected = parseDigits(newInv.packSize) === preset;
-                            return (
-                              <button
-                                key={preset}
-                                type="button"
-                                onClick={() => {
-                                  setFormError(null);
-                                  setNewInv((prev) => ({ ...prev, packSize: String(preset) }));
-                                }}
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold tabular-nums border transition ${
-                                  selected
-                                    ? "bg-gc-accent text-gc-on-accent border-gc-accent"
-                                    : "bg-gc-soft text-gc-muted border-gc-line hover:text-gc-ink"
-                                }`}
-                              >
-                                {preset}
-                              </button>
-                            );
-                          })}
+                        <div className="flex items-center h-10 bg-gc-panel border border-gc-line hover:border-gc-line-focus focus-within:border-gc-accent rounded-lg overflow-hidden transition">
+                          <input
+                            id="inv-pack-count"
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="1"
+                            value={newInv.packCount}
+                            onChange={(e) => {
+                              setFormError(null);
+                              setNewInv((prev) => ({
+                                ...prev,
+                                packCount: e.target.value.replace(/[^\d]/g, ""),
+                              }));
+                            }}
+                            className="flex-1 min-w-0 h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
+                          />
+                          <span className="shrink-0 whitespace-nowrap pr-3 text-[11px] font-mono font-bold text-gc-muted select-none">
+                            PACK
+                          </span>
                         </div>
                       </div>
-                      <div className="flex items-center h-10 bg-gc-bg/60 border border-gc-line hover:border-gc-line-focus focus-within:border-gc-accent focus-within:bg-gc-panel rounded-lg overflow-hidden transition">
+
+                      <div className="sm:col-span-7 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <label
+                            htmlFor="inv-pack-size"
+                            className="block text-[11px] font-bold uppercase tracking-wider text-gc-muted"
+                          >
+                            Isi per Pack
+                          </label>
+                          <div className="flex items-center gap-1">
+                            {PACK_PRESETS.map((preset) => {
+                              const selected = parseDigits(newInv.packSize) === preset;
+                              return (
+                                <button
+                                  key={preset}
+                                  type="button"
+                                  onClick={() => {
+                                    setFormError(null);
+                                    setNewInv((prev) => ({ ...prev, packSize: String(preset) }));
+                                  }}
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold tabular-nums border transition ${
+                                    selected
+                                      ? "bg-gc-accent text-gc-on-accent border-gc-accent"
+                                      : "bg-gc-soft text-gc-muted border-gc-line hover:text-gc-ink"
+                                  }`}
+                                >
+                                  {preset}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        <div className="flex items-center h-10 bg-gc-panel border border-gc-line hover:border-gc-line-focus focus-within:border-gc-accent rounded-lg overflow-hidden transition">
+                          <input
+                            id="inv-pack-size"
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="24"
+                            value={newInv.packSize}
+                            onChange={(e) => {
+                              setFormError(null);
+                              setNewInv((prev) => ({
+                                ...prev,
+                                packSize: e.target.value.replace(/[^\d]/g, ""),
+                              }));
+                            }}
+                            className="flex-1 min-w-0 h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
+                          />
+                          <span className="shrink-0 whitespace-nowrap pr-3 text-[11px] font-mono font-bold text-gc-muted select-none">
+                            PCS
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="inv-unit-qty"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-gc-muted"
+                      >
+                        Qty Stok Masuk
+                      </label>
+                      <div className="flex items-center h-10 bg-gc-panel border border-gc-line hover:border-gc-line-focus focus-within:border-gc-accent rounded-lg overflow-hidden transition">
                         <input
-                          id="inv-pack-size"
+                          id="inv-unit-qty"
                           type="text"
                           inputMode="numeric"
-                          placeholder="24"
-                          value={newInv.packSize}
+                          placeholder="20"
+                          value={newInv.unitQty}
                           onChange={(e) => {
                             setFormError(null);
                             setNewInv((prev) => ({
                               ...prev,
-                              packSize: e.target.value.replace(/[^\d]/g, ""),
+                              unitQty: e.target.value.replace(/[^\d]/g, ""),
                             }));
                           }}
-                          className="w-full h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
+                          className="flex-1 min-w-0 h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
                         />
-                        <span className="pr-3 text-[11px] font-mono font-bold text-gc-muted select-none">
-                          PCS / PACK
+                        <span className="shrink-0 whitespace-nowrap pr-3 text-[11px] font-mono font-bold text-gc-muted select-none">
+                          PCS
                         </span>
                       </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="inv-unit-qty"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-gc-muted"
-                    >
-                      Qty Stok Masuk
-                    </label>
-                    <div className="flex items-center h-10 bg-gc-bg/60 border border-gc-line hover:border-gc-line-focus focus-within:border-gc-accent focus-within:bg-gc-panel rounded-lg overflow-hidden transition">
-                      <input
-                        id="inv-unit-qty"
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="20"
-                        value={newInv.unitQty}
-                        onChange={(e) => {
-                          setFormError(null);
-                          setNewInv((prev) => ({
-                            ...prev,
-                            unitQty: e.target.value.replace(/[^\d]/g, ""),
-                          }));
-                        }}
-                        className="w-full h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
-                      />
-                      <span className="pr-3 text-[11px] font-mono font-bold text-gc-muted select-none">
-                        PCS
-                      </span>
-                    </div>
-                  </div>
-                )}
+                  )}
+                </div>
 
                 {/* Harga Modal & Harga Jual */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <label
                         htmlFor="inv-cost"
                         className="block text-[11px] font-bold uppercase tracking-wider text-gc-muted"
@@ -1514,11 +1585,11 @@ export default function StokKasirPage() {
                         Harga Modal
                       </label>
                       {qtyMode === "pack" && (
-                        <div className="inline-flex items-center bg-gc-soft border border-gc-line rounded p-0.5">
+                        <div className="inline-flex items-center bg-gc-soft border border-gc-line rounded p-0.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => setCostBasis("pack")}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition ${
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap transition ${
                               costBasis === "pack"
                                 ? "bg-gc-panel text-gc-accent shadow-2xs"
                                 : "text-gc-muted hover:text-gc-ink"
@@ -1529,7 +1600,7 @@ export default function StokKasirPage() {
                           <button
                             type="button"
                             onClick={() => setCostBasis("unit")}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition ${
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap transition ${
                               costBasis === "unit"
                                 ? "bg-gc-panel text-gc-accent shadow-2xs"
                                 : "text-gc-muted hover:text-gc-ink"
@@ -1541,7 +1612,7 @@ export default function StokKasirPage() {
                       )}
                     </div>
                     <div className="flex items-center h-10 bg-gc-bg/60 border border-gc-line hover:border-gc-line-focus focus-within:border-gc-accent focus-within:bg-gc-panel rounded-lg overflow-hidden transition">
-                      <span className="px-2.5 text-xs font-mono font-bold text-gc-muted border-r border-gc-line bg-gc-soft/60 h-full flex items-center select-none">
+                      <span className="shrink-0 px-2.5 text-xs font-mono font-bold text-gc-muted border-r border-gc-line bg-gc-soft/60 h-full flex items-center select-none">
                         Rp
                       </span>
                       <input
@@ -1557,9 +1628,9 @@ export default function StokKasirPage() {
                             costInput: formatThousands(e.target.value),
                           }));
                         }}
-                        className="w-full h-full bg-transparent px-2.5 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
+                        className="flex-1 min-w-0 h-full bg-transparent px-2.5 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
                       />
-                      <span className="pr-2.5 text-[11px] font-mono font-bold text-gc-muted select-none">
+                      <span className="shrink-0 whitespace-nowrap pr-2.5 text-[11px] font-mono font-bold text-gc-muted select-none">
                         {qtyMode === "pack" && costBasis === "pack" ? "/pack" : "/pcs"}
                       </span>
                     </div>
@@ -1570,17 +1641,17 @@ export default function StokKasirPage() {
                       htmlFor="inv-price"
                       className="block text-[11px] font-bold uppercase tracking-wider text-gc-muted"
                     >
-                      Harga Jual / PCS
+                      Harga Jual Satuan
                     </label>
                     <div className="flex items-center h-10 bg-gc-bg/60 border border-gc-line hover:border-gc-line-focus focus-within:border-gc-accent focus-within:bg-gc-panel rounded-lg overflow-hidden transition">
-                      <span className="px-2.5 text-xs font-mono font-bold text-gc-muted border-r border-gc-line bg-gc-soft/60 h-full flex items-center select-none">
+                      <span className="shrink-0 px-2.5 text-xs font-mono font-bold text-gc-muted border-r border-gc-line bg-gc-soft/60 h-full flex items-center select-none">
                         Rp
                       </span>
                       <input
                         id="inv-price"
                         type="text"
                         inputMode="numeric"
-                        placeholder="3.500"
+                        placeholder="3.000"
                         value={newInv.sellPrice}
                         onChange={(e) => {
                           setFormError(null);
@@ -1589,20 +1660,101 @@ export default function StokKasirPage() {
                             sellPrice: formatThousands(e.target.value),
                           }));
                         }}
-                        className="w-full h-full bg-transparent px-2.5 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
+                        className="flex-1 min-w-0 h-full bg-transparent px-2.5 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
                       />
-                      <span className="pr-2.5 text-[11px] font-mono font-bold text-gc-muted select-none">
+                      <span className="shrink-0 whitespace-nowrap pr-2.5 text-[11px] font-mono font-bold text-gc-muted select-none">
                         /pcs
                       </span>
                     </div>
                   </div>
                 </div>
 
+                {/* Harga Paket / Beli Banyak (Opsional) */}
+                <div className="space-y-2.5 bg-gc-bg/45 border border-gc-line rounded-xl p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-gc-muted inline-flex items-center gap-1.5">
+                      <Tag size={12} className="text-gc-accent shrink-0" aria-hidden="true" />
+                      <span>Harga Paket Beli Banyak</span>
+                    </span>
+                    <span className="text-[11px] text-gc-muted">Opsional</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div className="sm:col-span-5 space-y-1">
+                      <label
+                        htmlFor="inv-bundle-qty"
+                        className="block text-[11px] font-semibold text-gc-muted"
+                      >
+                        Kalau Beli
+                      </label>
+                      <div className="flex items-center h-9 bg-gc-panel border border-gc-line focus-within:border-gc-accent rounded-lg overflow-hidden">
+                        <input
+                          id="inv-bundle-qty"
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="2"
+                          value={newInv.bundleQty}
+                          onChange={(e) => {
+                            setFormError(null);
+                            setNewInv((prev) => ({
+                              ...prev,
+                              bundleQty: e.target.value.replace(/[^\d]/g, ""),
+                            }));
+                          }}
+                          className="flex-1 min-w-0 h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
+                        />
+                        <span className="shrink-0 whitespace-nowrap pr-2.5 text-[11px] font-mono font-bold text-gc-muted select-none">
+                          PCS
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="sm:col-span-7 space-y-1">
+                      <label
+                        htmlFor="inv-bundle-price"
+                        className="block text-[11px] font-semibold text-gc-muted"
+                      >
+                        Jadi Total Harga
+                      </label>
+                      <div className="flex items-center h-9 bg-gc-panel border border-gc-line focus-within:border-gc-accent rounded-lg overflow-hidden">
+                        <span className="shrink-0 px-2.5 text-xs font-mono font-bold text-gc-muted border-r border-gc-line bg-gc-soft/60 h-full flex items-center select-none">
+                          Rp
+                        </span>
+                        <input
+                          id="inv-bundle-price"
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="5.000"
+                          value={newInv.bundlePrice}
+                          onChange={(e) => {
+                            setFormError(null);
+                            setNewInv((prev) => ({
+                              ...prev,
+                              bundlePrice: formatThousands(e.target.value),
+                            }));
+                          }}
+                          className="flex-1 min-w-0 h-full bg-transparent px-2.5 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  {formCalc.hasBundle && (
+                    <p className="text-[11px] font-mono text-gc-accent tabular-nums">
+                      Beli {formCalc.bundleQty} pcs jadi Rp{" "}
+                      {formCalc.bundlePrice.toLocaleString("id-ID")} (Rp{" "}
+                      {formCalc.bundleUnitPrice.toLocaleString("id-ID")}/pcs
+                      {formCalc.bundleSave > 0
+                        ? `, hemat Rp ${formCalc.bundleSave.toLocaleString("id-ID")}`
+                        : ""}
+                      )
+                    </p>
+                  )}
+                </div>
+
                 {/* Live Calculation Summary */}
                 <div className="bg-gc-soft/60 border border-gc-line rounded-xl p-3 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-gc-muted">Total Stok Masuk</span>
-                    <span className="font-mono font-bold text-gc-ink tabular-nums">
+                    <span className="font-mono font-bold text-gc-ink tabular-nums text-right">
                       {formCalc.totalStock} PCS
                       {qtyMode === "pack" && formCalc.packCount > 0 && (
                         <span className="text-[11px] font-normal text-gc-muted ml-1">
@@ -1611,7 +1763,7 @@ export default function StokKasirPage() {
                       )}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-gc-muted">Modal per PCS</span>
                     <span className="font-mono font-bold text-gc-ink tabular-nums">
                       {formCalc.unitCost > 0
@@ -1620,7 +1772,7 @@ export default function StokKasirPage() {
                     </span>
                   </div>
                   {formCalc.totalCapital > 0 && (
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-gc-muted">Total Modal Beli</span>
                       <span className="font-mono font-semibold text-gc-ink tabular-nums">
                         Rp {formCalc.totalCapital.toLocaleString("id-ID")}
@@ -1628,8 +1780,8 @@ export default function StokKasirPage() {
                     </div>
                   )}
                   {formCalc.unitCost > 0 && formCalc.sellPrice > 0 && (
-                    <div className="flex items-center justify-between pt-2 border-t border-gc-line">
-                      <span className="text-gc-muted font-semibold">Estimasi Margin</span>
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-gc-line">
+                      <span className="text-gc-muted font-semibold">Margin Satuan</span>
                       <span
                         className={`font-mono font-bold tabular-nums px-2 py-0.5 rounded-md border ${
                           formCalc.profit > 0
@@ -1695,7 +1847,7 @@ export default function StokKasirPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => !isSubmitting && setEditingInv(null)}
-            className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
           >
             <motion.div
               initial={{ scale: 0.96, opacity: 0 }}
@@ -1705,15 +1857,15 @@ export default function StokKasirPage() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="edit-modal-title"
-              className="bg-gc-panel border border-gc-line p-5 sm:p-6 w-full max-w-md rounded-2xl shadow-xl text-gc-ink"
+              className="bg-gc-panel border border-gc-line p-5 sm:p-6 w-full max-w-lg rounded-2xl shadow-xl text-gc-ink max-h-[90dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-gc-line">
                 <h3
                   id="edit-modal-title"
                   className="text-base font-bold text-gc-ink flex items-center gap-2"
                 >
-                  <Pencil size={17} className="text-gc-accent" aria-hidden="true" />
-                  Edit Item Etalase
+                  <Pencil size={17} className="text-gc-accent shrink-0" aria-hidden="true" />
+                  <span>Edit Item Etalase</span>
                 </h3>
                 <button
                   type="button"
@@ -1745,7 +1897,7 @@ export default function StokKasirPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label
                       htmlFor="edit-inv-cost"
@@ -1754,7 +1906,7 @@ export default function StokKasirPage() {
                       Modal / PCS
                     </label>
                     <div className="flex items-center h-10 bg-gc-bg/60 border border-gc-line focus-within:border-gc-accent focus-within:bg-gc-panel rounded-lg overflow-hidden">
-                      <span className="px-2.5 text-xs font-mono font-bold text-gc-muted border-r border-gc-line bg-gc-soft/60 h-full flex items-center">
+                      <span className="shrink-0 px-2.5 text-xs font-mono font-bold text-gc-muted border-r border-gc-line bg-gc-soft/60 h-full flex items-center select-none">
                         Rp
                       </span>
                       <input
@@ -1770,7 +1922,7 @@ export default function StokKasirPage() {
                             costPrice: formatThousands(e.target.value),
                           }));
                         }}
-                        className="w-full h-full bg-transparent px-2.5 text-sm font-mono tabular-nums text-gc-ink outline-none"
+                        className="flex-1 min-w-0 h-full bg-transparent px-2.5 text-sm font-mono tabular-nums text-gc-ink outline-none"
                       />
                     </div>
                   </div>
@@ -1783,7 +1935,7 @@ export default function StokKasirPage() {
                       Harga Jual / PCS
                     </label>
                     <div className="flex items-center h-10 bg-gc-bg/60 border border-gc-line focus-within:border-gc-accent focus-within:bg-gc-panel rounded-lg overflow-hidden">
-                      <span className="px-2.5 text-xs font-mono font-bold text-gc-muted border-r border-gc-line bg-gc-soft/60 h-full flex items-center">
+                      <span className="shrink-0 px-2.5 text-xs font-mono font-bold text-gc-muted border-r border-gc-line bg-gc-soft/60 h-full flex items-center select-none">
                         Rp
                       </span>
                       <input
@@ -1798,7 +1950,7 @@ export default function StokKasirPage() {
                             price: formatThousands(e.target.value),
                           }));
                         }}
-                        className="w-full h-full bg-transparent px-2.5 text-sm font-mono tabular-nums text-gc-ink outline-none"
+                        className="flex-1 min-w-0 h-full bg-transparent px-2.5 text-sm font-mono tabular-nums text-gc-ink outline-none"
                       />
                     </div>
                   </div>
@@ -1806,7 +1958,7 @@ export default function StokKasirPage() {
 
                 {editMargin.pct !== null && (
                   <div className="flex items-center justify-between text-xs bg-gc-soft/60 border border-gc-line rounded-lg px-3 py-2">
-                    <span className="text-gc-muted">Estimasi Margin</span>
+                    <span className="text-gc-muted">Margin Satuan</span>
                     <span
                       className={`font-mono font-bold tabular-nums ${
                         editMargin.profit > 0
@@ -1822,6 +1974,63 @@ export default function StokKasirPage() {
                     </span>
                   </div>
                 )}
+
+                {/* Edit Harga Paket Beli Banyak */}
+                <div className="space-y-2 bg-gc-bg/45 border border-gc-line rounded-xl p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-gc-muted inline-flex items-center gap-1.5">
+                      <Tag size={12} className="text-gc-accent shrink-0" aria-hidden="true" />
+                      <span>Harga Paket Beli Banyak</span>
+                    </span>
+                    <span className="text-[11px] text-gc-muted">Opsional</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <div className="sm:col-span-5">
+                      <div className="flex items-center h-9 bg-gc-panel border border-gc-line focus-within:border-gc-accent rounded-lg overflow-hidden">
+                        <input
+                          aria-label="Jumlah beli paket"
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="2"
+                          value={editForm.bundleQty}
+                          onChange={(e) => {
+                            setEditError(null);
+                            setEditForm((prev) => ({
+                              ...prev,
+                              bundleQty: e.target.value.replace(/[^\d]/g, ""),
+                            }));
+                          }}
+                          className="flex-1 min-w-0 h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
+                        />
+                        <span className="shrink-0 whitespace-nowrap pr-2.5 text-[11px] font-mono font-bold text-gc-muted select-none">
+                          PCS
+                        </span>
+                      </div>
+                    </div>
+                    <div className="sm:col-span-7">
+                      <div className="flex items-center h-9 bg-gc-panel border border-gc-line focus-within:border-gc-accent rounded-lg overflow-hidden">
+                        <span className="shrink-0 px-2.5 text-xs font-mono font-bold text-gc-muted border-r border-gc-line bg-gc-soft/60 h-full flex items-center select-none">
+                          Rp
+                        </span>
+                        <input
+                          aria-label="Harga paket"
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="5.000"
+                          value={editForm.bundlePrice}
+                          onChange={(e) => {
+                            setEditError(null);
+                            setEditForm((prev) => ({
+                              ...prev,
+                              bundlePrice: formatThousands(e.target.value),
+                            }));
+                          }}
+                          className="flex-1 min-w-0 h-full bg-transparent px-2.5 text-sm font-mono tabular-nums text-gc-ink placeholder:text-gc-muted outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
@@ -1844,9 +2053,9 @@ export default function StokKasirPage() {
                             stock: e.target.value.replace(/[^\d]/g, ""),
                           }));
                         }}
-                        className="w-full h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink outline-none"
+                        className="flex-1 min-w-0 h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink outline-none"
                       />
-                      <span className="pr-2.5 text-[11px] font-mono font-bold text-gc-muted">
+                      <span className="shrink-0 whitespace-nowrap pr-2.5 text-[11px] font-mono font-bold text-gc-muted">
                         PCS
                       </span>
                     </div>
@@ -1872,9 +2081,9 @@ export default function StokKasirPage() {
                             packSize: e.target.value.replace(/[^\d]/g, ""),
                           }));
                         }}
-                        className="w-full h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink outline-none"
+                        className="flex-1 min-w-0 h-full bg-transparent pl-3 pr-2 text-sm font-mono tabular-nums text-gc-ink outline-none"
                       />
-                      <span className="pr-2.5 text-[11px] font-mono font-bold text-gc-muted">
+                      <span className="shrink-0 whitespace-nowrap pr-2.5 text-[11px] font-mono font-bold text-gc-muted">
                         PCS
                       </span>
                     </div>
@@ -1893,7 +2102,7 @@ export default function StokKasirPage() {
                           key={opt.value}
                           type="button"
                           onClick={() => setEditForm((prev) => ({ ...prev, category: opt.value }))}
-                          className={`py-2 rounded-md text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
+                          className={`py-2 rounded-md text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition ${
                             active
                               ? "bg-gc-panel text-gc-accent shadow-xs border border-gc-line"
                               : "text-gc-muted hover:text-gc-ink border border-transparent"
