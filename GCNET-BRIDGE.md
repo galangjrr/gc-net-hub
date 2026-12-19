@@ -28,7 +28,7 @@ Kedua aplikasi dirancang saling melengkapi dengan pembagian peran yang tegas aga
 | Antrean booking, urutan giliran & pembayaran QRIS | **GC Net Booking (Supabase)** | Dikelola penuh di Web Booking & HP Operator |
 | Perintah kontrol PC dari HP (`/companion`) | **GC Net Booking -> `gcnet-server`** | Web menaruh antrean di `pc_commands`, `gcnet-server` mengeksekusi & melapor hasil |
 | Transaksi kasir fisik, POS kantin, & lock screen bilik | **GC Net Billing (`gcnet.db`)** | Lokal LAN (tetap jalan meski offline) |
-| Akun member, saldo deposit, & riwayat top-up | **Terpadu (Web Booking <-> `gcnet-server`, Fase 2)** | Satu akun berlaku untuk booking online dan login bilik; sinkron 2 arah berbasis ledger idempoten |
+| Akun member, saldo deposit, & riwayat top-up | **Terpadu (Web Booking <-> `gcnet-server`, Aktif)** | Endpoint `/api/gcnet-bridge/members` + tabel `member_ledger` idempoten 2 arah (`source: 'web' | 'hub'`), `active_pc_id` anti double-spend, `bilik_pass_hash` offline-first |
 
 ### Visi Member & Saldo Terpadu (Berlaku untuk Booking & Billing)
 Member tidak dipisah antara "member web" dan "member warnet". Satu akun member berlaku penuh di kedua sisi:

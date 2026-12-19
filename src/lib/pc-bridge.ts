@@ -10,6 +10,22 @@ export type PcCommandAction = (typeof PC_COMMAND_ACTIONS)[number];
 export const COMMAND_TTL_MS = 5 * 60 * 1000; // 5 menit sebelum perintah pending kedaluwarsa
 
 const PC_ID_RE = /^[a-z0-9][a-z0-9-]{1,29}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const IDEM_KEY_RE = /^[a-zA-Z0-9:_.-]{3,120}$/;
+
+export interface LocalMemberLedgerEvent {
+  idem_key: string;
+  supabase_id: string;
+  delta_rupiah: number;
+  delta_secs: number;
+  note: string;
+}
+
+export interface MemberSyncBody {
+  last_ledger_id: number;
+  active_members: Record<string, string>;
+  local_events: LocalMemberLedgerEvent[];
+}
 
 export interface CreateCommandInput {
   pc_id: string;
@@ -106,4 +122,70 @@ export function bridgeTokenOk(provided: string | null): boolean {
   const a = Buffer.from(expected);
   const b = Buffer.from(provided);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Iterated SHA-256 (`salt$hex`) matching `gcnet_core::hash_password` in Rust bit-for-bit
+ * so members can set a bilik password on the web and log in offline on LAN.
+ */
+export function hashBilikPassword(salt: string, password: string): string {
+  const saltBytes = Buffer.from(salt, "utf8");
+  const saltTail = saltBytes.subarray(0, Math.min(saltBytes.length, 16));
+  let digest: Buffer = crypto
+    .createHash("sha256")
+    .update(Buffer.concat([saltBytes, Buffer.from(":"), Buffer.from(password, "utf8")]))
+    .digest();
+  for (let i = 0; i < 4096; i++) {
+    digest = crypto.createHash("sha256").update(Buffer.concat([digest, saltTail])).digest();
+  }
+  return `${salt}$${digest.toString("hex")}`;
+}
+
+export function parseMemberSyncBody(body: unknown): MemberSyncBody | null {
+  if (!body || typeof body !== "object") return null;
+  const raw = body as Record<string, unknown>;
+
+  const lastLedgerRaw = raw.last_ledger_id ?? 0;
+  const last_ledger_id = Number(lastLedgerRaw);
+  if (!Number.isSafeInteger(last_ledger_id) || last_ledger_id < 0) return null;
+
+  const active_members: Record<string, string> = {};
+  if (raw.active_members !== undefined && raw.active_members !== null) {
+    if (typeof raw.active_members !== "object" || Array.isArray(raw.active_members)) return null;
+    const entries = Object.entries(raw.active_members as Record<string, unknown>);
+    if (entries.length > 200) return null;
+    for (const [uid, pcRaw] of entries) {
+      if (!UUID_RE.test(uid) || typeof pcRaw !== "string") return null;
+      const pcId = pcRaw.trim().toLowerCase();
+      if (!PC_ID_RE.test(pcId)) return null;
+      active_members[uid.toLowerCase()] = pcId;
+    }
+  }
+
+  const local_events: LocalMemberLedgerEvent[] = [];
+  if (raw.local_events !== undefined && raw.local_events !== null) {
+    if (!Array.isArray(raw.local_events) || raw.local_events.length > 200) return null;
+    for (const item of raw.local_events) {
+      if (!item || typeof item !== "object") return null;
+      const ev = item as Record<string, unknown>;
+      const idem_key = typeof ev.idem_key === "string" ? ev.idem_key.trim() : "";
+      const supabase_id = typeof ev.supabase_id === "string" ? ev.supabase_id.trim().toLowerCase() : "";
+      const delta_rupiah = Number(ev.delta_rupiah);
+      const delta_secs = Number(ev.delta_secs ?? 0);
+      if (
+        !IDEM_KEY_RE.test(idem_key) ||
+        !UUID_RE.test(supabase_id) ||
+        !Number.isSafeInteger(delta_rupiah) ||
+        Math.abs(delta_rupiah) > 5_000_000 ||
+        !Number.isSafeInteger(delta_secs) ||
+        Math.abs(delta_secs) > 86400 * 30
+      ) {
+        return null;
+      }
+      const note = (typeof ev.note === "string" ? ev.note : "").replace(/[<>]/g, "").trim().slice(0, 120);
+      local_events.push({ idem_key, supabase_id, delta_rupiah, delta_secs, note });
+    }
+  }
+
+  return { last_ledger_id, active_members, local_events };
 }

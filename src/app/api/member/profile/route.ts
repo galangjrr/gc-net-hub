@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getMemberUser } from "@/lib/auth";
+import { hashBilikPassword } from "@/lib/pc-bridge";
 
 /**
  * GET /api/member/profile
@@ -90,6 +92,43 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: true, member: data });
+  } catch (err: any) {
+    return NextResponse.json({ error: err?.message || "Server error" }, { status: 500 });
+  }
+}
+
+/**
+ * PATCH /api/member/profile
+ * Set/update password login bilik (hash kompatibel dengan gcnet-server untuk login offline di LAN)
+ */
+export async function PATCH(req: Request) {
+  try {
+    const user = await getMemberUser(req);
+    if (!user) {
+      return NextResponse.json({ error: "Login member dulu" }, { status: 401 });
+    }
+    const body = await req.json().catch(() => null);
+    const rawPass = typeof body?.bilik_password === "string" ? body.bilik_password : "";
+    if (rawPass.length < 4 || rawPass.length > 32) {
+      return NextResponse.json(
+        { error: "Password bilik harus 4 sampai 32 karakter." },
+        { status: 400 }
+      );
+    }
+
+    const salt = `w${crypto.randomBytes(6).toString("hex")}`;
+    const bilik_pass_hash = hashBilikPassword(salt, rawPass);
+
+    const { error } = await supabaseAdmin
+      .from("members")
+      .update({ bilik_pass_hash, updated_at: new Date().toISOString() })
+      .eq("id", user.id);
+
+    if (error) {
+      return NextResponse.json({ error: "Gagal menyimpan password bilik." }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Server error" }, { status: 500 });
   }

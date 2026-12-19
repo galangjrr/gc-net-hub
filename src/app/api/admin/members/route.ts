@@ -162,6 +162,16 @@ export async function PUT(req: Request) {
           return NextResponse.json({ error: 'Gagal memperbarui saldo member di database' }, { status: 500 });
         }
 
+        // 5b. Catat ke member_ledger (source: 'web') agar otomatis sinkron ke gcnet-server
+        await supabaseAdmin.from('member_ledger').insert({
+          idem_key: `web:topup:${crypto.randomUUID()}`,
+          member_id: id,
+          source: 'web',
+          delta_rupiah: amount,
+          delta_secs: 0,
+          note: `Top-up Web Kasir (+Rp ${amount.toLocaleString('id-ID')})`,
+        });
+
         // 6. Catat transaksi keuangan kasir ke pembukuan rekap
         await supabaseAdmin.from('logs').insert({
           id: `log-topup-${crypto.randomUUID()}`,
