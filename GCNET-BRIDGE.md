@@ -27,7 +27,8 @@ Kedua aplikasi dirancang saling melengkapi dengan pembagian peran yang tegas aga
 | Status `Maintenance` PC (sedang rusak/ganti unit) | **2 Arah (Hub Maintenance Box <-> Supabase `pcs`)** | Delta perubahan dikirim lewat `maintenance_changes`; state aktif ditarik lewat `maintenance_pcs` |
 | Antrean booking, urutan giliran & pembayaran QRIS | **GC Net Booking (Supabase) -> Hub 1-Click Seat** | Antrean aktif ditarik lewat `sync.bookings`; kasir klik "Mulai Booking" -> unlock PC & konfirmasi lewat `POST /api/gcnet-bridge/bookings/seat` |
 | Perintah kontrol PC dari HP (`/companion`) | **GC Net Booking -> `gcnet-server`** | Web menaruh antrean di `pc_commands`, `gcnet-server` mengeksekusi & melapor hasil |
-| Transaksi kasir fisik, POS kantin, & lock screen bilik | **GC Net Billing (`gcnet.db`)** | Lokal LAN (tetap jalan meski offline) |
+| Transaksi kasir fisik & lock screen bilik | **GC Net Billing (`gcnet.db`)** | Lokal LAN (tetap jalan meski offline) |
+| Katalog & stok POS / Etalase F&B | **2 Arah (Supabase `inventory` <-> Hub `pos_products`)** | Endpoint `POST /api/gcnet-bridge/inventory` + `inventory_ledger` idempoten & `inventory_apply_delta` atomik (termasuk modal, isi pack, harga bundle) |
 | Akun member, saldo deposit, & riwayat top-up | **Terpadu (Web Booking <-> `gcnet-server`, Aktif)** | Endpoint `/api/gcnet-bridge/members` + tabel `member_ledger` idempoten 2 arah (`source: 'web' | 'hub'`), `active_pc_id` anti double-spend, `bilik_pass_hash` offline-first |
 
 ### Visi Member & Saldo Terpadu (Berlaku untuk Booking & Billing)

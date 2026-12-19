@@ -205,3 +205,110 @@ export function parseSeatBookingBody(body: unknown): SeatBookingBody | null {
   if (!BOOKING_ID_RE.test(booking_id) || !PC_ID_RE.test(pc_id)) return null;
   return { booking_id, pc_id };
 }
+
+// ── POS / Etalase Inventory Sync ─────────────────────────────
+
+export const INVENTORY_SYNC_CATEGORIES = ["food", "drink", "other"] as const;
+export type InventorySyncCategory = (typeof INVENTORY_SYNC_CATEGORIES)[number];
+export type InventoryEventKind = "stock" | "upsert" | "delete";
+
+export interface InventoryItemPayload {
+  name: string;
+  price: number;
+  cost_price: number;
+  pack_size: number;
+  bundle_qty: number;
+  bundle_price: number;
+  category: InventorySyncCategory;
+  stock: number;
+}
+
+export interface InventorySyncEvent {
+  idem_key: string;
+  item_id: string;
+  kind: InventoryEventKind;
+  delta_stock: number;
+  note: string;
+  item: InventoryItemPayload | null;
+}
+
+const INVENTORY_ID_RE = /^[a-zA-Z0-9:_.-]{1,100}$/;
+const MAX_MONEY = 10_000_000;
+
+function intInRange(v: unknown, min: number, max: number): number | null {
+  const n = Number(v);
+  if (!Number.isSafeInteger(n) || n < min || n > max) return null;
+  return n;
+}
+
+function parseInventoryItem(raw: unknown): InventoryItemPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const it = raw as Record<string, unknown>;
+  const name = (typeof it.name === "string" ? it.name : "").replace(/[<>]/g, "").trim().slice(0, 80);
+  if (!name) return null;
+  const price = intInRange(it.price, 0, MAX_MONEY);
+  const cost_price = intInRange(it.cost_price ?? 0, 0, MAX_MONEY);
+  const pack_size = intInRange(it.pack_size ?? 1, 1, 1000);
+  const rawBundleQty = intInRange(it.bundle_qty ?? 0, 0, 1000);
+  const rawBundlePrice = intInRange(it.bundle_price ?? 0, 0, MAX_MONEY);
+  const stock = intInRange(it.stock ?? 0, 0, 1_000_000);
+  if (
+    price === null ||
+    cost_price === null ||
+    pack_size === null ||
+    rawBundleQty === null ||
+    rawBundlePrice === null ||
+    stock === null
+  ) {
+    return null;
+  }
+  const category = (INVENTORY_SYNC_CATEGORIES as readonly string[]).includes(String(it.category))
+    ? (it.category as InventorySyncCategory)
+    : "other";
+  const hasBundle = rawBundleQty >= 2 && rawBundlePrice > 0;
+  return {
+    name,
+    price,
+    cost_price,
+    pack_size,
+    bundle_qty: hasBundle ? rawBundleQty : 0,
+    bundle_price: hasBundle ? rawBundlePrice : 0,
+    category,
+    stock,
+  };
+}
+
+/** Validasi body POST /api/gcnet-bridge/inventory dari gcnet-server. */
+export function parseInventorySyncBody(body: unknown): { events: InventorySyncEvent[] } | null {
+  if (!body || typeof body !== "object") return null;
+  const rawEvents = (body as { events?: unknown }).events;
+  if (rawEvents === undefined || rawEvents === null) return { events: [] };
+  if (!Array.isArray(rawEvents) || rawEvents.length > 200) return null;
+
+  const events: InventorySyncEvent[] = [];
+  for (const entry of rawEvents) {
+    if (!entry || typeof entry !== "object") return null;
+    const ev = entry as Record<string, unknown>;
+    const idem_key = typeof ev.idem_key === "string" ? ev.idem_key.trim() : "";
+    const item_id = typeof ev.item_id === "string" ? ev.item_id.trim() : "";
+    const kind = ev.kind;
+    if (!IDEM_KEY_RE.test(idem_key) || !INVENTORY_ID_RE.test(item_id)) return null;
+    if (kind !== "stock" && kind !== "upsert" && kind !== "delete") return null;
+    const note = (typeof ev.note === "string" ? ev.note : "").replace(/[<>]/g, "").trim().slice(0, 120);
+
+    if (kind === "stock") {
+      const delta = intInRange(ev.delta_stock, -100_000, 100_000);
+      if (delta === null || delta === 0) return null;
+      events.push({ idem_key, item_id, kind, delta_stock: delta, note, item: null });
+      continue;
+    }
+    if (kind === "upsert") {
+      const item = parseInventoryItem(ev.item);
+      if (!item) return null;
+      events.push({ idem_key, item_id, kind, delta_stock: 0, note, item });
+      continue;
+    }
+    events.push({ idem_key, item_id, kind, delta_stock: 0, note, item: null });
+  }
+  return { events };
+}

@@ -58,12 +58,13 @@ export async function POST(req: Request) {
       });
     }
 
-    // Deduct stock
+    // Deduct stock atomically (shared with GC Net Hub POS sync, no read-modify-write race)
     for (const item of resolvedItems) {
-      await supabaseAdmin
-        .from('inventory')
-        .update({ stock: item.currentStock - item.qty })
-        .eq('id', item.id);
+      const { error: stockErr } = await supabaseAdmin.rpc('inventory_apply_delta', {
+        p_id: item.id,
+        p_delta: -item.qty,
+      });
+      if (stockErr) throw stockErr;
     }
 
     const authoritativeTotal = resolvedItems.reduce((sum, item) => sum + item.lineTotal, 0);
