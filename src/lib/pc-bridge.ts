@@ -418,3 +418,75 @@ export function normalizeCatalogPcs(rows: unknown[]): CatalogPcItem[] {
   }
   return out.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 }
+
+// ── Member Chat & Unified Daily Rekap Bridge ─────────────────
+
+export type BridgeChatBody =
+  | { action: "reply"; member_id: string; message: string; sender_name: string }
+  | { action: "read"; member_id: string };
+
+const SAFE_MEMBER_ID_RE = /^[a-zA-Z0-9_-]{3,80}$/;
+
+/** Validasi body POST /api/gcnet-bridge/chat dari gcnet-server. */
+export function parseBridgeChatBody(body: unknown): BridgeChatBody | null {
+  if (!body || typeof body !== "object") return null;
+  const raw = body as Record<string, unknown>;
+  const action = raw.action;
+  const member_id = typeof raw.member_id === "string" ? raw.member_id.trim() : "";
+  if (!SAFE_MEMBER_ID_RE.test(member_id)) return null;
+
+  if (action === "read") {
+    return { action: "read", member_id };
+  }
+  if (action === "reply") {
+    const message = (typeof raw.message === "string" ? raw.message : "").trim().slice(0, 1000);
+    if (!message) return null;
+    const senderRaw = typeof raw.sender_name === "string" ? raw.sender_name.trim() : "";
+    const sender_name = (senderRaw || "Admin").replace(/[<>]/g, "").slice(0, 60);
+    return { action: "reply", member_id, message, sender_name };
+  }
+  return null;
+}
+
+export interface DailyRekapBody {
+  date: string;
+  billing_cash: number;
+  billing_qris: number;
+  pos_cash: number;
+  pos_qris: number;
+  refunds: number;
+  tx_count: number;
+  staff: string;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_REKAP_MONEY = 500_000_000;
+
+/** Validasi body POST /api/gcnet-bridge/rekap dari gcnet-server. */
+export function parseDailyRekapBody(body: unknown): DailyRekapBody | null {
+  if (!body || typeof body !== "object") return null;
+  const raw = body as Record<string, unknown>;
+  const date = typeof raw.date === "string" ? raw.date.trim() : "";
+  if (!DATE_RE.test(date)) return null;
+
+  const billing_cash = intInRange(raw.billing_cash ?? 0, 0, MAX_REKAP_MONEY);
+  const billing_qris = intInRange(raw.billing_qris ?? 0, 0, MAX_REKAP_MONEY);
+  const pos_cash = intInRange(raw.pos_cash ?? 0, 0, MAX_REKAP_MONEY);
+  const pos_qris = intInRange(raw.pos_qris ?? 0, 0, MAX_REKAP_MONEY);
+  const refunds = intInRange(raw.refunds ?? 0, 0, MAX_REKAP_MONEY);
+  const tx_count = intInRange(raw.tx_count ?? 0, 0, 100_000);
+  if (
+    billing_cash === null ||
+    billing_qris === null ||
+    pos_cash === null ||
+    pos_qris === null ||
+    refunds === null ||
+    tx_count === null
+  ) {
+    return null;
+  }
+
+  const staffRaw = typeof raw.staff === "string" ? raw.staff.trim() : "";
+  const staff = (staffRaw || "GC Net Hub").replace(/[<>]/g, "").slice(0, 60);
+  return { date, billing_cash, billing_qris, pos_cash, pos_qris, refunds, tx_count, staff };
+}
