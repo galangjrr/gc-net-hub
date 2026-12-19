@@ -30,6 +30,7 @@ Kedua aplikasi dirancang saling melengkapi dengan pembagian peran yang tegas aga
 | Transaksi kasir fisik & lock screen bilik | **GC Net Billing (`gcnet.db`)** | Lokal LAN (tetap jalan meski offline) |
 | Katalog & stok POS / Etalase F&B | **2 Arah (Supabase `inventory` <-> Hub `pos_products`)** | Endpoint `POST /api/gcnet-bridge/inventory` + `inventory_ledger` idempoten & `inventory_apply_delta` atomik (termasuk modal, isi pack, harga bundle) |
 | Akun staff, role, & otentikasi shift | **GC Net Booking (Supabase `staff`) -> Hub `staff`** | Pull berkala lewat `GET /api/gcnet-bridge/staff` (`hub_pass_hash` offline-first) + fallback verifikasi online `POST /api/gcnet-bridge/staff/verify` (sekaligus backfill hash offline) |
+| Paket billing & spesifikasi/urutan PC | **GC Net Booking (Supabase `pakets`, `pcs`) -> Hub `packages`, `workstations`** | Pull berkala lewat `GET /api/gcnet-bridge/catalog` (paket reguler + happy hour/jam tertentu, urutan `order`, dan `specs` hardware PC) |
 | Akun member, saldo deposit, & riwayat top-up | **Terpadu (Web Booking <-> `gcnet-server`, Aktif)** | Endpoint `/api/gcnet-bridge/members` + tabel `member_ledger` idempoten 2 arah (`source: 'web' | 'hub'`), `active_pc_id` anti double-spend, `bilik_pass_hash` offline-first |
 
 ### Visi Member & Saldo Terpadu (Berlaku untuk Booking & Billing)

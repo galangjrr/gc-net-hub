@@ -339,3 +339,82 @@ export function parseStaffVerifyBody(body: unknown): StaffVerifyBody | null {
   }
   return { username, password };
 }
+
+// ── Paket Billing & PC Specs Catalog Sync ────────────────────
+
+export interface CatalogPaketItem {
+  id: string;
+  name: string;
+  price: number;
+  duration_minutes: number | null;
+  fixed_start_time: string | null;
+  fixed_end_time: string | null;
+  days: string[];
+}
+
+export interface CatalogPcItem {
+  id: string;
+  name: string;
+  order: number;
+  specs: Record<string, unknown>;
+}
+
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Normalisasi baris `pakets` Supabase untuk dikirim ke gcnet-server (skip custom). */
+export function normalizeCatalogPakets(rows: unknown[]): CatalogPaketItem[] {
+  const out: CatalogPaketItem[] = [];
+  for (const entry of rows) {
+    if (!entry || typeof entry !== "object") continue;
+    const r = entry as Record<string, unknown>;
+    if (r.is_custom) continue;
+    const id = typeof r.id === "string" ? r.id.trim() : "";
+    const name = typeof r.name === "string" ? r.name.trim() : "";
+    const price = Number(r.price);
+    if (!id || !name || !Number.isSafeInteger(price) || price <= 0) continue;
+
+    const rawStart = typeof r.fixed_start_time === "string" ? r.fixed_start_time.trim() : "";
+    const rawEnd = typeof r.fixed_end_time === "string" ? r.fixed_end_time.trim() : "";
+    const hasFixed = HHMM_RE.test(rawStart) && HHMM_RE.test(rawEnd);
+
+    const rawDur = r.duration_minutes === null || r.duration_minutes === undefined ? null : Number(r.duration_minutes);
+    const duration_minutes =
+      rawDur !== null && Number.isSafeInteger(rawDur) && rawDur > 0 ? rawDur : null;
+    if (!hasFixed && duration_minutes === null) continue;
+
+    const days = Array.isArray(r.days)
+      ? r.days.filter((d): d is string => typeof d === "string" && d.trim().length > 0).map((d) => d.trim())
+      : [];
+
+    out.push({
+      id,
+      name,
+      price,
+      duration_minutes,
+      fixed_start_time: hasFixed ? rawStart : null,
+      fixed_end_time: hasFixed ? rawEnd : null,
+      days,
+    });
+  }
+  return out;
+}
+
+/** Normalisasi baris `pcs` Supabase untuk metadata & urutan workstation di gcnet-server. */
+export function normalizeCatalogPcs(rows: unknown[]): CatalogPcItem[] {
+  const out: CatalogPcItem[] = [];
+  for (const entry of rows) {
+    if (!entry || typeof entry !== "object") continue;
+    const r = entry as Record<string, unknown>;
+    const id = typeof r.id === "string" ? r.id.trim().toLowerCase() : "";
+    if (!PC_ID_RE.test(id)) continue;
+    const name = typeof r.name === "string" && r.name.trim() ? r.name.trim() : id.toUpperCase();
+    const orderNum = Number(r.order ?? 0);
+    const order = Number.isSafeInteger(orderNum) ? orderNum : 0;
+    const specs =
+      r.specs && typeof r.specs === "object" && !Array.isArray(r.specs)
+        ? (r.specs as Record<string, unknown>)
+        : {};
+    out.push({ id, name, order, specs });
+  }
+  return out.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+}
