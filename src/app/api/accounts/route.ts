@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminRequest, isOwnerAuthorized, hashStaffPassword } from '@/lib/auth';
+import { hashHubStaffPassword } from '@/lib/pc-bridge';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
 
@@ -96,11 +97,13 @@ export async function POST(req: Request) {
     }
 
     const hashedPassword = hashStaffPassword(cleanPass);
+    const hubPassHash = hashHubStaffPassword(cleanUser, cleanPass);
     const { data: inserted, error: insertError } = await supabaseAdmin
       .from('staff')
       .insert({
         username: cleanUser,
         password_hash: hashedPassword,
+        hub_pass_hash: hubPassHash,
         full_name: fullName?.trim() || cleanUser,
         role: role || 'operator',
         is_active: true,
@@ -163,6 +166,7 @@ export async function PUT(req: Request) {
     if (typeof active === 'boolean' && !isGcnet) updatePayload.is_active = active;
     if (password && password.trim()) {
       updatePayload.password_hash = hashStaffPassword(password.trim());
+      updatePayload.hub_pass_hash = hashHubStaffPassword(targetAccount?.username || id, password.trim());
     }
 
     const { error: updateErr } = await supabaseAdmin

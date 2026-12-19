@@ -8,6 +8,7 @@ import {
   safeStringEqual,
 } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { hashHubStaffPassword } from "@/lib/pc-bridge";
 import { getClientIp, checkAuthLockout, recordAuthFailure, resetAuthFailures } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
@@ -66,12 +67,12 @@ export async function POST(req: Request) {
             matchedUser = staffMember.full_name || staffMember.username;
             matchedRole = staffMember.role || 'operator';
 
-            // Upgrade otomatis legacy HMAC hash ke scrypt saat login berhasil
-            if (check.needsRehash && staffMember.id) {
-              await supabaseAdmin
-                .from("staff")
-                .update({ password_hash: hashStaffPassword(cleanPass) })
-                .eq("id", staffMember.id);
+            // Upgrade otomatis legacy HMAC hash ke scrypt & backfill hub_pass_hash untuk offline Hub
+            if (staffMember.id && (check.needsRehash || !staffMember.hub_pass_hash)) {
+              const patch: Record<string, string> = {};
+              if (check.needsRehash) patch.password_hash = hashStaffPassword(cleanPass);
+              if (!staffMember.hub_pass_hash) patch.hub_pass_hash = hashHubStaffPassword(staffMember.username, cleanPass);
+              await supabaseAdmin.from("staff").update(patch).eq("id", staffMember.id);
             }
           }
         }

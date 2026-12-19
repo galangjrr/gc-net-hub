@@ -312,3 +312,30 @@ export function parseInventorySyncBody(body: unknown): { events: InventorySyncEv
   }
   return { events };
 }
+
+// ── Staff & Role Auth Sync ───────────────────────────────────
+
+export interface StaffVerifyBody {
+  username: string;
+  password: string;
+}
+
+const STAFF_USERNAME_RE = /^[a-zA-Z0-9_ .-]{1,32}$/;
+
+/** Hash password staff untuk offline verification di gcnet-server (format `salt$hex`). */
+export function hashHubStaffPassword(username: string, password: string): string {
+  const salt = `st${crypto.randomBytes(6).toString("hex")}:${username.trim().toLowerCase()}`;
+  return hashBilikPassword(salt, password.trim());
+}
+
+/** Validasi body POST /api/gcnet-bridge/staff/verify dari gcnet-server. */
+export function parseStaffVerifyBody(body: unknown): StaffVerifyBody | null {
+  if (!body || typeof body !== "object") return null;
+  const raw = body as Record<string, unknown>;
+  const username = typeof raw.username === "string" ? raw.username.trim().toLowerCase() : "";
+  const password = typeof raw.password === "string" ? raw.password.trim() : "";
+  if (!STAFF_USERNAME_RE.test(username) || password.length < 1 || password.length > 128) {
+    return null;
+  }
+  return { username, password };
+}
