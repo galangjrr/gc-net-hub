@@ -8,7 +8,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { parseSyncBody, pcTimerUpdate } from "@/lib/pc-sync";
-import { bridgeTokenOk, commandExpiredBeforeIso } from "@/lib/pc-bridge";
+import { bridgeTokenOk, commandExpiredBeforeIso, parseMaintenanceChanges } from "@/lib/pc-bridge";
 
 export async function POST(req: Request) {
   if (!bridgeTokenOk(req.headers.get("x-bridge-token"))) {
@@ -17,12 +17,33 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => null);
   const map = parseSyncBody(body, { allowEmpty: true });
-  if (!map) {
+  const maintChanges = parseMaintenanceChanges(body);
+  if (!map || !maintChanges) {
     return NextResponse.json({ error: "Body tidak valid." }, { status: 400 });
   }
 
   const now = Date.now();
   let updated = 0;
+
+  for (const [pcId, isMaint] of Object.entries(maintChanges)) {
+    const query = isMaint
+      ? supabaseAdmin
+          .from("pcs")
+          .update({ status: "maintenance", expected_empty_time: null })
+          .eq("id", pcId)
+      : supabaseAdmin
+          .from("pcs")
+          .update({ status: "available", expected_empty_time: null })
+          .eq("id", pcId)
+          .eq("status", "maintenance");
+    const { error } = await query;
+    if (error) {
+      console.error("[gcnet-bridge/sync] maintenance update failed:", pcId, error.message);
+      return NextResponse.json({ error: "Gagal update maintenance PC." }, { status: 500 });
+    }
+    updated++;
+  }
+
   for (const [pcId, minutesLeft] of Object.entries(map)) {
     const { error } = await supabaseAdmin
       .from("pcs")
@@ -52,17 +73,30 @@ export async function POST(req: Request) {
     .eq("status", "pending")
     .lt("created_at", commandExpiredBeforeIso(now));
 
-  const { data: commands, error: cmdErr } = await supabaseAdmin
-    .from("pc_commands")
-    .select("id, pc_id, action, minutes, price, note")
-    .eq("status", "pending")
-    .order("created_at", { ascending: true })
-    .limit(20);
+  const [{ data: commands, error: cmdErr }, { data: maintRows }] = await Promise.all([
+    supabaseAdmin
+      .from("pc_commands")
+      .select("id, pc_id, action, minutes, price, note")
+      .eq("status", "pending")
+      .order("created_at", { ascending: true })
+      .limit(20),
+    supabaseAdmin
+      .from("pcs")
+      .select("id")
+      .eq("status", "maintenance"),
+  ]);
+
+  const maintenancePcs = (maintRows || []).map((r) => r.id);
 
   if (cmdErr) {
     console.error("[gcnet-bridge/sync] fetch commands failed:", cmdErr.message);
-    return NextResponse.json({ ok: true, updated, commands: [] });
+    return NextResponse.json({ ok: true, updated, commands: [], maintenance_pcs: maintenancePcs });
   }
 
-  return NextResponse.json({ ok: true, updated, commands: commands || [] });
+  return NextResponse.json({
+    ok: true,
+    updated,
+    commands: commands || [],
+    maintenance_pcs: maintenancePcs,
+  });
 }

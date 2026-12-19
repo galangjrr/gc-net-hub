@@ -83,6 +83,22 @@ export function parseAckBody(body: unknown): AckCommandInput | null {
   return { id, status, message };
 }
 
+export function parseMaintenanceChanges(body: unknown): Record<string, boolean> | null {
+  if (!body || typeof body !== "object") return null;
+  const raw = (body as { maintenance_changes?: unknown }).maintenance_changes;
+  if (raw === undefined || raw === null) return {};
+  if (typeof raw !== "object" || Array.isArray(raw)) return null;
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length > 200) return null;
+  const out: Record<string, boolean> = {};
+  for (const [rawId, val] of entries) {
+    const id = rawId.trim().toLowerCase();
+    if (!PC_ID_RE.test(id) || typeof val !== "boolean") return null;
+    out[id] = val;
+  }
+  return out;
+}
+
 /** Dedicated token check for gcnet-server bridge; falls back to PC_SYNC_TOKEN if GCNET_BRIDGE_TOKEN is unset. */
 export function bridgeTokenOk(provided: string | null): boolean {
   const expected = process.env.GCNET_BRIDGE_TOKEN || process.env.PC_SYNC_TOKEN;

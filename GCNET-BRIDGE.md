@@ -24,7 +24,7 @@ Kedua aplikasi dirancang saling melengkapi dengan pembagian peran yang tegas aga
 | Domain Data | Pemegang Utama (Source of Truth) | Arah Sinkronisasi |
 | --- | --- | --- |
 | Sisa waktu main & status aktif/kosong PC | **GC Net Billing (`gcnet-server`)** | Push ke Web Booking tiap 4 detik |
-| Status `Maintenance` PC (sedang rusak/ganti unit) | **GC Net Booking (Supabase `pcs`)** | Web Booking menolak timpaan sync pada PC maintenance |
+| Status `Maintenance` PC (sedang rusak/ganti unit) | **2 Arah (Hub Maintenance Box <-> Supabase `pcs`)** | Delta perubahan dikirim lewat `maintenance_changes`; state aktif ditarik lewat `maintenance_pcs` |
 | Antrean booking, urutan giliran & pembayaran QRIS | **GC Net Booking (Supabase)** | Dikelola penuh di Web Booking & HP Operator |
 | Perintah kontrol PC dari HP (`/companion`) | **GC Net Booking -> `gcnet-server`** | Web menaruh antrean di `pc_commands`, `gcnet-server` mengeksekusi & melapor hasil |
 | Transaksi kasir fisik, POS kantin, & lock screen bilik | **GC Net Billing (`gcnet.db`)** | Lokal LAN (tetap jalan meski offline) |
