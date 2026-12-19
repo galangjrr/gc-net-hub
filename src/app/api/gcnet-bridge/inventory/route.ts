@@ -99,6 +99,35 @@ export async function POST(req: Request) {
     ackedKeys.push(ev.idem_key);
   }
 
+  // Hub = Source of Truth: mirror Hub's full active pos_products snapshot into Supabase `inventory`.
+  const rawSnapshot =
+    body && typeof body === "object" && Array.isArray((body as { snapshot?: unknown }).snapshot)
+      ? ((body as { snapshot: unknown[] }).snapshot)
+      : [];
+  for (const entry of rawSnapshot.slice(0, 500)) {
+    if (!entry || typeof entry !== "object") continue;
+    const it = entry as Record<string, unknown>;
+    const id = typeof it.id === "string" ? it.id.trim().slice(0, 100) : "";
+    const name = typeof it.name === "string" ? it.name.trim().slice(0, 80) : "";
+    if (!id || !name) continue;
+    const category =
+      it.category === "food" || it.category === "drink" || it.category === "other" ? it.category : "other";
+    await supabaseAdmin.from("inventory").upsert(
+      {
+        id,
+        name,
+        price: Math.max(0, Math.round(Number(it.price) || 0)),
+        cost_price: Math.max(0, Math.round(Number(it.cost_price) || 0)),
+        pack_size: Math.max(1, Math.round(Number(it.pack_size) || 1)),
+        bundle_qty: Math.max(0, Math.round(Number(it.bundle_qty) || 0)),
+        bundle_price: Math.max(0, Math.round(Number(it.bundle_price) || 0)),
+        category,
+        stock: Math.max(0, Math.round(Number(it.stock) || 0)),
+      },
+      { onConflict: "id" }
+    );
+  }
+
   const { data: items, error } = await supabaseAdmin
     .from("inventory")
     .select("id, name, price, cost_price, pack_size, bundle_qty, bundle_price, stock, category")
