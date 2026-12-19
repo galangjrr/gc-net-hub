@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { parseSyncBody, pcTimerUpdate } from "@/lib/pc-sync";
 import { bridgeTokenOk, commandExpiredBeforeIso, parseMaintenanceChanges } from "@/lib/pc-bridge";
+import { inQueue, queueTime } from "@/lib/booking-rules";
 
 export async function POST(req: Request) {
   if (!bridgeTokenOk(req.headers.get("x-bridge-token"))) {
@@ -73,7 +74,7 @@ export async function POST(req: Request) {
     .eq("status", "pending")
     .lt("created_at", commandExpiredBeforeIso(now));
 
-  const [{ data: commands, error: cmdErr }, { data: maintRows }] = await Promise.all([
+  const [{ data: commands, error: cmdErr }, { data: maintRows }, { data: rawBookings }] = await Promise.all([
     supabaseAdmin
       .from("pc_commands")
       .select("id, pc_id, action, minutes, price, note")
@@ -84,13 +85,38 @@ export async function POST(req: Request) {
       .from("pcs")
       .select("id")
       .eq("status", "maintenance"),
+    supabaseAdmin
+      .from("bookings")
+      .select("id, pc_id, player_name, status, payment_status, payment_method, created_at, paid_at, booking_type, scheduled_at, pakets(name, price, duration_minutes)")
+      .in("status", ["pending", "active"])
+      .is("started_at", null)
+      .order("created_at", { ascending: true })
+      .limit(50),
   ]);
 
   const maintenancePcs = (maintRows || []).map((r) => r.id);
+  const bookings = (rawBookings || [])
+    .filter((b) => Boolean(b.pc_id) && inQueue(b))
+    .sort((a, b) => queueTime(a) - queueTime(b))
+    .map((b) => {
+      const pkt = Array.isArray(b.pakets) ? b.pakets[0] : b.pakets;
+      return {
+        id: b.id,
+        pc_id: String(b.pc_id).trim().toLowerCase(),
+        player_name: b.player_name || "Tamu",
+        paket_name: pkt?.name || "Paket Booking",
+        duration_minutes: Math.max(1, Number(pkt?.duration_minutes) || 60),
+        price: Math.max(0, Number(pkt?.price) || 0),
+        payment_status: b.payment_status || "unpaid",
+        payment_method: b.payment_method || "",
+        status: b.status || "pending",
+        created_at: b.created_at || "",
+      };
+    });
 
   if (cmdErr) {
     console.error("[gcnet-bridge/sync] fetch commands failed:", cmdErr.message);
-    return NextResponse.json({ ok: true, updated, commands: [], maintenance_pcs: maintenancePcs });
+    return NextResponse.json({ ok: true, updated, commands: [], maintenance_pcs: maintenancePcs, bookings });
   }
 
   return NextResponse.json({
@@ -98,5 +124,6 @@ export async function POST(req: Request) {
     updated,
     commands: commands || [],
     maintenance_pcs: maintenancePcs,
+    bookings,
   });
 }

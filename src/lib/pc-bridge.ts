@@ -27,6 +27,11 @@ export interface MemberSyncBody {
   local_events: LocalMemberLedgerEvent[];
 }
 
+export interface SeatBookingBody {
+  booking_id: string;
+  pc_id: string;
+}
+
 export interface CreateCommandInput {
   pc_id: string;
   action: PcCommandAction;
@@ -188,4 +193,15 @@ export function parseMemberSyncBody(body: unknown): MemberSyncBody | null {
   }
 
   return { last_ledger_id, active_members, local_events };
+}
+
+const BOOKING_ID_RE = /^[a-zA-Z0-9_-]{4,40}$/;
+
+export function parseSeatBookingBody(body: unknown): SeatBookingBody | null {
+  if (!body || typeof body !== "object") return null;
+  const raw = body as Record<string, unknown>;
+  const booking_id = typeof raw.booking_id === "string" ? raw.booking_id.trim() : "";
+  const pc_id = typeof raw.pc_id === "string" ? raw.pc_id.trim().toLowerCase() : "";
+  if (!BOOKING_ID_RE.test(booking_id) || !PC_ID_RE.test(pc_id)) return null;
+  return { booking_id, pc_id };
 }
