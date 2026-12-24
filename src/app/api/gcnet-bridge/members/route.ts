@@ -13,6 +13,19 @@ import { bridgeTokenOk, parseMemberSyncBody } from "@/lib/pc-bridge";
 
 export const dynamic = "force-dynamic";
 
+/** Id ledger web terakhir; dibaca sebelum dan sesudah saldo untuk memastikan snapshot konsisten. */
+async function webLedgerHead() {
+  const { data, error } = await supabaseAdmin
+    .from("member_ledger")
+    .select("id")
+    .eq("source", "web")
+    .order("id", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? Number(data.id) : 0;
+}
+
 export async function POST(req: Request) {
   if (!bridgeTokenOk(req.headers.get("x-bridge-token"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -111,7 +124,7 @@ export async function POST(req: Request) {
       const { data: byUname } = await supabaseAdmin
         .from("members")
         .select("id")
-        .ilike("username", username)
+        .ilike("username", username.replace(/[\\%_]/g, "\\$&")) // tanpa escape, `_` cocok ke huruf apa saja
         .maybeSingle();
       if (byUname) existingId = String(byUname.id);
     }
@@ -159,6 +172,7 @@ export async function POST(req: Request) {
   }
 
   // 3. Return full member directory + new web-side ledger events since last_ledger_id
+  const headBefore = await webLedgerHead();
   const [{ data: members, error: memErr }, { data: webEvents, error: evErr }] = await Promise.all([
     supabaseAdmin
       .from("members")
@@ -177,6 +191,12 @@ export async function POST(req: Request) {
   if (memErr || evErr) {
     console.error("[gcnet-bridge/members] query failed:", memErr?.message || evErr?.message);
     return NextResponse.json({ error: "Gagal mengambil data member." }, { status: 500 });
+  }
+
+  // Ada top-up masuk di tengah pembacaan: saldo bisa sudah/belum memuatnya. Biarkan Hub mengulang.
+  const snapshotLedgerId = await webLedgerHead();
+  if (snapshotLedgerId !== headBefore) {
+    return NextResponse.json({ error: "Ada top-up baru, ulangi sinkron." }, { status: 503 });
   }
 
   const eventsList = webEvents || [];
@@ -206,5 +226,6 @@ export async function POST(req: Request) {
       note: e.note || "",
     })),
     latest_ledger_id: latestLedgerId,
+    snapshot_ledger_id: snapshotLedgerId,
   });
 }

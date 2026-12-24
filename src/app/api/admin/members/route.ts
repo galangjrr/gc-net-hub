@@ -149,28 +149,24 @@ export async function PUT(req: Request) {
 
         const nowIso = new Date().toISOString();
 
-        // 5. Update saldo member terlebih dahulu agar hak pemain aman seratus persen
-        const { error: updateErr } = await supabaseAdmin
-          .from('members')
-          .update({
-            balance: newBal,
-            updated_at: nowIso
-          })
-          .eq('id', id);
+        // 5. Saldo + member_ledger dalam satu transaksi DB (migrasi 019), supaya Hub tidak
+        // pernah menimpa saldo yang mutasinya gagal tercatat.
+        const { data: savedBal, error: updateErr } = await supabaseAdmin.rpc('member_topup_web', {
+          p_member: id,
+          p_amount: amount,
+          p_max: MAX_MEMBER_BALANCE,
+          p_idem: `web:topup:${crypto.randomUUID()}`,
+          p_note: `Top-up Web Kasir (+Rp ${amount.toLocaleString('id-ID')})`,
+        });
 
         if (updateErr) {
-          return NextResponse.json({ error: 'Gagal memperbarui saldo member di database' }, { status: 500 });
+          console.error('[admin/members] top up gagal:', updateErr.message);
+          return NextResponse.json({ error: 'Gagal menyimpan top up. Saldo tidak berubah.' }, { status: 500 });
         }
-
-        // 5b. Catat ke member_ledger (source: 'web') agar otomatis sinkron ke gcnet-server
-        await supabaseAdmin.from('member_ledger').insert({
-          idem_key: `web:topup:${crypto.randomUUID()}`,
-          member_id: id,
-          source: 'web',
-          delta_rupiah: amount,
-          delta_secs: 0,
-          note: `Top-up Web Kasir (+Rp ${amount.toLocaleString('id-ID')})`,
-        });
+        if (savedBal === null) {
+          return NextResponse.json({ error: 'Saldo member baru saja berubah dan melebihi plafon. Muat ulang lalu coba lagi.' }, { status: 409 });
+        }
+        const finalBal = Number(savedBal);
 
         // 6. Catat transaksi keuangan kasir ke pembukuan rekap
         await supabaseAdmin.from('logs').insert({
@@ -189,10 +185,10 @@ export async function PUT(req: Request) {
         await logActivity(req, {
           action: 'Top Up Saldo Member',
           target: freshMember.username,
-          details: `Nominal: +Rp ${amount.toLocaleString('id-ID')} | Saldo Awal: Rp ${currentBal.toLocaleString('id-ID')} | Saldo Akhir: Rp ${newBal.toLocaleString('id-ID')}`
+          details: `Nominal: +Rp ${amount.toLocaleString('id-ID')} | Saldo Awal: Rp ${(finalBal - amount).toLocaleString('id-ID')} | Saldo Akhir: Rp ${finalBal.toLocaleString('id-ID')}`
         });
 
-        return NextResponse.json({ success: true, balance: newBal });
+        return NextResponse.json({ success: true, balance: finalBal });
       } finally {
         topUpLocks.delete(id);
       }
