@@ -490,3 +490,42 @@ export function parseDailyRekapBody(body: unknown): DailyRekapBody | null {
   const staff = (staffRaw || "GC Net Hub").replace(/[<>]/g, "").slice(0, 60);
   return { date, billing_cash, billing_qris, pos_cash, pos_qris, refunds, tx_count, staff };
 }
+
+// ── Aturan cocok katalog & durasi duduk ──────────────────────
+
+type PaketTimes = {
+  duration_minutes?: number | null;
+  fixed_start_time?: string | null;
+  fixed_end_time?: string | null;
+};
+
+/**
+ * Menit main saat booking didudukkan. Paket jam tertentu habis di jam tutupnya, sama seperti di Hub:
+ * paket 22:00-04:00 yang mulai 23:00 dapat 5 jam. Di luar jendela dihitung penuh.
+ */
+export function seatMinutes(p: PaketTimes | null | undefined, nowMs = Date.now()): number {
+  if (p?.duration_minutes && p.duration_minutes > 0) return p.duration_minutes;
+  const start = p?.fixed_start_time ?? "";
+  const end = p?.fixed_end_time ?? "";
+  if (!HHMM_RE.test(start) || !HHMM_RE.test(end)) return 60;
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const nowMin = Math.floor(nowMs / 60_000 + 7 * 60) % 1440; // WIB
+  const window = (toMin(end) - toMin(start) + 1440) % 1440;
+  const elapsed = (nowMin - toMin(start) + 1440) % 1440;
+  return (elapsed < window ? window - elapsed : window) || 60;
+}
+
+/**
+ * Paket web yang mewakili paket Hub ini: id sama, atau durasi / jam yang sama persis.
+ * Nama di Hub ("Rp.3000") dan di web ("Paket Kilat") memang beda, jadi nama tidak dipakai.
+ */
+export function matchPaket<T extends PaketTimes & { id: string }>(hub: PaketTimes & { id: string }, web: T[]): T | undefined {
+  return (
+    web.find((w) => w.id === hub.id) ??
+    web.find((w) =>
+      hub.fixed_start_time
+        ? w.fixed_start_time === hub.fixed_start_time && w.fixed_end_time === hub.fixed_end_time
+        : !w.fixed_start_time && w.duration_minutes === hub.duration_minutes
+    )
+  );
+}

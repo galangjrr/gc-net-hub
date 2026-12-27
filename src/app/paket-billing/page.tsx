@@ -9,6 +9,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import type { DatabaseSchema, Paket } from "@/lib/db";
 import GcIcon from "@/components/gc-icon";
+import HubLockNotice from "@/components/hub-lock-notice";
 import PricingDecisionHelper from "@/components/pricing-decision-helper";
 
 const ALL_DAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
@@ -358,6 +359,7 @@ function PaketBillingContent() {
   }, [db?.pakets]);
 
   const defaultPcCount = db?.pcs?.length || 15;
+  const hubActive = Boolean(db?.settings?.hub_active);
 
   if (loading || !db) {
     return (
@@ -417,7 +419,8 @@ function PaketBillingContent() {
             {pageView === "katalog" && (
               <button
                 onClick={() => setShowAddForm(prev => !prev)}
-                className="bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold flex items-center gap-2 rounded-lg text-xs h-9 sm:h-10 px-3.5 sm:px-4 shadow-sm transition active:scale-95"
+                disabled={hubActive}
+                className="bg-gc-accent hover:bg-gc-accent-hover disabled:opacity-40 text-gc-on-accent font-bold flex items-center gap-2 rounded-lg text-xs h-9 sm:h-10 px-3.5 sm:px-4 shadow-sm transition active:scale-95"
               >
                 <Plus size={15} />
                 <span>{showAddForm ? "Tutup Form" : "Tambah Paket"}</span>
@@ -434,6 +437,12 @@ function PaketBillingContent() {
           />
         ) : (
         <>
+        {hubActive && (
+          <HubLockNotice>
+            Harga dan jadwal ikut GC Net Hub. Di sini cuma nama paket yang bisa diubah. Paket yang sudah dihapus di Hub bisa dihapus juga di sini.
+          </HubLockNotice>
+        )}
+
         {/* Telemetry Stats Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-3.5 rounded-xl bg-gc-panel border border-gc-line flex flex-col justify-between shadow-sm">
@@ -1012,7 +1021,7 @@ function PaketBillingContent() {
               </div>
 
               {/* Tipe Kategori */}
-              <div>
+              <fieldset disabled={hubActive} className="disabled:opacity-50">
                 <label className="text-[11px] uppercase font-bold text-gc-muted block mb-1.5">
                   Tipe Kategori
                 </label>
@@ -1051,7 +1060,7 @@ function PaketBillingContent() {
                     <Sparkles size={13} /> Spesial
                   </button>
                 </div>
-              </div>
+              </fieldset>
 
               {/* Input Nama & Harga */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1074,15 +1083,16 @@ function PaketBillingContent() {
                   <input
                     type="number"
                     value={editPrice}
+                    disabled={hubActive}
                     onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full bg-gc-soft border border-gc-line hover:border-gc-line-focus p-2.5 text-xs text-gc-ink focus:border-gc-accent outline-none rounded-xl font-mono tabular-nums transition"
+                    className="disabled:opacity-50 w-full bg-gc-soft border border-gc-line hover:border-gc-line-focus p-2.5 text-xs text-gc-ink focus:border-gc-accent outline-none rounded-xl font-mono tabular-nums transition"
                   />
                 </div>
               </div>
 
               {/* Detail Durasi / Jadwal */}
               {editCategory !== 'spesial' ? (
-                <div>
+                <fieldset disabled={hubActive} className="disabled:opacity-50">
                   <label className="text-[11px] uppercase font-bold text-gc-muted block mb-1">
                     Durasi Bermain (Menit)
                   </label>
@@ -1110,9 +1120,9 @@ function PaketBillingContent() {
                       </button>
                     </div>
                   </div>
-                </div>
+                </fieldset>
               ) : (
-                <div className="space-y-3">
+                <fieldset disabled={hubActive} className="space-y-3 disabled:opacity-50">
                   <div>
                     <label className="text-[11px] uppercase font-bold text-gc-muted block mb-1">
                       Jam Operasional (Mulai - Selesai)
@@ -1155,7 +1165,7 @@ function PaketBillingContent() {
                       ))}
                     </div>
                   </div>
-                </div>
+                </fieldset>
               )}
 
               {/* Action Buttons */}

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { bridgeTokenOk, normalizeCatalogPakets, normalizeCatalogPcs } from "@/lib/pc-bridge";
+import { bridgeTokenOk, matchPaket, normalizeCatalogPakets, normalizeCatalogPcs } from "@/lib/pc-bridge";
 
 /**
  * GET /api/gcnet-bridge/catalog
@@ -64,68 +64,46 @@ export async function POST(req: Request) {
     ? ((body as { pcs: unknown[] }).pcs)
     : [];
 
-  let paketsMirrored = 0;
-  for (const entry of rawPakets.slice(0, 100)) {
-    if (!entry || typeof entry !== "object") continue;
-    const p = entry as Record<string, unknown>;
-    const id = typeof p.id === "string" ? p.id.trim().slice(0, 80) : "";
-    const name = typeof p.name === "string" ? p.name.trim().slice(0, 80) : "";
-    const price = Math.round(Number(p.price) || 0);
-    if (!id || !name || price <= 0) continue;
-    const duration_minutes =
-      p.duration_minutes === null || p.duration_minutes === undefined
-        ? null
-        : Math.max(1, Math.round(Number(p.duration_minutes) || 0));
-    const fixed_start_time =
-      typeof p.fixed_start_time === "string" && p.fixed_start_time.trim() ? p.fixed_start_time.trim() : null;
-    const fixed_end_time =
-      typeof p.fixed_end_time === "string" && p.fixed_end_time.trim() ? p.fixed_end_time.trim() : null;
-    const days = Array.isArray(p.days) ? p.days.map(String).slice(0, 7) : [];
+  const { data: webRows, error: webErr } = await supabaseAdmin
+    .from("pakets")
+    .select("id, duration_minutes, fixed_start_time, fixed_end_time")
+    .eq("is_custom", false);
+  if (webErr) {
+    return NextResponse.json({ error: "Gagal membaca paket." }, { status: 500 });
+  }
+  const webPakets = webRows ?? [];
 
-    const { error } = await supabaseAdmin.from("pakets").upsert(
-      {
-        id,
-        name,
-        price,
-        duration_minutes,
-        fixed_start_time,
-        fixed_end_time,
-        days,
-        is_custom: false,
-      },
-      { onConflict: "id" }
-    );
-    if (!error) paketsMirrored += 1;
+  let paketsMirrored = 0;
+  for (const p of normalizeCatalogPakets(rawPakets.slice(0, 100))) {
+    // Paket yang sudah ada di web cukup ikut harga dan hari dari Hub; nama di halaman booking tetap.
+    const match = matchPaket(p, webPakets);
+    const { error } = match
+      ? await supabaseAdmin
+          .from("pakets")
+          .update({
+            price: p.price,
+            days: p.days,
+            duration_minutes: p.duration_minutes,
+            fixed_start_time: p.fixed_start_time,
+            fixed_end_time: p.fixed_end_time,
+          })
+          .eq("id", match.id)
+      : await supabaseAdmin.from("pakets").insert({ ...p, is_custom: false });
+    if (error) {
+      console.error("[gcnet-bridge/catalog] paket gagal:", p.id, error.message);
+      continue;
+    }
+    if (!match) webPakets.push(p);
+    paketsMirrored += 1;
   }
 
+  // Hanya spesifikasi PC yang sudah terdaftar di web. PC baru ditambah lewat /data-pc, supaya PC uji
+  // atau nama lama dari impor tidak bisa dibooking publik. Urutan tampil juga milik web.
   let pcsMirrored = 0;
-  for (const entry of rawPcs.slice(0, 200)) {
-    if (!entry || typeof entry !== "object") continue;
-    const pc = entry as Record<string, unknown>;
-    const id = typeof pc.id === "string" ? pc.id.trim().toLowerCase().slice(0, 64) : "";
-    const name = typeof pc.name === "string" ? pc.name.trim().slice(0, 64) : "";
-    const order = Math.round(Number(pc.order) || 0);
-    if (!id || !name) continue;
-    const specs =
-      pc.specs && typeof pc.specs === "object" && !Array.isArray(pc.specs) && Object.keys(pc.specs).length > 0
-        ? pc.specs
-        : null;
-
-    const { data: existing } = await supabaseAdmin.from("pcs").select("id").eq("id", id).maybeSingle();
-    if (existing) {
-      const patch: Record<string, unknown> = { name, order };
-      if (specs) patch.specs = specs;
-      const { error } = await supabaseAdmin.from("pcs").update(patch).eq("id", id);
-      if (!error) pcsMirrored += 1;
-    } else {
-      const { error } = await supabaseAdmin.from("pcs").insert({
-        id,
-        name,
-        order,
-        specs: specs ?? {},
-      });
-      if (!error) pcsMirrored += 1;
-    }
+  for (const pc of normalizeCatalogPcs(rawPcs.slice(0, 200))) {
+    if (Object.keys(pc.specs).length === 0) continue;
+    const { error } = await supabaseAdmin.from("pcs").update({ specs: pc.specs }).eq("id", pc.id);
+    if (!error) pcsMirrored += 1;
   }
 
   return NextResponse.json({ ok: true, pakets_mirrored: paketsMirrored, pcs_mirrored: pcsMirrored });

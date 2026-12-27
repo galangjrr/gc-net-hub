@@ -57,43 +57,28 @@ export async function POST(req: Request) {
 
   const { data: existingRows } = await supabaseAdmin
     .from("staff")
-    .select("id, username")
+    .select("id, username, role")
     .limit(500);
-  const byUsername = new Map<string, string>();
+  const byUsername = new Map<string, { id: string; role: string }>();
   for (const r of existingRows || []) {
-    if (r.username) byUsername.set(String(r.username).trim().toLowerCase(), String(r.id));
+    if (r.username) byUsername.set(String(r.username).trim().toLowerCase(), { id: String(r.id), role: r.role });
   }
 
+  // Hanya memperbarui akun yang sudah ada. Akun login web baru dibuat di /admin/accounts karena butuh
+  // password web, dan akun pemilik tidak pernah diturunkan perannya atau dimatikan dari Hub.
   let mirrored = 0;
   for (const entry of rawList) {
     if (!entry || typeof entry !== "object") continue;
     const s = entry as Record<string, unknown>;
-    const username = typeof s.username === "string" ? s.username.trim().slice(0, 64) : "";
-    if (!username) continue;
-    const full_name =
-      typeof s.full_name === "string" && s.full_name.trim() ? s.full_name.trim().slice(0, 80) : username;
-    const roleRaw = typeof s.role === "string" ? s.role.trim().toLowerCase() : "operator";
-    const role = roleRaw === "owner" || roleRaw === "admin" || roleRaw === "manager" ? roleRaw : "operator";
-    const is_active = s.is_active !== false;
-    const hub_pass_hash = typeof s.hub_pass_hash === "string" ? s.hub_pass_hash.trim().slice(0, 200) : "";
-
-    const existingId = byUsername.get(username.toLowerCase());
-    if (existingId) {
-      const { error } = await supabaseAdmin
-        .from("staff")
-        .update({ full_name, role, is_active, hub_pass_hash })
-        .eq("id", existingId);
-      if (!error) mirrored += 1;
-    } else {
-      const { error } = await supabaseAdmin.from("staff").insert({
-        username,
-        full_name,
-        role,
-        is_active,
-        hub_pass_hash,
-      });
-      if (!error) mirrored += 1;
-    }
+    const username = typeof s.username === "string" ? s.username.trim().toLowerCase() : "";
+    const existing = byUsername.get(username);
+    if (!existing || existing.role === "super_admin" || existing.role === "owner") continue;
+    const patch: Record<string, unknown> = { is_active: s.is_active !== false };
+    if (typeof s.full_name === "string" && s.full_name.trim()) patch.full_name = s.full_name.trim().slice(0, 80);
+    if (s.role === "admin" || s.role === "operator") patch.role = s.role;
+    if (typeof s.hub_pass_hash === "string" && s.hub_pass_hash) patch.hub_pass_hash = s.hub_pass_hash.slice(0, 200);
+    const { error } = await supabaseAdmin.from("staff").update(patch).eq("id", existing.id);
+    if (!error) mirrored += 1;
   }
 
   return NextResponse.json({ ok: true, mirrored });

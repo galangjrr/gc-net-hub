@@ -34,6 +34,27 @@ Kedua aplikasi dirancang saling melengkapi dengan pembagian peran yang tegas aga
 | Obrolan member & rekap harian kasir | **2 Arah (`chat_messages` <-> Hub Chat, Hub Rekap -> `logs`)** | Pull/balas chat lewat `/api/gcnet-bridge/chat` tiap 30d; upsert ringkasan harian idempoten (`rekap-hub-YYYY-MM-DD`) lewat `POST /api/gcnet-bridge/rekap` tiap 5m |
 | Akun member, saldo deposit, & riwayat top-up | **Terpadu (Web Booking <-> `gcnet-server`, Aktif)** | Endpoint `/api/gcnet-bridge/members` + tabel `member_ledger` idempoten 2 arah (`source: 'web' | 'hub'`), `active_pc_id` anti double-spend, `bilik_pass_hash` offline-first |
 
+### Aturan cocok (sejak 27 Des 2026)
+
+- **Paket:** Hub mengirim harga dan hari. Paket dicocokkan lewat id, lalu durasi atau jam yang sama persis; nama di web tetap. Paket yang tidak ada pasangannya dibuat baru. Paket khusus tambah waktu tidak dikirim. Paket yang dihapus di Hub tidak otomatis hilang dari web.
+- **PC:** Hub hanya memperbarui spesifikasi PC yang sudah ada di web. PC baru ditambah lewat `/data-pc`. Urutan tampil milik web.
+- **Etalase:** item bernama sama ditautkan, lalu harga dan stok ikut Hub. Hub yang etalasenya masih kosong diisi dari web.
+- **Member:** hanya member yang punya akun web yang dikirim ke web. Saldo tidak ditimpa selama ada top-up web yang belum diterima Hub.
+- **Staff:** Hub hanya memperbarui akun yang sudah ada, dan tidak pernah menyentuh `owner` atau `super_admin`.
+- **Booking:** paket jam tertentu berakhir di jam tutupnya. Booking yang dibayar online tercatat sebagai QRIS di Hub. Laporan duduk yang gagal terkirim diulang otomatis.
+- **Kunci edit di web:** selama Hub tersambung dalam 7 hari terakhir (`settings.hub_synced_at`), harga, stok, dan kasir di web ditolak dengan HTTP 409. Nama paket dan hapus paket tetap bisa. Balik ke billing lama: kosongkan kolom itu, perintahnya ada di `migrations/020_hub_lock.sql`.
+- **Password PC:** member membuatnya di `/member`, berlaku di Hub sekitar 1 menit kemudian. Yang terakhir mengganti yang menang, baik member di web maupun admin di Hub. Hub tidak pernah mengirim hash password ke web.
+- **Username kembar:** akun web tidak ditautkan ke member lokal hanya karena username sama. Hub melewatinya dan mencatatnya di log.
+- **Migrasi:** `016` sampai `020` wajib aktif sebelum web di-deploy.
+
+### Siapa yang jadi patokan (keputusan 27 Des 2026)
+
+Kalau tabel di atas berbeda dengan daftar ini, daftar ini yang berlaku.
+
+- **Hub:** sisa waktu, sesi, transaksi, rekap, harga dan jadwal paket, harga dan stok barang, saldo member.
+- **Web:** booking dan pembayaran online, pendaftaran akun member, akun login web, nama paket yang tampil, daftar dan urutan PC publik.
+- **Dua arah:** maintenance, chat, password PC.
+
 ### Visi Member & Saldo Terpadu (Berlaku untuk Booking & Billing)
 Member tidak dipisah antara "member web" dan "member warnet". Satu akun member berlaku penuh di kedua sisi:
 - **Satu Saldo Serbaguna:** Saldo member bisa diisi lewat **QRIS Midtrans di `/member`** maupun **tunai di meja kasir `gcnet-server`**, lalu bisa dipakai untuk membayar antrean booking online atau otomatis terpakai saat login di lock screen PC bilik.

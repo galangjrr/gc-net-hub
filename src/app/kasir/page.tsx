@@ -5,6 +5,7 @@ import { ShoppingCart, Coffee, Utensils, Package, Trash2, Check, LayoutGrid, Lis
 import { calcItemLineTotal, type DatabaseSchema, type InventoryItem } from "@/lib/db";
 import PinGuard from "@/components/PinGuard";
 import GcIcon from "@/components/gc-icon";
+import HubLockNotice from "@/components/hub-lock-notice";
 
 export default function KasirPage() {
   const [db, setDb] = useState<DatabaseSchema | null>(null);
@@ -118,6 +119,7 @@ export default function KasirPage() {
     }
   };
 
+  const hubActive = Boolean(db?.settings?.hub_active);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -152,7 +154,7 @@ export default function KasirPage() {
         return;
       }
 
-      if (e.key === "F9" && cart.length > 0 && !loading) {
+      if (e.key === "F9" && cart.length > 0 && !loading && !hubActive) {
         e.preventDefault();
         setShowConfirm(true);
         return;
@@ -161,7 +163,7 @@ export default function KasirPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showConfirm, loading, search, cart, total, targetType, selectedPc, buyerName]);
+  }, [showConfirm, loading, search, cart, total, targetType, selectedPc, buyerName, hubActive]);
 
   const cleanName = (name: string) => {
     return name.replace(/\(|\)/g, "").replace(/\//g, " atau ");
@@ -213,6 +215,10 @@ export default function KasirPage() {
           {/* Sisi Kiri: Katalog Barang */}
           <div className="flex-1 w-full space-y-4">
             
+            {hubActive && (
+              <HubLockNotice>Penjualan dicatat di GC Net Hub. Halaman ini hanya untuk melihat harga dan stok.</HubLockNotice>
+            )}
+
             {/* Header Toolbar */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 pb-3 sm:pb-3.5 border-b border-gc-line">
               <div className="flex items-center gap-3">
@@ -666,7 +672,7 @@ export default function KasirPage() {
                 </div>
 
                 <button
-                  disabled={cart.length === 0 || loading}
+                  disabled={cart.length === 0 || loading || hubActive}
                   onClick={() => setShowConfirm(true)}
                   className="w-full h-10 bg-gc-accent hover:bg-gc-accent-hover disabled:opacity-40 text-gc-on-accent font-bold text-xs uppercase tracking-wider rounded-lg transition shadow-sm flex items-center justify-center gap-2 active:scale-95"
                 >

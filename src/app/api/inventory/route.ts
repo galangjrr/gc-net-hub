@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
+import { hubLockResponse } from '@/lib/hub-lock';
+import { hubActive } from '@/lib/booking-rules';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -20,16 +22,19 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const { data, error } = await supabaseAdmin
-      .from('inventory')
-      .select('id, name, price, cost_price, pack_size, bundle_qty, bundle_price, stock, category')
-      .neq('category', 'staff_account')
-      .order('name', { ascending: true });
+    const [{ data, error }, { data: settings }] = await Promise.all([
+      supabaseAdmin
+        .from('inventory')
+        .select('id, name, price, cost_price, pack_size, bundle_qty, bundle_price, stock, category')
+        .neq('category', 'staff_account')
+        .order('name', { ascending: true }),
+      supabaseAdmin.from('settings').select('hub_synced_at').eq('id', 1).maybeSingle(),
+    ]);
 
     if (error) throw error;
 
     return NextResponse.json(
-      { items: data || [] },
+      { items: data || [], hub_active: hubActive(settings?.hub_synced_at) },
       { headers: { 'Cache-Control': 'private, no-store, max-age=0' } }
     );
   } catch (error) {
@@ -42,6 +47,8 @@ export async function POST(req: Request) {
   if (!isAdminRequest(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
+  const locked = await hubLockResponse();
+  if (locked) return locked;
   try {
     const data = await req.json();
     const name = typeof data?.name === 'string' ? data.name.trim() : '';
@@ -109,6 +116,8 @@ export async function PUT(req: Request) {
   if (!isAdminRequest(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
+  const locked = await hubLockResponse();
+  if (locked) return locked;
   try {
     const data = await req.json();
     const id = typeof data?.id === 'string' ? data.id.trim() : '';
@@ -195,6 +204,8 @@ export async function DELETE(req: Request) {
   if (!isAdminRequest(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
+  const locked = await hubLockResponse();
+  if (locked) return locked;
   try {
     const { id } = await req.json();
     if (typeof id !== 'string' || !id.trim()) {

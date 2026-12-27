@@ -98,3 +98,13 @@ export function billingStale(syncedAt: string | null | undefined, now = Date.now
   const t = new Date(syncedAt).getTime();
   return Number.isFinite(t) && now - t > BILLING_STALE_MS;
 }
+
+// Sengaja 7 hari: kalau kunci lepas saat Hub mati semalam, ubahan di web hilang begitu Hub nyala lagi.
+export const HUB_LOCK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Hub sedang memegang harga, stok, dan penjualan. */
+export function hubActive(syncedAt: string | null | undefined, now = Date.now()): boolean {
+  if (!syncedAt) return false;
+  const t = new Date(syncedAt).getTime();
+  return Number.isFinite(t) && now - t < HUB_LOCK_MS;
+}

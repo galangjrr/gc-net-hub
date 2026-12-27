@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
+import { hubLockResponse } from '@/lib/hub-lock';
 
 export async function POST(req: Request) {
   try {
@@ -22,6 +23,9 @@ export async function POST(req: Request) {
       if (existing) {
         return NextResponse.json(existing);
       }
+    } else {
+      const locked = await hubLockResponse();
+      if (locked) return locked;
     }
 
     const newPaket = {
@@ -58,6 +62,18 @@ export async function PUT(req: Request) {
   try {
     const data = await req.json();
     if (!data.id) return NextResponse.json({ error: 'ID Paket wajib diisi' }, { status: 400 });
+
+    // Hub memegang harga dan jadwal; nama yang tampil di halaman booking tetap milik web.
+    const locked = await hubLockResponse();
+    if (locked?.status === 409) {
+      const name = typeof data.name === 'string' ? data.name.trim() : '';
+      if (!name) return NextResponse.json({ error: 'Nama paket wajib diisi' }, { status: 400 });
+      const { error } = await supabaseAdmin.from('pakets').update({ name }).eq('id', data.id);
+      if (error) throw error;
+      await logActivity(req, { action: 'Ubah Nama Paket', target: name, details: `ID: ${data.id}` });
+      return NextResponse.json({ success: true });
+    }
+    if (locked) return locked;
 
     const updatePayload: Record<string, any> = {
       name: data.name?.trim(),

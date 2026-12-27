@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
+import { hubLockResponse } from '@/lib/hub-lock';
 import { calcItemLineTotal } from '@/lib/db';
 
 interface CheckoutCartItem {
@@ -13,6 +14,8 @@ export async function POST(req: Request) {
   if (!isAdminRequest(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
+  const locked = await hubLockResponse();
+  if (locked) return locked;
   try {
     const { cart, target_pc, buyer_name } = await req.json() as {
       cart: CheckoutCartItem[];

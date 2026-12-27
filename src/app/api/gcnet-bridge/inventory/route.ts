@@ -12,6 +12,8 @@ import { bridgeTokenOk, parseInventorySyncBody, type InventorySyncEvent } from "
 
 export const dynamic = "force-dynamic";
 
+const itemKey = (name: unknown) => String(name ?? "").trim().toLowerCase();
+
 async function applyEvent(ev: InventorySyncEvent): Promise<boolean> {
   if (ev.kind === "stock") {
     const { error } = await supabaseAdmin.rpc("inventory_apply_delta", {
@@ -49,6 +51,10 @@ async function applyEvent(ev: InventorySyncEvent): Promise<boolean> {
     const { error } = await supabaseAdmin.from("inventory").update(fields).eq("id", ev.item_id);
     return !error;
   }
+  // Item web bernama sama sudah ada: jangan buat kembarannya. Hub menautkan id-nya dari response ini.
+  const { data: names, error: nameErr } = await supabaseAdmin.from("inventory").select("name");
+  if (nameErr) return false;
+  if ((names || []).some((r) => itemKey(r.name) === itemKey(item.name))) return true;
   const { error } = await supabaseAdmin.from("inventory").insert({ id: ev.item_id, ...fields, stock: item.stock });
   return !error;
 }
@@ -104,12 +110,19 @@ export async function POST(req: Request) {
     body && typeof body === "object" && Array.isArray((body as { snapshot?: unknown }).snapshot)
       ? ((body as { snapshot: unknown[] }).snapshot)
       : [];
+  const { data: webItems, error: webErr } = await supabaseAdmin.from("inventory").select("id, name");
+  if (webErr) {
+    return NextResponse.json({ error: "Gagal membaca etalase." }, { status: 500 });
+  }
+  const webIds = new Set((webItems || []).map((r) => r.id));
+  const webNames = new Set((webItems || []).map((r) => itemKey(r.name)));
   for (const entry of rawSnapshot.slice(0, 500)) {
     if (!entry || typeof entry !== "object") continue;
     const it = entry as Record<string, unknown>;
     const id = typeof it.id === "string" ? it.id.trim().slice(0, 100) : "";
     const name = typeof it.name === "string" ? it.name.trim().slice(0, 80) : "";
     if (!id || !name) continue;
+    if (!webIds.has(id) && webNames.has(itemKey(name))) continue; // ditautkan Hub, masuk di sync berikutnya
     const category =
       it.category === "food" || it.category === "drink" || it.category === "other" ? it.category : "other";
     await supabaseAdmin.from("inventory").upsert(

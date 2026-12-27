@@ -8,7 +8,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { parseSyncBody, pcTimerUpdate } from "@/lib/pc-sync";
-import { bridgeTokenOk, commandExpiredBeforeIso, parseMaintenanceChanges } from "@/lib/pc-bridge";
+import { bridgeTokenOk, commandExpiredBeforeIso, parseMaintenanceChanges, seatMinutes } from "@/lib/pc-bridge";
 import { inQueue, queueTime } from "@/lib/booking-rules";
 
 export async function POST(req: Request) {
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
 
   await supabaseAdmin
     .from("settings")
-    .update({ pc_synced_at: new Date(now).toISOString() })
+    .update({ pc_synced_at: new Date(now).toISOString(), hub_synced_at: new Date(now).toISOString() })
     .eq("id", 1);
 
   // Expire stale pending commands (> 5 min) so an offline server never fires old clicks later.
@@ -87,7 +87,7 @@ export async function POST(req: Request) {
       .eq("status", "maintenance"),
     supabaseAdmin
       .from("bookings")
-      .select("id, pc_id, player_name, status, payment_status, payment_method, created_at, paid_at, booking_type, scheduled_at, pakets(name, price, duration_minutes)")
+      .select("id, pc_id, player_name, status, payment_status, payment_method, created_at, paid_at, booking_type, scheduled_at, pakets(name, price, duration_minutes, fixed_start_time, fixed_end_time)")
       .in("status", ["pending", "active"])
       .is("started_at", null)
       .order("created_at", { ascending: true })
@@ -105,7 +105,7 @@ export async function POST(req: Request) {
         pc_id: String(b.pc_id).trim().toLowerCase(),
         player_name: b.player_name || "Tamu",
         paket_name: pkt?.name || "Paket Booking",
-        duration_minutes: Math.max(1, Number(pkt?.duration_minutes) || 60),
+        duration_minutes: seatMinutes(pkt, now),
         price: Math.max(0, Number(pkt?.price) || 0),
         payment_status: b.payment_status || "unpaid",
         payment_method: b.payment_method || "",

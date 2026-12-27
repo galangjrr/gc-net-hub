@@ -86,6 +86,7 @@ interface MemberProfile {
   phone: string | null;
   balance: number;
   gc_user_id: string | null;
+  has_pc_password?: boolean;
   created_at: string;
 }
 
@@ -483,6 +484,7 @@ export default function MemberPage() {
   const [modalUsername, setModalUsername] = useState("");
   const [modalFullName, setModalFullName] = useState("");
   const [modalPhone, setModalPhone] = useState("");
+  const [modalPcPassword, setModalPcPassword] = useState("");
   const [modalError, setModalError] = useState<string | null>(null);
   const [modalLoading, setModalLoading] = useState(false);
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
@@ -650,6 +652,7 @@ export default function MemberPage() {
     setModalUsername(profile?.username || "");
     setModalFullName(profile?.full_name || "");
     setModalPhone(profile?.phone || "");
+    setModalPcPassword("");
     setModalError(null);
     setIsFirstTimeSetup(false);
     setShowProfileModal(true);
@@ -689,6 +692,12 @@ export default function MemberPage() {
         return;
       }
 
+      if (modalPcPassword && (modalPcPassword.length < 4 || modalPcPassword.length > 32)) {
+        setModalError("Password PC harus 4 sampai 32 karakter");
+        setModalLoading(false);
+        return;
+      }
+
       const res = await memberFetch("/api/member/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -711,8 +720,26 @@ export default function MemberPage() {
 
       if (data.member) {
         setProfile(data.member);
+        if (modalPcPassword) {
+          const passRes = await memberFetch("/api/member/profile", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ bilik_password: modalPcPassword }),
+          });
+          if (!passRes.ok) {
+            const passData = await passRes.json().catch(() => null);
+            setModalError(`Data diri tersimpan, tapi password PC belum. ${passData?.error || "Coba simpan lagi."}`);
+            return;
+          }
+          setProfile({ ...data.member, has_pc_password: true });
+          setModalPcPassword("");
+        }
         setShowProfileModal(false);
-        setSuccessMessage("Data diri member berhasil disimpan");
+        setSuccessMessage(
+          modalPcPassword
+            ? "Data diri tersimpan. Password PC bisa dipakai di warnet sekitar 1 menit lagi."
+            : "Data diri member berhasil disimpan"
+        );
       }
     } catch (err: any) {
       setModalError(err?.message || "Terjadi kesalahan koneksi");
@@ -1019,7 +1046,13 @@ export default function MemberPage() {
         {sessionUser ? (
           /* ── LOGGED IN: 2-TIER COHESIVE DASHBOARD ── */
           <div className="space-y-6 flex-1 flex flex-col">
-            
+            {successMessage && (
+              <div role="status" className="p-3.5 rounded-xl bg-gc-prepay-fill border border-gc-prepay/30 text-gc-prepay text-xs sm:text-sm font-semibold flex items-center gap-2.5">
+                <CheckCircle2 size={18} className="shrink-0" />
+                <span>{successMessage}</span>
+              </div>
+            )}
+
             {/* ── TINGKAT 1: PANGGUNG KOKPIT GAMER (EQUAL HEIGHT BALANCED SPLIT) ── */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch shrink-0">
               
@@ -2542,7 +2575,7 @@ export default function MemberPage() {
                 initial={{ opacity: 0, scale: 0.95, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                className="bg-gc-panel border border-gc-line rounded-2xl p-6 sm:p-7 max-w-md w-full shadow-xl relative"
+                className="bg-gc-panel border border-gc-line rounded-2xl p-6 sm:p-7 max-w-md w-full shadow-xl relative max-h-[90dvh] overflow-y-auto"
               >
                 <button
                   type="button"
@@ -2631,6 +2664,29 @@ export default function MemberPage() {
                     </div>
                     <span className="text-xs text-gc-muted block mt-1">
                       Operator warnet akan memanggil atau konfirmasi antrean via nomor ini.
+                    </span>
+                  </div>
+
+                  <div>
+                    <label htmlFor="pc-password" className="text-xs font-bold text-gc-ink uppercase tracking-wider block mb-1.5">
+                      Password PC
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gc-muted" size={16} />
+                      <input
+                        id="pc-password"
+                        type="password"
+                        autoComplete="new-password"
+                        value={modalPcPassword}
+                        onChange={(e) => setModalPcPassword(e.target.value)}
+                        placeholder={profile?.has_pc_password ? "Sudah dibuat, isi untuk mengganti" : "Belum dibuat"}
+                        maxLength={32}
+                        aria-describedby="pc-password-help"
+                        className="w-full bg-gc-soft border border-gc-line focus:border-gc-accent pl-10 pr-4 py-3 rounded-xl text-xs sm:text-sm font-bold text-gc-ink outline-none transition placeholder:text-gc-muted"
+                      />
+                    </div>
+                    <span id="pc-password-help" className="text-xs text-gc-muted block mt-1">
+                      Untuk login di PC warnet, 4 sampai 32 karakter. Beda dari password web. Kosongkan kalau tidak diubah.
                     </span>
                   </div>
 

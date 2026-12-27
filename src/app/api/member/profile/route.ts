@@ -4,6 +4,11 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { getMemberUser } from "@/lib/auth";
 import { hashBilikPassword } from "@/lib/pc-bridge";
 
+/** Hash password PC tidak pernah dikirim ke browser, cukup tahu sudah dibuat atau belum. */
+function publicMember({ bilik_pass_hash, ...member }: Record<string, unknown>) {
+  return { ...member, has_pc_password: Boolean(bilik_pass_hash) };
+}
+
 /**
  * GET /api/member/profile
  * Profil member yang sedang login (Authorization: Bearer <access_token>)
@@ -25,7 +30,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ member });
+    return NextResponse.json({ member: publicMember(member) });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Server error" }, { status: 500 });
   }
@@ -91,7 +96,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: error.message || "Gagal menyimpan data member" }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, member: data });
+    return NextResponse.json({ success: true, member: publicMember(data) });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Server error" }, { status: 500 });
   }
@@ -111,7 +116,7 @@ export async function PATCH(req: Request) {
     const rawPass = typeof body?.bilik_password === "string" ? body.bilik_password : "";
     if (rawPass.length < 4 || rawPass.length > 32) {
       return NextResponse.json(
-        { error: "Password bilik harus 4 sampai 32 karakter." },
+        { error: "Password PC harus 4 sampai 32 karakter." },
         { status: 400 }
       );
     }
@@ -125,7 +130,7 @@ export async function PATCH(req: Request) {
       .eq("id", user.id);
 
     if (error) {
-      return NextResponse.json({ error: "Gagal menyimpan password bilik." }, { status: 500 });
+      return NextResponse.json({ error: "Gagal menyimpan password PC." }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });

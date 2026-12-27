@@ -20,6 +20,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import type { InventoryItem } from "@/lib/db";
 import GcIcon from "@/components/gc-icon";
+import HubLockNotice from "@/components/hub-lock-notice";
 
 type ItemCategory = "food" | "drink" | "other";
 type CategoryFilter = "all" | ItemCategory | "low";
@@ -157,6 +158,7 @@ export default function StokKasirPage() {
   const [editError, setEditError] = useState<string | null>(null);
   const [deletingInv, setDeletingInv] = useState<InventoryItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [hubActive, setHubActive] = useState(false);
 
   // Per-row optimistic feedback state
   const [syncingIds, setSyncingIds] = useState<Record<string, boolean>>({});
@@ -200,6 +202,7 @@ export default function StokKasirPage() {
           : [];
 
         setItems(nextItems);
+        setHubActive(Boolean(data?.hub_active));
         const committed: Record<string, number> = {};
         const latest: Record<string, InventoryItem> = {};
         for (const item of nextItems) {
@@ -252,6 +255,7 @@ export default function StokKasirPage() {
           : [];
 
         setItems(nextItems);
+        setHubActive(Boolean(data?.hub_active));
         const committed: Record<string, number> = {};
         const latest: Record<string, InventoryItem> = {};
         for (const item of nextItems) {
@@ -810,13 +814,18 @@ export default function StokKasirPage() {
             <button
               type="button"
               onClick={handleOpenAddModal}
-              className="h-10 px-4 bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold rounded-lg text-xs inline-flex items-center gap-1.5 transition active:scale-[0.98] shrink-0 whitespace-nowrap"
+              disabled={hubActive}
+              className="h-10 px-4 bg-gc-accent hover:bg-gc-accent-hover disabled:opacity-40 text-gc-on-accent font-bold rounded-lg text-xs inline-flex items-center gap-1.5 transition active:scale-[0.98] shrink-0 whitespace-nowrap"
             >
               <Plus size={15} className="shrink-0" aria-hidden="true" />
               <span>Tambah Item</span>
             </button>
           </div>
         </header>
+
+        {hubActive && (
+          <HubLockNotice>Stok dan harga ikut GC Net Hub. Tambah, ubah, atau hapus barang di menu toko di Hub.</HubLockNotice>
+        )}
 
         {/* Table Toolbar: Filter Pills + Sort + Sync Meta */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -1010,7 +1019,7 @@ export default function StokKasirPage() {
                       </td>
 
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                        <fieldset disabled={hubActive} className="inline-flex items-center justify-end gap-1.5 disabled:opacity-40">
                           {/* Grouped Quick Stock Controls */}
                           <div className="inline-flex items-center bg-gc-soft/80 border border-gc-line rounded-lg p-0.5">
                             <button
@@ -1084,7 +1093,7 @@ export default function StokKasirPage() {
                           >
                             <Trash2 size={14} />
                           </button>
-                        </div>
+                        </fieldset>
                       </td>
                     </tr>
                   );
@@ -1217,7 +1226,7 @@ export default function StokKasirPage() {
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-gc-line pt-2.5 gap-2 flex-wrap">
+                <fieldset disabled={hubActive} className="flex items-center justify-between border-t border-gc-line pt-2.5 gap-2 flex-wrap disabled:opacity-40">
                   <div className="inline-flex items-center bg-gc-soft border border-gc-line rounded-lg p-0.5">
                     <button
                       type="button"
@@ -1280,7 +1289,7 @@ export default function StokKasirPage() {
                       <Trash2 size={14} />
                     </button>
                   </div>
-                </div>
+                </fieldset>
               </div>
             );
           })}

@@ -8,7 +8,7 @@
  */
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { bridgeTokenOk, parseSeatBookingBody } from "@/lib/pc-bridge";
+import { bridgeTokenOk, parseSeatBookingBody, seatMinutes } from "@/lib/pc-bridge";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
 
   const { data: booking, error: fetchErr } = await supabaseAdmin
     .from("bookings")
-    .select("id, pc_id, paket_id, player_name, status, payment_status, started_at, pakets(duration_minutes)")
+    .select("id, pc_id, paket_id, player_name, status, payment_status, started_at, pakets(duration_minutes, fixed_start_time, fixed_end_time)")
     .eq("id", parsed.booking_id)
     .maybeSingle();
 
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
   const pkt = Array.isArray(booking.pakets) ? booking.pakets[0] : booking.pakets;
-  const durationMin = Math.max(1, Number(pkt?.duration_minutes) || 60);
+  const durationMin = seatMinutes(pkt, nowMs);
   const expectedEmptyIso = new Date(nowMs + durationMin * 60_000).toISOString();
 
   const updateFields: Record<string, unknown> = {

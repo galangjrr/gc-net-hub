@@ -1,4 +1,4 @@
-import { inQueue, isExpired, queueTime } from './booking-rules';
+import { hubActive, inQueue, isExpired, queueTime } from './booking-rules';
 import { supabaseAdmin } from './supabase';
 
 
@@ -133,7 +133,7 @@ export async function getDB(options?: { includeLogs?: boolean; includeRevenue?: 
     bookingsRes,
     logsRes
   ] = await Promise.all([
-    supabaseAdmin.from('settings').select('id, user_counter, daily_pdf_revenue, pc_synced_at').limit(1).maybeSingle(),
+    supabaseAdmin.from('settings').select('id, user_counter, daily_pdf_revenue, pc_synced_at, hub_synced_at').limit(1).maybeSingle(),
     supabaseAdmin.from('inventory').select('id, name, price, stock, category, bundle_qty, bundle_price').neq('category', 'staff_account'),
     supabaseAdmin.from('pcs').select('id, name, status, expected_empty_time, image, specs').order('id', { ascending: true }),
     supabaseAdmin.from('pakets').select('id, name, price, duration_minutes, fixed_start_time, fixed_end_time, days, is_custom').order('price', { ascending: true }),
@@ -166,10 +166,11 @@ export async function getDB(options?: { includeLogs?: boolean; includeRevenue?: 
     }
   });
 
-  const { daily_pdf_revenue, ...publicSettings } = settings ?? { id: 1, daily_pdf_revenue: 0 };
+  const { daily_pdf_revenue, hub_synced_at, ...publicSettings } = settings ?? { id: 1, daily_pdf_revenue: 0, hub_synced_at: null };
   const effectiveSettings = {
     ...publicSettings,
     user_counter: effectiveUserCounter,
+    hub_active: hubActive(hub_synced_at),
     ...(options?.includeRevenue ? { daily_pdf_revenue } : {}),
   };
 

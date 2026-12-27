@@ -98,57 +98,30 @@ export async function POST(req: Request) {
     ackedKeys.push(ev.idem_key);
   }
 
-  // 1b. Hub = Source of Truth: mirror local Hub members + authoritative balance into Supabase `members`.
-  const rawLocalMembers =
-    body && typeof body === "object" && Array.isArray((body as { local_members?: unknown }).local_members)
-      ? ((body as { local_members: unknown[] }).local_members)
-      : [];
-  for (const entry of rawLocalMembers.slice(0, 1000)) {
+  // 1b. Hub = Source of Truth untuk member yang tertaut (id sama). Username sama saja tidak cukup:
+  // siapa pun bisa daftar di web pakai username orang lain.
+  const rawLocalMembers = (body as { local_members?: unknown }).local_members;
+  const { data: unseen, error: unseenErr } = await supabaseAdmin
+    .from("member_ledger")
+    .select("member_id")
+    .eq("source", "web")
+    .gt("id", parsed.last_ledger_id);
+  if (unseenErr) {
+    return NextResponse.json({ error: "Gagal membaca ledger." }, { status: 500 });
+  }
+  // Top-up web yang belum sampai ke Hub: saldo Hub masih yang lama, jangan ditimpa ke web.
+  const topUpPending = new Set((unseen || []).map((r) => String(r.member_id)));
+  for (const entry of Array.isArray(rawLocalMembers) ? rawLocalMembers.slice(0, 1000) : []) {
     if (!entry || typeof entry !== "object") continue;
     const m = entry as Record<string, unknown>;
-    const username = typeof m.username === "string" ? m.username.trim().slice(0, 64) : "";
-    if (!username) continue;
-    const supabaseId = typeof m.supabase_id === "string" ? m.supabase_id.trim().toLowerCase() : "";
-    const full_name = typeof m.full_name === "string" && m.full_name.trim() ? m.full_name.trim().slice(0, 80) : username;
-    const phone = typeof m.phone === "string" ? m.phone.trim().slice(0, 32) : "";
-    const email = typeof m.email === "string" ? m.email.trim().slice(0, 120) : "";
-    const balance = Math.max(0, Math.round(Number(m.balance) || 0));
-    const bilik_pass_hash = typeof m.bilik_pass_hash === "string" ? m.bilik_pass_hash.trim().slice(0, 200) : "";
-
-    let existingId: string | null = null;
-    if (supabaseId) {
-      const { data: byId } = await supabaseAdmin.from("members").select("id").eq("id", supabaseId).maybeSingle();
-      if (byId) existingId = String(byId.id);
-    }
-    if (!existingId) {
-      const { data: byUname } = await supabaseAdmin
-        .from("members")
-        .select("id")
-        .ilike("username", username.replace(/[\\%_]/g, "\\$&")) // tanpa escape, `_` cocok ke huruf apa saja
-        .maybeSingle();
-      if (byUname) existingId = String(byUname.id);
-    }
-
-    if (existingId) {
-      const patch: Record<string, unknown> = {
-        full_name,
-        balance,
-        updated_at: nowIso,
-      };
-      if (phone) patch.phone = phone;
-      if (bilik_pass_hash) patch.bilik_pass_hash = bilik_pass_hash;
-      await supabaseAdmin.from("members").update(patch).eq("id", existingId);
-    } else {
-      await supabaseAdmin.from("members").insert({
-        username,
-        full_name,
-        phone,
-        email: email || `${username.toLowerCase().replace(/[^a-z0-9._-]/g, "")}@local.gcnet`,
-        balance,
-        bilik_pass_hash,
-        updated_at: nowIso,
-      });
-    }
+    const id = typeof m.supabase_id === "string" ? m.supabase_id.trim().toLowerCase() : "";
+    if (!id) continue;
+    const patch: Record<string, unknown> = { updated_at: nowIso };
+    if (!topUpPending.has(id)) patch.balance = Math.max(0, Math.round(Number(m.balance) || 0));
+    if (typeof m.full_name === "string" && m.full_name.trim()) patch.full_name = m.full_name.trim().slice(0, 80);
+    if (typeof m.phone === "string" && m.phone.trim()) patch.phone = m.phone.trim().slice(0, 32);
+    const { error } = await supabaseAdmin.from("members").update(patch).eq("id", id);
+    if (error) console.error("[gcnet-bridge/members] mirror gagal:", id, error.message);
   }
 
   // 2. Sync active bilik sessions (`active_pc_id`) for anti double-spend on web
