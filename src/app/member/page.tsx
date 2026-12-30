@@ -2417,7 +2417,8 @@ export default function MemberPage() {
                           onLoad={() => setGsiReady(true)}
                           onReady={() => setGsiReady(true)}
                         />
-                        <div className={gsiRendered ? "w-full flex flex-col items-center gap-2" : "hidden"}>
+                        {/* Jangan display:none sebelum siap: Google mengukur wadahnya, tombolnya jadi terpotong. */}
+                        <div className={`w-full flex flex-col items-center gap-2 ${gsiRendered ? "" : "h-0 overflow-hidden invisible"}`}>
                           <div ref={googleBtnRef} className="w-full flex justify-center min-h-[44px]" />
                           {googleLoading && (
                             <p className="text-xs font-semibold text-gc-muted inline-flex items-center gap-2">
