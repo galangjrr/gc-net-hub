@@ -320,7 +320,7 @@ export default function AdminChatInboxPage() {
             </div>
             <h2 className="text-sm font-extrabold text-gc-ink">Belum ada pesan masuk dari member</h2>
             <p className="text-xs text-gc-muted mt-1 max-w-sm">
-              Begitu member mengirim pesan lewat tombol Chat Kasir di halaman Area Member, percakapannya otomatis muncul di sini.
+              Begitu member mengirim pesan lewat tombol Chat Admin di halaman Area Member, percakapannya otomatis muncul di sini.
             </p>
           </div>
         ) : (
@@ -446,7 +446,7 @@ export default function AdminChatInboxPage() {
                         >
                           <div className="flex items-center gap-1.5 mb-1 px-1">
                             <span className="text-[10px] font-bold text-gc-muted uppercase tracking-wider">
-                              {isOp ? `Kasir (${msg.sender_name})` : msg.sender_name}
+                              {isOp ? `Admin (${msg.sender_name})` : msg.sender_name}
                             </span>
                             <span className="text-[10px] font-mono tabular-nums text-gc-muted">
                               {formatDateBadge(msg.created_at)} · {formatTime(msg.created_at)}

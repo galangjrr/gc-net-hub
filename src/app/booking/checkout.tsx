@@ -397,7 +397,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
 
     const name = nickname.trim();
     if (!name) {
-      setNicknameError("Isi nickname dulu biar operator kasir tahu ini booking siapa.");
+      setNicknameError("Isi nickname dulu biar admin tahu ini booking siapa.");
       setFormError("Lengkapi nickname dulu sebelum lanjut bayar.");
       nicknameRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       nicknameRef.current?.focus();
@@ -1103,7 +1103,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                     {stale && !startTime && (
                       <p className="mb-3 flex items-center gap-2 rounded-lg border border-gc-postpay/35 bg-gc-postpay-fill px-3 py-2 text-xs font-semibold text-gc-postpay">
                         <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={14} className="shrink-0" />
-                        <span>Sisa waktu PC lagi nggak live, bisa meleset. Pastikan ke operator kasir ya.</span>
+                        <span>Sisa waktu PC lagi nggak live, bisa meleset. Pastikan ke admin ya.</span>
                       </p>
                     )}
                     {pcError && (
@@ -1230,7 +1230,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                     <li className="flex gap-2.5">
                       <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={16} className="shrink-0 text-gc-postpay mt-0.5" />
                       <span className="leading-relaxed">
-                        <strong className="text-gc-ink">Bayar di kasir</strong>: nomor antrean keluar setelah diterima operator kasir (OP). Booking hangus jika <strong className="text-gc-ink">30 menit</strong> belum dibayar.{startTime && " Jadwalnya baru tercatat setelah lunas."}
+                        <strong className="text-gc-ink">Bayar ke admin</strong>: nomor antrean keluar setelah diterima admin. Booking hangus jika <strong className="text-gc-ink">30 menit</strong> belum dibayar.{startTime && " Jadwalnya baru tercatat setelah lunas."}
                       </span>
                     </li>
                     {startTime && (
@@ -1351,15 +1351,15 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                     }`}
                   >
                     {submitting === "kasir" ? <Loader2 size={16} className="animate-spin" /> : <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={16} />}
-                    <span>Bayar di Kasir</span>
+                    <span>Bayar ke Admin</span>
                   </button>
                 </div>
               )}
 
               <p className="text-xs text-gc-muted leading-relaxed text-center">
                 {ONLINE_ENABLED
-                  ? "Lunas QRIS langsung masuk antrean otomatis tanpa menunggu kasir."
-                  : "Nomor antrean aktif setelah konfirmasi pembayaran di kasir."}
+                  ? "Lunas QRIS langsung masuk antrean otomatis tanpa menunggu admin."
+                  : "Nomor antrean aktif setelah konfirmasi pembayaran oleh admin."}
               </p>
             </div>
           </aside>
@@ -1414,7 +1414,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                   }`}
                 >
                   {submitting === "kasir" ? <Loader2 size={16} className="animate-spin" /> : <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={16} />}
-                  Bayar di Kasir
+                  Bayar ke Admin
                 </button>
               </div>
             )}

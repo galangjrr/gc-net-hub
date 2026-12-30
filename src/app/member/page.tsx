@@ -22,13 +22,9 @@ import {
   X,
   Key,
   Trophy,
-  Zap,
   Flame,
-  Award,
   Copy,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Monitor,
   Gift,
   Headphones,
@@ -43,6 +39,8 @@ import MemberTopup from "@/components/member-topup";
 import MemberPhoto from "@/components/member-photo";
 import { faceSrc, TierBadge, TierIdentity, TierList, TierProgress } from "@/components/tier";
 import { jam, tierOf } from "@/lib/tier";
+import { chosenTitle, type Progress } from "@/lib/progress";
+import { FavoritePcs, QuestList, TitlePicker } from "@/components/member-progress";
 import { NAME_MAX } from "@/lib/member-card";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
@@ -96,9 +94,14 @@ interface MemberProfile {
   avatar_idx?: number;
   photo?: string;
   photo_ok?: boolean;
+  progress?: Progress | null;
+  title?: string | null;
+  show_name?: boolean | null;
   avatar_url?: string | null;
   created_at: string;
 }
+
+type Tab = "quests" | "pcs" | "level" | "history" | "profile";
 
 interface MemberBooking {
   id: string;
@@ -110,110 +113,6 @@ interface MemberBooking {
   pcs?: { name: string; type: string };
   pakets?: { name: string; price: number; duration_hours: number };
 }
-
-interface DailyQuestItem {
-  id: string;
-  tag: string;
-  title: string;
-  desc: string;
-  icon: any;
-  status: "completed" | "in_progress";
-  progressCurrent: number;
-  progressMax: number;
-  rewardExp: number;
-  theme: {
-    accent: string;
-    bgCard: string;
-    border: string;
-    borderActive: string;
-    glow: string;
-    badgeBg: string;
-    badgeText: string;
-    badgeBorder: string;
-    iconBg: string;
-    iconText: string;
-    barColor: string;
-    tagColor: string;
-  };
-}
-
-const DAILY_QUESTS: DailyQuestItem[] = [
-  {
-    id: "quest-1",
-    tag: "SELESAI",
-    title: "Login Harian",
-    desc: "Masuk ke akun member dan aktifkan sesi bermain hari ini.",
-    icon: CheckCircle2,
-    status: "completed",
-    progressCurrent: 1,
-    progressMax: 1,
-    rewardExp: 50,
-    theme: {
-      accent: "text-gc-prepay",
-      bgCard: "bg-gc-panel",
-      border: "border-gc-line",
-      borderActive: "border-gc-prepay shadow-md",
-      glow: "bg-gc-prepay/15",
-      badgeBg: "bg-gc-prepay-fill",
-      badgeText: "text-gc-prepay",
-      badgeBorder: "border-gc-prepay/30",
-      iconBg: "bg-gc-prepay-fill",
-      iconText: "text-gc-prepay",
-      barColor: "bg-gc-prepay",
-      tagColor: "text-gc-prepay",
-    }
-  },
-  {
-    id: "quest-2",
-    tag: "TANTANGAN",
-    title: "Top Up Saldo",
-    desc: "Isi waktu main lewat QRIS di halaman ini atau langsung di kasir.",
-    icon: Zap,
-    status: "in_progress",
-    progressCurrent: 0,
-    progressMax: 1,
-    rewardExp: 150,
-    theme: {
-      accent: "text-gc-postpay",
-      bgCard: "bg-gc-panel",
-      border: "border-gc-line",
-      borderActive: "border-gc-postpay shadow-md",
-      glow: "bg-gc-postpay/15",
-      badgeBg: "bg-gc-postpay-fill",
-      badgeText: "text-gc-postpay",
-      badgeBorder: "border-gc-postpay/30",
-      iconBg: "bg-gc-postpay-fill",
-      iconText: "text-gc-postpay",
-      barColor: "bg-gc-postpay",
-      tagColor: "text-gc-postpay",
-    }
-  },
-  {
-    id: "quest-3",
-    tag: "PAKET MALAM",
-    title: "Sesi Begadang",
-    desc: "Pesan paket billing malam warnet mulai pukul 21.00 WIB ke atas.",
-    icon: Flame,
-    status: "in_progress",
-    progressCurrent: 0,
-    progressMax: 1,
-    rewardExp: 200,
-    theme: {
-      accent: "text-gc-accent",
-      bgCard: "bg-gc-panel",
-      border: "border-gc-line",
-      borderActive: "border-gc-accent shadow-md",
-      glow: "bg-gc-accent/15",
-      badgeBg: "bg-gc-soft",
-      badgeText: "text-gc-accent",
-      badgeBorder: "border-gc-accent/30",
-      iconBg: "bg-gc-soft",
-      iconText: "text-gc-accent",
-      barColor: "bg-gc-accent",
-      tagColor: "text-gc-accent",
-    }
-  }
-];
 
 export default function MemberPage() {
   const [sessionUser, setSessionUser] = useState<any>(null);
@@ -228,33 +127,23 @@ export default function MemberPage() {
   const googleNonceRef = useRef<string>("");
 
   // Active Dashboard Tab & 3D Transition Direction
-  const [activeTab, setActiveTab] = useState<"level" | "history" | "quests" | "profile">("quests");
+  const [activeTab, setActiveTab] = useState<Tab>("quests");
   const [tabDirection, setTabDirection] = useState<number>(1);
 
   const DASHBOARD_TABS = [
-    { id: "quests", label: "Misi Warnet" },
-    { id: "level", label: "Tier" },
+    { id: "quests", label: "Misi" },
+    { id: "pcs", label: "PC Favorit" },
+    { id: "level", label: "Tier & Gelar" },
     { id: "history", label: "Riwayat Booking" },
     { id: "profile", label: "Info Akun" },
   ] as const;
 
-  const handleTabChange = (newTab: "level" | "history" | "quests" | "profile") => {
+  const handleTabChange = (newTab: Tab) => {
     if (newTab === activeTab) return;
     const currentIndex = DASHBOARD_TABS.findIndex((t) => t.id === activeTab);
     const newIndex = DASHBOARD_TABS.findIndex((t) => t.id === newTab);
     setTabDirection(newIndex > currentIndex ? 1 : -1);
     setActiveTab(newTab);
-  };
-
-  // 3D Quest Carousel Active Index
-  const [activeQuestIndex, setActiveQuestIndex] = useState(0);
-
-  const handlePrevQuest = () => {
-    setActiveQuestIndex((prev) => (prev > 0 ? prev - 1 : DAILY_QUESTS.length - 1));
-  };
-
-  const handleNextQuest = () => {
-    setActiveQuestIndex((prev) => (prev < DAILY_QUESTS.length - 1 ? prev + 1 : 0));
   };
 
   // 3D Card Interactive Tilt State
@@ -837,11 +726,13 @@ export default function MemberPage() {
 
   const currentBalance = profile?.balance || 0;
   const playSecs = profile?.play_secs ?? 0;
+  const level = profile?.progress?.level;
+  const tier = tierOf(playSecs, level);
 
   // Virtual member code
   const memberCode = `GC-${(profile?.username || "PLAYER").toUpperCase().slice(0, 10)}`;
 
-  // Dynamic Calculation: PC Jagoan & Paket Andalan dari riwayat booking
+  // PC favorit dari jam main di warnet. Sebelum ada datanya, dari riwayat booking.
   const pcCounts: Record<string, number> = {};
   const paketCounts: Record<string, number> = {};
   bookings.forEach((b) => {
@@ -857,6 +748,8 @@ export default function MemberPage() {
       favoritePc = name;
     }
   });
+
+  favoritePc = profile?.progress?.pcs[0]?.name ?? favoritePc;
 
   let favoritePaket = "Belum Ada";
   let maxPaketCount = 0;
@@ -1022,7 +915,9 @@ export default function MemberPage() {
                   <TierIdentity
                     src={memberAvatarSrc}
                     name={profile?.full_name || profile?.username || sessionUser.email?.split("@")[0]}
+                    title={chosenTitle(profile ?? {})?.name}
                     secs={playSecs}
+                    level={level}
                     note={profile?.username ? `@${profile.username}` : undefined}
                   />
 
@@ -1056,7 +951,7 @@ export default function MemberPage() {
                   </div>
 
                   <div className="rounded-xl bg-white/75 dark:bg-white/[0.07] border border-[#34548a]/12 dark:border-white/12 p-4">
-                    <TierProgress secs={playSecs} />
+                    <TierProgress secs={playSecs} level={level} />
                   </div>
                 </div>
 
@@ -1091,7 +986,7 @@ export default function MemberPage() {
 
               {/* Grid 4 Kartu Interaktif */}
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 py-4 relative z-10 flex-1 content-center">
-                {/* 1. PC Jagoan */}
+                {/* 1. PC Favorit */}
                 <motion.div 
                   whileHover={{ scale: 1.01, y: -2 }}
                   transition={{ duration: 0.15 }}
@@ -1103,18 +998,15 @@ export default function MemberPage() {
                         <Monitor size={16} />
                       </div>
                       <span className="text-xs font-bold text-gc-muted uppercase tracking-wider">
-                        PC Jagoan
+                        PC Favorit
                       </span>
                     </div>
-                    <span className="hidden sm:inline text-xs font-mono font-bold text-gc-prepay bg-gc-prepay-fill px-2 py-0.5 rounded-md border border-gc-prepay/25">
-                      Favorit
-                    </span>
                   </div>
                   <div className="text-lg sm:text-xl font-extrabold text-gc-ink font-mono tracking-tight pt-0.5">
                     {favoritePc}
                   </div>
                   <p className="hidden sm:block text-xs text-gc-muted font-medium">
-                    Meja gaming yang paling sering kamu pesan
+                    PC yang paling lama kamu pakai
                   </p>
                 </motion.div>
 
@@ -1162,10 +1054,10 @@ export default function MemberPage() {
                     </div>
                   </div>
                   <div className="text-base sm:text-lg font-bold text-gc-ink tracking-tight pt-0.5 break-words">
-                    {tierOf(playSecs).next}
+                    {tier.next}
                   </div>
                   <p className="hidden sm:block text-xs text-gc-muted font-medium leading-relaxed">
-                    Kurang {jam(tierOf(playSecs).to - tierOf(playSecs).hours)} main lagi
+                    {tier.left ? `Kurang ${jam(tier.left)} main lagi` : "Jam main cukup, tinggal misinya"}
                   </p>
                 </motion.div>
 
@@ -1183,7 +1075,7 @@ export default function MemberPage() {
                         <Headphones size={16} className="group-hover/chat:rotate-12 transition-transform duration-300" />
                       </div>
                       <span className="text-xs font-bold text-gc-muted uppercase tracking-wider">
-                        Chat Operator Kasir
+                        Chat Admin
                       </span>
                     </div>
                     <span className="flex h-2 w-2 relative">
@@ -1193,7 +1085,7 @@ export default function MemberPage() {
                   </div>
                   <div className="flex items-center justify-between w-full pt-0.5">
                     <span className="text-sm sm:text-base font-extrabold text-gc-ink uppercase tracking-wide group-hover/chat:text-gc-accent transition-colors">
-                      Buka Pesan Kasir
+                      Buka Pesan Admin
                     </span>
                     <ArrowRight size={16} className="text-gc-muted group-hover/chat:text-gc-accent group-hover/chat:translate-x-1 transition-all" />
                   </div>
@@ -1312,16 +1204,18 @@ export default function MemberPage() {
                             Tier kamu
                           </h3>
                           <p className="text-xs text-gc-muted font-medium">
-                            Naik sendiri dari total jam main di warnet, dan tidak pernah turun
+                            Naik dari jam main dan 3 misi, dan tidak pernah turun
                           </p>
                         </div>
                       </div>
 
-                      <span className={`tier tier-${tierOf(playSecs).rank}`}><TierBadge secs={playSecs} /></span>
+                      <span className={`tier tier-${tier.rank}`}><TierBadge secs={playSecs} level={level} /></span>
                     </div>
 
                     <div className="flex-1 flex flex-col justify-center gap-3">
-                      <TierList secs={playSecs} />
+                      <TitlePicker card={profile ?? {}} onSaved={(p) => setProfile((old) => (old ? { ...old, ...p } : old))} />
+                      <h4 className="mt-3 text-sm font-bold text-gc-ink">Semua tier</h4>
+                      <TierList secs={playSecs} level={level} />
                       <p className="text-xs text-gc-muted">Setelah Immortal, kamu dapat satu bintang tiap 500 jam main.</p>
                     </div>
 
@@ -1343,137 +1237,35 @@ export default function MemberPage() {
                   </div>
                 )}
 
-                {/* TAB 2: MISI WARNET */}
+                {/* TAB 2: MISI */}
                 {activeTab === "quests" && (
-                  <div className="flex-1 flex flex-col justify-between space-y-4">
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-gc-soft border border-gc-line flex items-center justify-center text-gc-accent shrink-0">
-                          <Gift size={18} />
-                        </div>
-                        <div>
-                          <h3 className="text-base sm:text-lg font-extrabold uppercase text-gc-ink tracking-wide">
-                            Misi Harian
-                          </h3>
-                          <p className="text-xs text-gc-muted font-medium">
-                            Selesaikan misi harian untuk mengumpulkan EXP akun
-                          </p>
-                        </div>
+                  <div className="flex-1 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-gc-soft border border-gc-line flex items-center justify-center text-gc-accent shrink-0">
+                        <Gift size={18} />
                       </div>
-
-                      <span className="hidden sm:inline-flex text-xs font-mono font-bold text-gc-muted px-2.5 py-1 rounded-lg bg-gc-soft border border-gc-line">
-                        RESET 24 JAM
-                      </span>
-                    </div>
-
-                    {/* 3D Quest Coverflow Carousel Stage */}
-                    <div className="relative w-full flex-1 min-h-[290px] sm:min-h-[330px] flex items-center justify-center overflow-hidden rounded-2xl bg-gc-bg/60 border border-gc-line" style={{ perspective: "1000px" }}>
-                      {/* Dynamic Atmospheric Glow */}
-                      <div 
-                        className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[280px] h-[280px] ${DAILY_QUESTS[activeQuestIndex].theme.glow} blur-[80px] rounded-full pointer-events-none transition-colors duration-700`} 
-                      />
-
-                      {/* Nav Button Left */}
-                      <button
-                        type="button"
-                        onClick={handlePrevQuest}
-                        aria-label="Misi Sebelumnya"
-                        className="absolute left-3 z-40 w-10 h-10 rounded-xl bg-gc-panel hover:bg-gc-hover border border-gc-line text-gc-ink flex items-center justify-center transition shadow-sm active:scale-95"
-                      >
-                        <ChevronLeft size={20} />
-                      </button>
-
-                      {/* Nav Button Right */}
-                      <button
-                        type="button"
-                        onClick={handleNextQuest}
-                        aria-label="Misi Selanjutnya"
-                        className="absolute right-3 z-40 w-10 h-10 rounded-xl bg-gc-panel hover:bg-gc-hover border border-gc-line text-gc-ink flex items-center justify-center transition shadow-sm active:scale-95"
-                      >
-                        <ChevronRight size={20} />
-                      </button>
-
-                      {/* 3D Track */}
-                      <div className="relative w-full h-full flex items-center justify-center" style={{ transformStyle: "preserve-3d" }}>
-                        <AnimatePresence initial={false}>
-                          {DAILY_QUESTS.map((quest, index) => {
-                            const offset = index - activeQuestIndex;
-                            const isActive = offset === 0;
-                            const IconComponent = quest.icon;
-
-                            // 3D placement logic
-                            const x = offset * 230;
-                            const rotateY = offset * -28;
-                            const scale = isActive ? 1.05 : 0.86;
-                            const zIndex = isActive ? 30 : 10;
-                            const opacity = isActive ? 1 : 0.5;
-
-                            return (
-                              <motion.div
-                                key={quest.id}
-                                onClick={() => setActiveQuestIndex(index)}
-                                className={`absolute w-[280px] sm:w-[320px] p-5 sm:p-6 rounded-2xl ${quest.theme.bgCard} border ${isActive ? quest.theme.borderActive : quest.theme.border} cursor-pointer transition-colors duration-300 shadow-lg flex flex-col justify-between select-none`}
-                                style={{
-                                  zIndex,
-                                  transformOrigin: "center center",
-                                }}
-                                animate={{
-                                  x,
-                                  rotateY,
-                                  scale,
-                                  opacity,
-                                  rotateZ: isActive ? 0 : offset * -2,
-                                }}
-                                transition={{
-                                  type: "spring",
-                                  stiffness: 260,
-                                  damping: 24,
-                                }}
-                              >
-                                <div>
-                                  <div className="flex items-center justify-between gap-2 mb-3">
-                                    <div className={`w-10 h-10 rounded-xl ${quest.theme.iconBg} border border-gc-line flex items-center justify-center ${quest.theme.iconText} shrink-0`}>
-                                      <IconComponent size={20} />
-                                    </div>
-                                    <span className={`text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full ${quest.theme.badgeBg} ${quest.theme.badgeText} border ${quest.theme.badgeBorder} tracking-wider`}>
-                                      {quest.tag}
-                                    </span>
-                                  </div>
-
-                                  <h4 className="text-base sm:text-lg font-extrabold text-gc-ink mb-1.5">
-                                    {quest.title}
-                                  </h4>
-                                  <p className="text-xs text-gc-muted font-medium leading-relaxed">
-                                    {quest.desc}
-                                  </p>
-                                </div>
-
-                                <div className="mt-4 pt-3.5 border-t border-gc-line space-y-2.5">
-                                  <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-                                    <span className="text-gc-muted font-medium">Progres</span>
-                                    <span className={`${quest.theme.accent} font-bold`}>
-                                      {quest.progressCurrent} / {quest.progressMax}
-                                    </span>
-                                  </div>
-                                  <div className="w-full h-2 rounded-full bg-gc-soft border border-gc-line overflow-hidden p-0.5">
-                                    <div
-                                      className={`h-full rounded-full ${quest.theme.barColor} transition-all duration-500`}
-                                      style={{ width: `${(quest.progressCurrent / quest.progressMax) * 100}%` }}
-                                    />
-                                  </div>
-                                  <div className="flex items-center justify-between pt-1">
-                                    <span className="text-xs text-gc-muted font-bold uppercase tracking-wider">Hadiah</span>
-                                    <span className={`text-xs font-mono font-extrabold ${quest.theme.tagColor} ${quest.theme.badgeBg} px-2.5 py-0.5 rounded-md border ${quest.theme.badgeBorder}`}>
-                                      +{quest.rewardExp} EXP
-                                    </span>
-                                  </div>
-                                </div>
-                              </motion.div>
-                            );
-                          })}
-                        </AnimatePresence>
+                      <div>
+                        <h3 className="text-base sm:text-lg font-extrabold uppercase text-gc-ink tracking-wide">Misi naik tier</h3>
+                        <p className="text-xs text-gc-muted font-medium">Dihitung otomatis dari sesi main kamu di warnet</p>
                       </div>
                     </div>
+                    <QuestList progress={profile?.progress} secs={playSecs} />
+                  </div>
+                )}
+
+                {/* TAB: PC FAVORIT */}
+                {activeTab === "pcs" && (
+                  <div className="flex-1 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-gc-soft border border-gc-line flex items-center justify-center text-gc-accent shrink-0">
+                        <Monitor size={18} />
+                      </div>
+                      <div>
+                        <h3 className="text-base sm:text-lg font-extrabold uppercase text-gc-ink tracking-wide">PC favorit</h3>
+                        <p className="text-xs text-gc-muted font-medium">PC yang paling lama kamu pakai, dan siapa rajanya bulan ini</p>
+                      </div>
+                    </div>
+                    <FavoritePcs progress={profile?.progress} />
                   </div>
                 )}
 
@@ -1744,7 +1536,7 @@ export default function MemberPage() {
                 </div>
 
                 <div className="space-y-2.5 max-w-lg">
-                  <p className="text-xs text-gc-muted"><b className="text-gc-ink">Tier member</b> naik dari total jam main kamu.</p>
+                  <p className="text-xs text-gc-muted"><b className="text-gc-ink">Tier member</b> naik dari jam main dan misi yang kamu selesaikan.</p>
                   <TierList secs={null} />
                 </div>
               </div>

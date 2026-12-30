@@ -294,7 +294,7 @@ export default function CompanionPage() {
         id: cmdId,
         action,
         status: "pending",
-        message: "Masih antre. Pastikan gcnet-server di PC kasir aktif dan bridge tersambung.",
+        message: "Masih antre. Pastikan gcnet-server di PC admin aktif dan bridge tersambung.",
       });
     } catch {
       setCmdState({

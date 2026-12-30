@@ -191,7 +191,7 @@ export default function RekapKeuanganPage() {
                   Rekap dan Pooling
                 </h1>
                 <p className="text-xs text-gc-muted mt-0.5">
-                  Analitik omzet kasir dan money pooling PC warnet
+                  Analitik omzet warung dan money pooling PC warnet
                 </p>
               </div>
             </div>
@@ -312,7 +312,7 @@ export default function RekapKeuanganPage() {
                 </p>
               </div>
               <p className="text-xs text-gc-muted mt-3 pt-3 border-t border-gc-line font-medium">
-                Gabungan pesanan kasir dan sewa PC
+                Gabungan pesanan warung dan sewa PC
               </p>
             </div>
 
@@ -477,7 +477,7 @@ export default function RekapKeuanganPage() {
                                 ? "bg-gc-postpay-fill text-gc-postpay border-gc-postpay/30"
                                 : "bg-gc-prepay-fill text-gc-prepay border-gc-prepay/30"
                             }`}>
-                              {log.pc_name}
+                              {log.pc_name?.replace("KASIR", "ADMIN")}
                             </span>
                           </td>
                           <td className="py-3 px-3 text-gc-ink/85 text-xs">

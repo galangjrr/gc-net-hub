@@ -91,7 +91,7 @@ export default function AuthButton() {
               </h2>
             </div>
             <p className="text-xs text-gc-muted font-semibold mb-5">
-              Akses menu kasir dan manajemen antrean
+              Akses menu admin dan manajemen antrean
             </p>
 
             <div className="space-y-3.5">

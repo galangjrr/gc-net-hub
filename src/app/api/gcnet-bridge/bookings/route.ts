@@ -174,5 +174,5 @@ async function create(act: Extract<HubBookingAction, { action: "create" }>) {
   });
   // 23505 = klik dobel yang masuk bersamaan: yang pertama sudah tersimpan.
   if (error && error.code !== "23505") fail(error);
-  await logActivity(null, { actor: "Hub", role: "admin", action: "Input Booking Kasir", target: act.pc_id, details: `Pemain: ${act.player_name}` });
+  await logActivity(null, { actor: "Hub", role: "admin", action: "Input Booking Admin", target: act.pc_id, details: `Pemain: ${act.player_name}` });
 }

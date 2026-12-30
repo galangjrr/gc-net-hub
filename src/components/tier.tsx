@@ -16,20 +16,23 @@ export const TierFace = ({ src, size }: { src: string; size?: number }) => (
   <span className="tier-face" style={size ? { ["--s" as string]: `${size}px` } : undefined}><i /><img src={src} alt="" /></span>
 );
 
-export function TierBadge({ secs }: { secs: number }) {
-  const { rank, name } = tierOf(secs);
+type Level = { secs: number; level?: number | null };
+
+export function TierBadge({ secs, level }: Level) {
+  const { rank, name } = tierOf(secs, level);
   return <span className="tier-badge"><svg viewBox="0 0 20 20" aria-hidden="true"><path d={rank === TOP ? STAR : rank === TOP - 1 ? CROWN : CAT} /></svg>{name}</span>;
 }
 
 /** Foto, nama, dan tier member. */
-export function TierIdentity({ src, name, secs, note }: { src: string; name: string; secs: number; note?: string }) {
+export function TierIdentity({ src, name, title, secs, level, note }: Level & { src: string; name: string; title?: string; note?: string }) {
   return (
-    <div className={`tier tier-${tierOf(secs).rank}`}>
+    <div className={`tier tier-${tierOf(secs, level).rank}`}>
       <div className="tier-id tier-fx">
         <span key={src} className="tier-up"><TierFace src={src} size={72} /></span>
         <div>
           <h2 className="tier-name">{name}</h2>
-          <TierBadge secs={secs} />
+          {title && <p className="tier-title">{title}</p>}
+          <TierBadge secs={secs} level={level} />
           {note && <p className="mt-1 text-xs text-[#4e5775] dark:text-[#d7e6ff]/80 truncate">{note}</p>}
         </div>
       </div>
@@ -37,20 +40,20 @@ export function TierIdentity({ src, name, secs, note }: { src: string; name: str
   );
 }
 
-export function TierProgress({ secs }: { secs: number }) {
-  const t = tierOf(secs);
+export function TierProgress({ secs, level }: Level) {
+  const t = tierOf(secs, level);
   return (
     <div className={`tier tier-${t.rank} text-sm text-[#222944] dark:text-white`}>
       <div className="tier-row"><b>Total jam main</b><b>{jam(t.hours)}</b></div>
-      <div className="tier-bar"><i style={{ width: `${((t.hours - t.from) / (t.to - t.from)) * 100}%` }} /></div>
-      <p className="text-xs text-[#565c78] dark:text-[#d7e6ff]/75">{jam(t.to - t.hours)} lagi menuju {t.next}</p>
+      <div className="tier-bar"><i style={{ width: `${Math.min(100, ((t.hours - t.from) / (t.to - t.from)) * 100)}%` }} /></div>
+      <p className="text-xs text-[#565c78] dark:text-[#d7e6ff]/75">{t.left ? `${jam(t.left)} lagi menuju ${t.next}` : `Jam main cukup. Selesaikan misi untuk naik ke ${t.next}`}</p>
     </div>
   );
 }
 
 /** Semua tier. `secs` null untuk pengunjung yang belum login. */
-export function TierList({ secs }: { secs: number | null }) {
-  const rank = secs === null ? -1 : tierOf(secs).rank;
+export function TierList({ secs, level }: { secs: number | null; level?: number | null }) {
+  const rank = secs === null ? -1 : tierOf(secs, level).rank;
   return (
     <ol className="grid grid-cols-2 gap-2">
       {TIERS.map(([name, hours], i) => (

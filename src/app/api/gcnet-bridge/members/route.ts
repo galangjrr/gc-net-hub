@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { normalizeShop } from "@/lib/topup";
 import { bridgeTokenOk, parseMemberSyncBody } from "@/lib/pc-bridge";
+import { cleanProgress } from "@/lib/progress";
 
 export const dynamic = "force-dynamic";
 
@@ -111,6 +112,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Gagal membaca ledger." }, { status: 500 });
   }
   // Top-up web yang belum sampai ke Hub: saldo Hub masih yang lama, jangan ditimpa ke web.
+  let hasProgress = true;
   const topUpPending = new Set((unseen || []).map((r) => String(r.member_id)));
   for (const entry of Array.isArray(rawLocalMembers) ? rawLocalMembers.slice(0, 1000) : []) {
     if (!entry || typeof entry !== "object") continue;
@@ -122,11 +124,19 @@ export async function POST(req: Request) {
     if (typeof m.play_secs === "number") {
       patch.play_secs = Math.max(0, Math.round(m.play_secs) || 0);
       patch.photo_ok = m.photo_ok !== false;
+      const progress = hasProgress ? cleanProgress(m.progress) : null;
+      if (progress) patch.progress = progress;
     }
     // Hub baru mengirim nama lewat members/card, yang menghormati perubahan terbaru di web.
     else if (typeof m.full_name === "string" && m.full_name.trim()) patch.full_name = m.full_name.trim().slice(0, 80);
     if (typeof m.phone === "string" && m.phone.trim()) patch.phone = m.phone.trim().slice(0, 32);
-    const { error } = await supabaseAdmin.from("members").update(patch).eq("id", id);
+    let { error } = await supabaseAdmin.from("members").update(patch).eq("id", id);
+    if (error && patch.progress && ["PGRST204", "42703"].includes(error.code)) {
+      // Migrasi 025 belum dijalankan. Saldo dan jam main tetap harus masuk.
+      hasProgress = false;
+      delete patch.progress;
+      ({ error } = await supabaseAdmin.from("members").update(patch).eq("id", id));
+    }
     if (error) console.error("[gcnet-bridge/members] mirror gagal:", id, error.message);
   }
 

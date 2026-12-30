@@ -11,7 +11,7 @@ type Order = {
   order_id: string; label: string; minutes: number; price: number; days: number;
   status: string; created_at: string; expires_at: string; qr_url: string | null; qr_download: string | null; snap_token: string | null; snap_url: string | null;
 };
-type Shop = { state: "off" | "linking" | "ready"; hourly_rate: number; nominal_days: number; offers: ShopOffer[]; promo_held: boolean; orders: Order[] };
+type Shop = { state: "off" | "linking" | "ready"; hourly_rate: number; nominal_days: number; offers: ShopOffer[]; promo_held: boolean; orders: Order[]; pending: Order | null };
 
 const SNAP_SRC = `https://app.${process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === "true" ? "" : "sandbox."}midtrans.com/snap/snap.js`;
 type Snap = { pay: (token: string, on: Record<"onSuccess" | "onPending" | "onClose" | "onError", () => void>) => void };
@@ -86,11 +86,40 @@ export default function MemberTopup({ username, onClose, onPaid }: { username: s
     try {
       const res = await memberFetch("/api/member/topup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json();
+      if (data.pending) setShop((s) => s && { ...s, pending: data.pending });
       if (!res.ok) throw new Error(data.error);
       setOrder(data.order);
       openSnap(data.order);
     } catch (e) {
       setError((e instanceof Error && e.message) || "Gagal membuat QRIS. Coba lagi.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const resume = (o: Order) => {
+    setError("");
+    setOrder(o);
+    openSnap(o);
+  };
+
+  const cancel = async (o: Order) => {
+    setBusy("cancel");
+    setError("");
+    try {
+      const res = await memberFetch("/api/member/topup", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_id: o.order_id }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      if (data.paid) {
+        setOrder(o);
+        setPaid(true);
+        onPaid();
+      } else {
+        setOrder(null);
+        await load();
+      }
+    } catch (e) {
+      setError((e instanceof Error && e.message) || "Gagal membatalkan top-up. Coba lagi.");
     } finally {
       setBusy("");
     }
@@ -139,7 +168,9 @@ export default function MemberTopup({ username, onClose, onPaid }: { username: s
             )}
             <p className="mt-3 text-xs text-gc-muted text-center leading-relaxed">Bayar dari HP ini? {order.qr_url ? "Unduh kartunya" : "Unduh atau screenshot QR-nya"}, buka e-wallet atau m-banking, lalu pilih Scan dari galeri.</p>
             <p role="status" className="mt-3 text-xs font-semibold text-gc-muted inline-flex items-center gap-2"><Loader2 size={13} className="animate-spin text-gc-accent" /> Menunggu pembayaran, bayar sebelum {clock(order.expires_at)} WIB</p>
-            <button type="button" onClick={() => { setOrder(null); setError(""); }} className="mt-2 min-h-11 px-4 text-sm font-bold text-gc-accent">Ganti pilihan</button>
+            <button type="button" disabled={!!busy} onClick={() => cancel(order)} className="mt-2 min-h-11 px-4 text-sm font-bold text-gc-accent disabled:opacity-50 inline-flex items-center gap-2">
+              {busy === "cancel" && <Loader2 size={14} className="animate-spin" />} Batalkan dan ganti pilihan
+            </button>
           </div>
         ) : !shop ? (
           error
@@ -153,6 +184,19 @@ export default function MemberTopup({ username, onClose, onPaid }: { username: s
                 : `Top-up online sedang tidak tersedia. Isi lewat admin warnet dan sebutkan username @${username}.`}
             </p>
             {shop.state === "linking" && <button type="button" onClick={load} className={primary}>Coba lagi</button>}
+          </div>
+        ) : shop.pending ? (
+          <div className="space-y-3">
+            <div className="p-4 rounded-xl bg-gc-soft border border-gc-line">
+              <p className="text-sm font-extrabold text-gc-ink">Ada top-up yang belum dibayar</p>
+              <p className="mt-1 flex justify-between gap-3 text-sm text-gc-muted"><span>{named(shop.pending)}</span><span className="font-mono font-bold tabular-nums text-gc-ink">{rupiah(shop.pending.price)}</span></p>
+              <p className="mt-1 text-xs text-gc-muted">Bayar sebelum {clock(shop.pending.expires_at)} WIB</p>
+            </div>
+            <button type="button" disabled={!!busy} onClick={() => shop.pending && resume(shop.pending)} className={primary}>Lanjut bayar</button>
+            <button type="button" disabled={!!busy} onClick={() => shop.pending && cancel(shop.pending)}
+              className="min-h-12 w-full rounded-xl border border-gc-line bg-gc-bg text-gc-ink font-bold text-sm transition hover:bg-gc-hover disabled:opacity-50 inline-flex items-center justify-center gap-2">
+              {busy === "cancel" && <Loader2 size={16} className="animate-spin" />} Batalkan dan buat baru
+            </button>
           </div>
         ) : (
           <>

@@ -38,7 +38,7 @@ export function buildInvoice(d: InvoiceData): { subject: string; html: string; t
     ["Nickname", d.playerName],
     ["PC", d.pcName],
     ["Paket", d.paketName],
-    ["Metode bayar", d.method === "online" ? "Online (QRIS / e-wallet)" : "Tunai di kasir"],
+    ["Metode bayar", d.method === "online" ? "Online (QRIS / e-wallet)" : "Tunai ke admin"],
     ["Waktu lunas", wib(d.paidAt)],
   ];
   const subject = `Invoice GC Net ${d.bookingId}, ${rupiah(d.amount)} lunas`;
@@ -63,7 +63,7 @@ ${rows.map(([k, v]) => `<tr><td style="padding:7px 0;font-size:13px;color:#565c7
 <tr><td style="padding:14px 0 0;border-top:1px solid #d5d8e4;font-size:14px;color:#343b58;font-weight:bold">Total Dibayar</td><td align="right" style="padding:14px 0 0;border-top:1px solid #d5d8e4;font-size:19px;color:#34548a;font-weight:800">${rupiah(d.amount)}</td></tr>
 </table></td></tr>
 <tr><td style="padding:6px 24px 24px"><a href="${escapeHtml(d.statusUrl)}" style="display:block;text-align:center;background:#34548a;color:#ffffff;font-weight:bold;font-size:14px;text-decoration:none;padding:12px 16px;border-radius:10px">Lihat Tiket & Posisi Antrean</a>
-<p style="font-size:12px;color:#565c78;margin:14px 0 0;line-height:1.5">Tunjukkan kode booking ke operator kasir saat datang. Email ini dikirim otomatis, tidak perlu dibalas.</p></td></tr>
+<p style="font-size:12px;color:#565c78;margin:14px 0 0;line-height:1.5">Tunjukkan kode booking ke admin saat datang. Email ini dikirim otomatis, tidak perlu dibalas.</p></td></tr>
 </table></td></tr></table></body></html>`;
   return { subject, html, text };
 }

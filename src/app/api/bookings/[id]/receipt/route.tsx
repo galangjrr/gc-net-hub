@@ -78,7 +78,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     ["Unit PC", pc?.name || "-"],
     ["Paket", paket?.name || "-"],
     ["Jadwal", schedLabel ? `Jam ${schedLabel}` : "Antrean Langsung"],
-    ["Metode Bayar", booking.payment_method === "online" ? "Online (QRIS / E-Wallet)" : "Tunai di Kasir"],
+    ["Metode Bayar", booking.payment_method === "online" ? "Online (QRIS / E-Wallet)" : "Tunai ke Admin"],
     ["Waktu Lunas", paidAtLabel],
     ["Harga Paket", rupiah(basePrice)],
   ];
@@ -136,7 +136,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         {/* Footer */}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: "auto", padding: "0 40px 28px" }}>
           <div style={{ display: "flex", fontSize: 19, color: INK, fontWeight: 700 }}>
-            Tunjukkan bukti ini ke operator kasir saat datang
+            Tunjukkan bukti ini ke admin saat datang
           </div>
           <div style={{ display: "flex", fontSize: 17, color: MUTED, marginTop: 6 }}>
             GC Net · gcnethub.vercel.app

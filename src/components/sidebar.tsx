@@ -44,10 +44,10 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: "pos",
-    title: "Kasir & POS",
+    title: "Admin & POS",
     admin: true,
     items: [
-      { href: "/kasir", label: "Kasir POS", iconSrc: "/gcnet/icons/nav/nav-pos.svg" },
+      { href: "/kasir", label: "Admin POS", iconSrc: "/gcnet/icons/nav/nav-pos.svg" },
       { href: "/stok-kasir", label: "Stok Etalase", iconSrc: "/gcnet/icons/pos/pos-snack.svg" },
     ],
   },
@@ -601,7 +601,7 @@ function SidebarContent() {
                 className={`w-full flex items-center justify-center gap-2 rounded-lg text-xs font-bold text-gc-red bg-gc-red-soft hover:opacity-90 border border-gc-red/20 transition active:scale-[0.98] ${
                   collapsed ? "h-9 px-0" : "px-3 py-2"
                 }`}
-                title="Logout sesi kasir/operator"
+                title="Logout sesi admin"
               >
                 <LogOut size={15} />
                 {!collapsed && <span>Keluar Operator</span>}

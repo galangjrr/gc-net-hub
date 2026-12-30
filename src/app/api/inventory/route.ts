@@ -217,7 +217,7 @@ export async function DELETE(req: Request) {
     await logActivity(req, {
       action: 'Hapus Item Etalase',
       target: id.trim(),
-      details: 'Item F&B dihapus dari etalase kasir'
+      details: 'Item F&B dihapus dari etalase'
     });
 
     return NextResponse.json({ success: true });

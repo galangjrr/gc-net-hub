@@ -87,9 +87,9 @@ export default function FloatingChatMessenger({
               {
                 id: "welcome-op-1",
                 sender_id: "operator-system",
-                sender_name: "Kasir GC-Net",
+                sender_name: "Admin GC-Net",
                 sender_role: "operator",
-                message: "Halo bro, ada kendala seputar billing, reservasi PC, atau butuh bantuan kasir? Tulis pesan di sini ya.",
+                message: "Halo bro, ada kendala seputar billing, reservasi PC, atau butuh bantuan admin? Tulis pesan di sini ya.",
                 created_at: new Date().toISOString(),
                 is_read: true
               }
@@ -103,9 +103,9 @@ export default function FloatingChatMessenger({
             {
               id: "welcome-op-1",
               sender_id: "operator-system",
-              sender_name: "Kasir GC-Net",
+              sender_name: "Admin GC-Net",
               sender_role: "operator",
-              message: "Halo bro, ada kendala seputar billing, reservasi PC, atau butuh bantuan kasir? Tulis pesan di sini ya.",
+              message: "Halo bro, ada kendala seputar billing, reservasi PC, atau butuh bantuan admin? Tulis pesan di sini ya.",
               created_at: new Date().toISOString(),
               is_read: true
             }
@@ -224,7 +224,7 @@ export default function FloatingChatMessenger({
                 setIsMinimized(false);
               }}
               className="group relative flex items-center gap-2.5 px-4 py-3 sm:px-5 sm:py-3.5 rounded-full bg-gc-panel border border-gc-line hover:border-gc-accent text-gc-ink shadow-lg transition-all duration-200 active:scale-95"
-              aria-label="Buka Obrolan Kasir"
+              aria-label="Buka Obrolan Admin"
             >
               {/* Online indicator ping */}
               <span className="relative flex h-2.5 w-2.5">
@@ -235,7 +235,7 @@ export default function FloatingChatMessenger({
               <div className="flex items-center gap-2">
                 <Headphones size={17} className="text-gc-accent group-hover:rotate-12 transition-transform duration-300" />
                 <span className="text-xs sm:text-sm font-extrabold tracking-wide uppercase">
-                  Chat Kasir
+                  Chat Admin
                 </span>
               </div>
 
@@ -284,7 +284,7 @@ export default function FloatingChatMessenger({
                   <div>
                     <div className="flex items-center gap-2">
                       <h4 className="text-xs sm:text-sm font-extrabold text-gc-ink uppercase tracking-wide">
-                        Operator Kasir
+                        Admin
                       </h4>
                       <span className="text-xs font-mono font-bold text-gc-prepay px-1.5 py-0.5 rounded bg-gc-prepay-fill border border-gc-prepay/30">
                         Online
@@ -373,8 +373,8 @@ export default function FloatingChatMessenger({
                   type="text"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Tulis pesan ke kasir..."
-                  aria-label="Tulis pesan ke kasir"
+                  placeholder="Tulis pesan ke admin..."
+                  aria-label="Tulis pesan ke admin"
                   className="flex-1 bg-gc-panel border border-gc-line rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-gc-ink placeholder:text-gc-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-gc-marka focus:border-gc-accent transition"
                 />
 

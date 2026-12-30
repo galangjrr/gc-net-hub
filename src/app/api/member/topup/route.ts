@@ -1,14 +1,15 @@
 /**
  * GET  /api/member/topup                          etalase untuk member ini dan top-up terakhirnya
  * POST /api/member/topup  { offer_id } | { amount }  buat QRIS untuk satu top-up
+ * DELETE /api/member/topup  { order_id }            batalkan top-up yang belum dibayar
  */
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getMemberUser } from "@/lib/auth";
 import { hubActive } from "@/lib/booking-rules";
-import { chargeCore, coreApiOpen, createSnapTransaction, parseQrUrl, parseSnapUrl } from "@/lib/midtrans";
+import { cancelPayment, chargeCore, coreApiOpen, createSnapTransaction, parseQrUrl, parseSnapUrl } from "@/lib/midtrans";
 import { allowRateLimit } from "@/lib/rate-limit";
-import { makeTopupId, normalizeShop, offersFor, topupItem, TOPUP_TTL_MIN } from "@/lib/topup";
+import { isTopupId, makeTopupId, normalizeShop, offersFor, topupItem, TOPUP_TTL_MIN } from "@/lib/topup";
 import { syncTopup } from "@/lib/topup-store";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,16 @@ function publicOrder(r: Row) {
     snap_url: r.qr_url && parseSnapUrl(r.qr_url) ? r.qr_url : null,
     qr_download: qr ? `/api/midtrans/qr?kind=${qr.kind}&tx=${qr.tx}&topup=${r.order_id}` : null,
   };
+}
+
+/** Top-up yang masih bisa dibayar. Sisa kurang dari 2 menit dianggap habis, supaya QR-nya tidak mati saat dipindai. */
+async function openOrder(memberId: string): Promise<Row | null> {
+  const { data, error } = await supabaseAdmin.from("member_topups").select(COLS)
+    .eq("member_id", memberId).eq("status", "pending")
+    .not("qr_url", "is", null).gt("expires_at", new Date(Date.now() + 120_000).toISOString())
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as Row | null;
 }
 
 async function loadShop(memberId: string) {
@@ -59,8 +70,9 @@ export async function GET(req: Request) {
     const results = await Promise.all(waiting.map((r) => syncTopup(r.order_id).catch(() => ({ paid: false }))));
     const rows = results.some((r) => r.paid) ? (await recent()).data : first.data;
 
-    const { shop, member } = await loadShop(user.id);
+    const [{ shop, member }, pending] = await Promise.all([loadShop(user.id), openOrder(user.id)]);
     return NextResponse.json({
+      pending: pending ? publicOrder(pending) : null,
       state: !shop ? "off" : member?.hub_seen_at ? "ready" : "linking",
       hourly_rate: shop?.hourly_rate ?? 0,
       nominal_days: shop?.nominal_days ?? 0,
@@ -88,13 +100,14 @@ export async function POST(req: Request) {
     const item = body && typeof body === "object" ? topupItem(body, shop, Boolean(member.promo_held)) : null;
     if (!item) return NextResponse.json({ error: "Paket atau nominal tidak tersedia. Muat ulang lalu pilih lagi." }, { status: 400 });
 
-    // Belanja yang sama persis memakai QR yang masih berlaku, supaya tidak terbayar dua kali.
-    const { data: same } = await supabaseAdmin.from("member_topups").select(COLS)
-      .eq("member_id", user.id).eq("status", "pending")
-      .eq("label", item.label).eq("price", item.price).eq("minutes", item.minutes).eq("days", item.days)
-      .not("qr_url", "is", null).gt("expires_at", new Date(Date.now() + 120_000).toISOString())
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (same) return NextResponse.json({ order: publicOrder(same as Row) });
+    // Satu top-up terbuka per member, supaya tidak terbayar dua kali. Belanja yang sama persis memakai QR yang masih berlaku.
+    const open = await openOrder(user.id);
+    if (open) {
+      const same = open.label === item.label && open.price === item.price && open.minutes === item.minutes && open.days === item.days;
+      return same
+        ? NextResponse.json({ order: publicOrder(open) })
+        : NextResponse.json({ error: "Masih ada top-up yang belum dibayar. Lanjutkan atau batalkan dulu.", pending: publicOrder(open) }, { status: 409 });
+    }
 
     const order_id = makeTopupId();
     const { error } = await supabaseAdmin.from("member_topups").insert({
@@ -123,5 +136,36 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("[member/topup] POST:", err);
     return NextResponse.json({ error: "Gagal membuat top-up. Coba lagi." }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const user = await getMemberUser(req);
+    if (!user) return NextResponse.json({ error: "Login member dulu." }, { status: 401 });
+    if (!(await allowRateLimit("topup-cancel", user.id, 10, 60_000))) {
+      return NextResponse.json({ error: "Terlalu banyak permintaan. Tunggu sebentar ya." }, { status: 429 });
+    }
+    const order_id = (await req.json().catch(() => null))?.order_id;
+    if (!isTopupId(order_id)) return NextResponse.json({ error: "Top-up tidak valid." }, { status: 400 });
+    const { data: row, error } = await supabaseAdmin.from("member_topups").select(COLS).eq("order_id", order_id).eq("member_id", user.id).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) return NextResponse.json({ error: "Top-up tidak ditemukan." }, { status: 404 });
+
+    // Bisa jadi baru saja dibayar.
+    if ((await syncTopup(order_id)).paid) return NextResponse.json({ paid: true });
+    if (row.status === "pending") {
+      if (!(await cancelPayment(order_id, row.qr_url ? parseSnapUrl(row.qr_url) : null))) {
+        if ((await syncTopup(order_id)).paid) return NextResponse.json({ paid: true });
+        return NextResponse.json({ error: "Belum bisa dibatalkan. Coba lagi, atau tunggu sampai QR-nya habis." }, { status: 502 });
+      }
+      // "failed" tetap bisa jadi "paid": uang yang telanjur masuk tidak pernah hilang.
+      const { error: saveErr } = await supabaseAdmin.from("member_topups").update({ status: "failed" }).eq("order_id", order_id).eq("status", "pending");
+      if (saveErr) throw new Error(saveErr.message);
+    }
+    return NextResponse.json({ cancelled: true });
+  } catch (err) {
+    console.error("[member/topup] DELETE:", err);
+    return NextResponse.json({ error: "Gagal membatalkan top-up. Coba lagi." }, { status: 500 });
   }
 }

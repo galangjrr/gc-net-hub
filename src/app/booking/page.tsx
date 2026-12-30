@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Booking PC",
-  description: "Pilih paket, bayar QRIS atau di kasir, langsung dapet nomor antrean.",
+  description: "Pilih paket, bayar QRIS atau tunai ke admin, langsung dapet nomor antrean.",
 };
 
 export default async function BookingPage() {

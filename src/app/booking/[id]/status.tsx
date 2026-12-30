@@ -300,7 +300,7 @@ export default function BookingStatus() {
     snap.pay(order.token, {
       onSuccess: () => checkPaid(order.orderId),
       onPending: () => checkPaid(order.orderId),
-      onError: () => setNotice("Pembayaran gagal. Coba lagi, atau bayar tunai ke operator kasir."),
+      onError: () => setNotice("Pembayaran gagal. Coba lagi, atau bayar tunai ke admin."),
       onClose: () => checkPaid(order.orderId),
     });
   }, [checkPaid]);
@@ -318,7 +318,7 @@ export default function BookingStatus() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.token || !data.order_id) {
-        setNotice(data?.error || "Pembayaran gagal dibuka. Coba lagi, atau bayar tunai ke operator kasir.");
+        setNotice(data?.error || "Pembayaran gagal dibuka. Coba lagi, atau bayar tunai ke admin.");
         if (res.status === 409 || res.status === 410) load();
         return;
       }
@@ -352,7 +352,7 @@ export default function BookingStatus() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.order_id) {
         setCharging(null);
-        setNotice(data?.error || "Pembayaran gagal dibuka. Coba lagi, atau bayar tunai ke operator kasir.");
+        setNotice(data?.error || "Pembayaran gagal dibuka. Coba lagi, atau bayar tunai ke admin.");
         if (res.status === 409 || res.status === 410) load();
         return;
       }
@@ -588,7 +588,7 @@ export default function BookingStatus() {
             <p className="mt-4 pt-3.5 border-t border-gc-line text-xs text-gc-muted flex gap-2">
               <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={15} className="shrink-0 text-gc-postpay mt-0.5" />
               <span>
-                Atau bayar tunai <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(booking.price)}</span> di meja kasir dengan menunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>.
+                Atau bayar tunai <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(booking.price)}</span> di meja admin dengan menunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>.
               </span>
             </p>
           )}
@@ -689,7 +689,7 @@ export default function BookingStatus() {
             )}
 
             {!charge.qrImageUrl && (
-              <p className="text-sm text-gc-muted">QR tidak berhasil dimuat. Muat ulang halaman, atau bayar tunai ke operator kasir.</p>
+              <p className="text-sm text-gc-muted">QR tidak berhasil dimuat. Muat ulang halaman, atau bayar tunai ke admin.</p>
             )}
 
             {isDebugMode && (
@@ -750,7 +750,7 @@ export default function BookingStatus() {
           <p className="mt-4 pt-3.5 border-t border-gc-line text-xs text-gc-muted flex gap-2">
             <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={15} className="shrink-0 text-gc-postpay mt-0.5" />
             <span>
-              Atau bayar tunai <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(booking.price)}</span> di meja kasir dengan menunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>.
+              Atau bayar tunai <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(booking.price)}</span> di meja admin dengan menunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>.
             </span>
           </p>
         )}
@@ -834,10 +834,10 @@ export default function BookingStatus() {
                   tone="green"
                   title="Pembayaran Lunas"
                   sub={sched
-                    ? `Tercatat jam ${sched} di ${booking.pc_name}. Kalau PC masih dipakai saat jamnya tiba, kamu menunggu sampai pemain itu selesai. Tunjukkan bukti ini ke operator kasir.`
+                    ? `Tercatat jam ${sched} di ${booking.pc_name}. Kalau PC masih dipakai saat jamnya tiba, kamu menunggu sampai pemain itu selesai. Tunjukkan bukti ini ke admin.`
                     : booking.queue_position
-                      ? `Antrean ke-${booking.queue_position} di ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat giliran tiba.`
-                      : `Masuk antrean ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat datang.`}
+                      ? `Antrean ke-${booking.queue_position} di ${booking.pc_name}. Tunjukkan bukti ini ke admin saat giliran tiba.`
+                      : `Masuk antrean ${booking.pc_name}. Tunjukkan bukti ini ke admin saat datang.`}
                 />
               ) : expired ? (
                 <div className="space-y-4">
@@ -856,7 +856,7 @@ export default function BookingStatus() {
                   icon={<Hourglass size={18} />}
                   tone="amber"
                   title={`Menunggu bayar, sisa ${clock(msLeft)}`}
-                  sub={isKasirPrimary ? "Datang ke meja kasir untuk konfirmasi tunai dan masuk antrean" : "Scan QRIS di samping atau bawah, antrean keluar otomatis setelah lunas"}
+                  sub={isKasirPrimary ? "Datang ke meja admin untuk konfirmasi tunai dan masuk antrean" : "Scan QRIS di samping atau bawah, antrean keluar otomatis setelah lunas"}
                   monoTitle
                 />
               )}
@@ -882,7 +882,7 @@ export default function BookingStatus() {
                   <>
                     <dt className="text-gc-muted">Metode Bayar</dt>
                     <dd className="text-right font-bold text-gc-ink">
-                      {booking.payment_method === "online" ? "Online (QRIS / E-Wallet)" : booking.payment_method === "dana" ? "QR DANA" : "Tunai di Kasir"}
+                      {booking.payment_method === "online" ? "Online (QRIS / E-Wallet)" : booking.payment_method === "dana" ? "QR DANA" : "Tunai ke Admin"}
                     </dd>
 
                     {booking.paid_at && (
@@ -1020,11 +1020,11 @@ export default function BookingStatus() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={18} className="text-gc-postpay" />
-                        <h2 className="text-sm font-extrabold text-gc-ink">Bayar Tunai di Kasir</h2>
+                        <h2 className="text-sm font-extrabold text-gc-ink">Bayar Tunai ke Admin</h2>
                       </div>
                     </div>
                     <p className="text-sm text-gc-muted leading-relaxed">
-                      Datang ke meja operator kasir, sebutkan kode <strong className="font-mono text-gc-ink">{booking.id}</strong>, lalu bayar tunai{" "}
+                      Datang ke meja admin, sebutkan kode <strong className="font-mono text-gc-ink">{booking.id}</strong>, lalu bayar tunai{" "}
                       <strong className="font-mono tabular-nums text-gc-ink">{formatRp(booking.price)}</strong> sebelum waktu habis untuk masuk antrean.
                     </p>
                   </div>
@@ -1053,7 +1053,7 @@ export default function BookingStatus() {
                 <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 text-sm text-gc-muted flex gap-2.5 shadow-xs">
                   <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={16} className="shrink-0 text-gc-postpay mt-0.5" />
                   <span>
-                    Datang ke operator kasir, tunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>, dan bayar tunai untuk dapat nomor antrean.
+                    Datang ke admin, tunjukkan kode <span className="font-mono font-bold tabular-nums text-gc-ink">{booking.id}</span>, dan bayar tunai untuk dapat nomor antrean.
                   </span>
                 </div>
               )}
@@ -1132,7 +1132,7 @@ function PaymentHelpDisclosure({ bookingId }: { bookingId: string }) {
         <div className="mt-2 rounded-lg border border-gc-line bg-gc-bg p-3 text-xs text-gc-muted space-y-1.5 leading-relaxed">
           <p>1. Verifikasi QRIS biasanya masuk otomatis dalam 10 sampai 30 detik.</p>
           <p>2. Klik tombol <strong className="text-gc-ink">Cek status</strong> di atas untuk menyinkronkan ulang.</p>
-          <p>3. Jika saldo sudah terpotong lebih dari 1 menit, simpan screenshot bukti transfer dan tunjukkan kode <strong className="font-mono text-gc-ink">{bookingId}</strong> ke operator kasir agar langsung dibantu.</p>
+          <p>3. Jika saldo sudah terpotong lebih dari 1 menit, simpan screenshot bukti transfer dan tunjukkan kode <strong className="font-mono text-gc-ink">{bookingId}</strong> ke admin agar langsung dibantu.</p>
         </div>
       )}
     </div>

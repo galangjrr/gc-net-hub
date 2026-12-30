@@ -127,6 +127,7 @@ export function feedRow(b: Record<string, unknown>, pkt: FeedPaket, minutes: num
     proof_same: proofSame,
     extra_amount: Number(b.extra_amount) || 0,
     refund_amount: null as number | null,
+    member_id: (b.member_id as string) || "",
   };
 }
 

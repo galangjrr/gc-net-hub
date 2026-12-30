@@ -129,7 +129,7 @@ export default function PinGuard({ children }: { children: React.ReactNode }) {
                 className="h-4 w-auto hidden dark:block"
               />
               <h1 className="text-base font-extrabold text-gc-ink tracking-tight mt-1">Akses Operasional</h1>
-              <p className="text-xs text-gc-muted">Masukkan akun kasir atau admin</p>
+              <p className="text-xs text-gc-muted">Masukkan akun operator atau admin</p>
             </div>
           </div>
           <div className="w-9 h-9 rounded-lg bg-gc-soft border border-gc-line flex items-center justify-center text-gc-accent shrink-0">

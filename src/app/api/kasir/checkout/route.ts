@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     };
 
     if (!Array.isArray(cart) || cart.length === 0) {
-      return NextResponse.json({ error: 'Keranjang kasir masih kosong' }, { status: 400 });
+      return NextResponse.json({ error: 'Keranjang masih kosong' }, { status: 400 });
     }
 
     const resolvedItems: Array<{
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
 
     // Prepare logs
     const pcTarget = (target_pc && target_pc !== 'KASIR') ? target_pc.toUpperCase() : 'KASIR';
-    const playerTarget = buyer_name || (pcTarget !== 'KASIR' ? `Pemain ${pcTarget}` : 'Tamu Kasir');
+    const playerTarget = buyer_name || (pcTarget !== 'KASIR' ? `Pemain ${pcTarget}` : 'Tamu Admin');
 
     const logEntries = resolvedItems.map((item) => ({
       id: `log-kasir-${crypto.randomUUID()}`,
@@ -91,7 +91,7 @@ export async function POST(req: Request) {
 
     const itemsSummary = resolvedItems.map((i) => `${i.name} (${i.qty})`).join(', ');
     await logActivity(req, {
-      action: 'Checkout Kasir F&B',
+      action: 'Checkout Admin F&B',
       target: pcTarget,
       details: `Total: Rp ${authoritativeTotal.toLocaleString('id-ID')} | Item: ${itemsSummary} | Pembeli: ${playerTarget}`
     });

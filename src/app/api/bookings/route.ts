@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     // Kasir input means the player already paid at the desk. Public bookings start unpaid either way.
     const paymentMethod = is_admin_manual ? 'kasir' : body.payment_method;
     if (paymentMethod !== 'online' && paymentMethod !== 'kasir') {
-      return NextResponse.json({ error: 'Pilih metode bayar: online atau di kasir.' }, { status: 400 });
+      return NextResponse.json({ error: 'Pilih metode bayar: online atau tunai ke admin.' }, { status: 400 });
     }
 
     // Member identity comes from the login token, never from the body.
@@ -95,7 +95,7 @@ export async function POST(req: Request) {
     }
     if (!isAdmin && typeof paket.price === 'number' && paket.price < BOOKING_MIN_PRICE) {
       return NextResponse.json(
-        { error: `Minimal booking baru Rp${BOOKING_MIN_PRICE.toLocaleString('id-ID')} atau 1 jam. Paket di bawah Rp${BOOKING_MIN_PRICE.toLocaleString('id-ID')} khusus untuk tambah waktu di kasir.` },
+        { error: `Minimal booking baru Rp${BOOKING_MIN_PRICE.toLocaleString('id-ID')} atau 1 jam. Paket di bawah Rp${BOOKING_MIN_PRICE.toLocaleString('id-ID')} khusus untuk tambah waktu di meja admin.` },
         { status: 400 }
       );
     }
@@ -262,9 +262,9 @@ export async function POST(req: Request) {
     const scheduleLabel = resolvedStartTime ? ` [Jadwal Jam: ${resolvedStartTime} WIB]` : '';
     if (is_admin_manual) {
       await logActivity(req, {
-        action: 'Input Booking Kasir',
+        action: 'Input Booking Admin',
         target: pc_id,
-        details: `Pemain: ${finalPlayerName} dimasukkan manual oleh kasir${scheduleLabel}`
+        details: `Pemain: ${finalPlayerName} dimasukkan manual oleh admin${scheduleLabel}`
       });
     } else {
       await logActivity(null, {

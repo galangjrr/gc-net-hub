@@ -198,7 +198,7 @@ export default function AdminPembayaranPage() {
                 )}
               </div>
               <p className="text-xs sm:text-sm text-gc-muted mt-0.5">
-                Pantau pemasukan QRIS, e-wallet, transfer bank, dan tunai kasir
+                Pantau pemasukan QRIS, e-wallet, transfer bank, dan tunai ke admin
               </p>
             </div>
           </div>
@@ -264,7 +264,7 @@ export default function AdminPembayaranPage() {
 
               <div className="rounded-xl border border-gc-line bg-gc-panel p-5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gc-muted uppercase tracking-wider">Tunai Kasir</span>
+                  <span className="text-xs font-bold text-gc-muted uppercase tracking-wider">Tunai ke Admin</span>
                   <Banknote size={17} className="text-gc-prepay" />
                 </div>
                 <div className="mt-2 font-mono text-2xl font-extrabold text-gc-ink tabular-nums">

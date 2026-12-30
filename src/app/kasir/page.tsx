@@ -88,7 +88,7 @@ export default function KasirPage() {
     setLoading(true);
     try {
       const targetPcVal = targetType === "pc" ? (selectedPc || "PC-01") : "KASIR";
-      const buyerNameVal = buyerName.trim() || (targetType === "pc" ? `Pemain ${targetPcVal}` : "Tamu Kasir");
+      const buyerNameVal = buyerName.trim() || (targetType === "pc" ? `Pemain ${targetPcVal}` : "Tamu Admin");
 
       const res = await fetch("/api/kasir/checkout", {
         method: "POST",
@@ -103,7 +103,7 @@ export default function KasirPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        alert(data?.error || "Gagal memproses pembayaran kasir");
+        alert(data?.error || "Gagal memproses pembayaran");
         setLoading(false);
         return;
       }
@@ -192,7 +192,7 @@ export default function KasirPage() {
     return (
       <div className="min-h-screen bg-gc-bg p-8 flex items-center justify-center">
         <div className="font-mono tracking-wider uppercase text-gc-muted text-xs animate-pulse">
-          Memuat data kasir...
+          Memuat data POS...
         </div>
       </div>
     );
@@ -227,10 +227,10 @@ export default function KasirPage() {
                 </div>
                 <div>
                   <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-gc-ink tracking-tight">
-                    Meja Kasir dan Warung
+                    Meja Admin dan Warung
                   </h1>
                   <p className="text-xs text-gc-muted mt-0.5">
-                    Penjualan makanan, minuman, dan inventaris kasir warnet
+                    Penjualan makanan, minuman, dan inventaris warnet
                   </p>
                 </div>
               </div>
@@ -243,7 +243,7 @@ export default function KasirPage() {
                   <input
                     ref={searchInputRef}
                     type="text"
-                    placeholder="Cari barang kasir..."
+                    placeholder="Cari barang..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="w-full h-9 bg-gc-panel border border-gc-line hover:border-gc-line-focus pl-3 pr-7 text-xs text-gc-ink placeholder:text-gc-muted rounded-lg outline-none focus:border-gc-accent focus-visible:ring-2 focus-visible:ring-gc-accent/25 transition"
@@ -527,7 +527,7 @@ export default function KasirPage() {
               <div className="flex items-center justify-between pb-2.5 border-b border-gc-line shrink-0">
                 <h2 className="font-bold text-xs sm:text-sm text-gc-ink flex items-center gap-2 tracking-tight">
                   <GcIcon src="/gcnet/icons/nav/nav-pos.svg" size={16} className="text-gc-accent" />
-                  <span>Keranjang Kasir</span>
+                  <span>Keranjang</span>
                   {cart.length > 0 && (
                     <span className="px-1.5 py-0.5 rounded-md bg-gc-accent/10 text-gc-accent border border-gc-accent/25 font-mono text-[10px] font-bold tabular-nums">
                       {cart.reduce((sum, i) => sum + i.qty, 0)} pcs
@@ -695,7 +695,7 @@ export default function KasirPage() {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[10px] font-extrabold tracking-wider text-gc-accent bg-gc-accent/10 border border-gc-accent/25 px-2.5 py-0.5 rounded-full uppercase">
-                    KASIR F&B
+                    ADMIN F&B
                   </span>
                   <span className="text-xs font-mono tabular-nums font-bold text-gc-muted">
                     {cart.length} Item

@@ -764,7 +764,7 @@ export default function StokKasirPage() {
                 Stok Etalase POS
               </h1>
               <p className="text-xs text-gc-muted mt-0.5">
-                Kelola modal, harga jual, harga paket beli banyak, dan restok cepat kasir
+                Kelola modal, harga jual, harga paket beli banyak, dan restok cepat
               </p>
             </div>
           </div>
@@ -1111,7 +1111,7 @@ export default function StokKasirPage() {
                         <p className="text-xs text-gc-muted">
                           {hasActiveFilter
                             ? "Coba ubah kata kunci pencarian atau pilih kategori lain."
-                            : "Tambahkan item pertama agar langsung muncul di kasir POS."}
+                            : "Tambahkan item pertama agar langsung muncul di POS."}
                         </p>
                         {hasActiveFilter ? (
                           <button
@@ -1302,7 +1302,7 @@ export default function StokKasirPage() {
               <p className="text-xs text-gc-muted">
                 {hasActiveFilter
                   ? "Ubah kata kunci atau filter kategori."
-                  : "Tambahkan item pertama agar muncul di kasir POS."}
+                  : "Tambahkan item pertama agar muncul di POS."}
               </p>
               {hasActiveFilter ? (
                 <button
@@ -2192,7 +2192,7 @@ export default function StokKasirPage() {
                   </h3>
                   <p className="text-xs text-gc-muted leading-relaxed">
                     Hapus <span className="font-bold text-gc-ink">{deletingInv.name}</span> dari
-                    daftar stok kasir? Aksi ini tidak bisa dibatalkan.
+                    daftar stok? Aksi ini tidak bisa dibatalkan.
                   </p>
                 </div>
               </div>

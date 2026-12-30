@@ -531,7 +531,7 @@ export default function DataBookingPage() {
     } else if (action === 'reject') {
       const res = prompt("Alasan pembatalan booking:");
       if (res === null) return;
-      executeAction(id, 'reject', res || "Dibatalkan Kasir");
+      executeAction(id, 'reject', res || "Dibatalkan Admin");
     }
   };
 
@@ -917,10 +917,10 @@ export default function DataBookingPage() {
             )}
             <span className="text-[11px] text-gc-muted pl-0.5 font-medium font-mono tabular-nums">
               {b.payment_status !== 'paid'
-                ? 'Bayar di kasir'
+                ? 'Bayar ke admin'
                 : b.payment_method === 'online'
                   ? (b.paid_amount ? `Masuk Rp${Number(b.paid_amount).toLocaleString('id-ID')}` : 'Lunas Online')
-                  : 'Kasir'}
+                  : 'Admin'}
             </span>
           </div>
         </td>
@@ -1181,7 +1181,7 @@ export default function DataBookingPage() {
             {isPending ? (
               b.payment_status !== 'paid' ? (
                 <span className="px-2 py-0.5 rounded-full bg-gc-postpay-fill border border-gc-postpay/40 text-gc-postpay text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
-                  <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={10} /> Kasir
+                  <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={10} /> Admin
                 </span>
               ) : null
             ) : (
@@ -1625,7 +1625,7 @@ export default function DataBookingPage() {
               <motion.div
                 role="dialog"
                 aria-modal="true"
-                aria-label={editBookingId ? "Ubah Data Booking" : "Booking Kasir Langsung"}
+                aria-label={editBookingId ? "Ubah Data Booking" : "Booking Admin Langsung"}
                 initial={{ scale: 0.97, opacity: 0, y: 8 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
                 exit={{ scale: 0.97, opacity: 0, y: 8 }}
@@ -1636,7 +1636,7 @@ export default function DataBookingPage() {
                 {/* Modal Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gc-line">
                   <h2 className="text-base font-bold tracking-tight text-gc-ink">
-                    {editBookingId ? "Ubah Booking" : "Booking Kasir"}
+                    {editBookingId ? "Ubah Booking" : "Booking Admin"}
                   </h2>
                   <button
                     type="button"

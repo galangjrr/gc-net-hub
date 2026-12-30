@@ -133,7 +133,7 @@ export default function MemberManagementPage() {
       return;
     }
     if (topUpAmount > 500000) {
-      alert("Maksimal top up kasir sekali transaksi adalah Rp 500.000");
+      alert("Maksimal top up sekali transaksi adalah Rp 500.000");
       return;
     }
     const currentBal = Number(topUpMember.balance) || 0;
@@ -330,7 +330,7 @@ export default function MemberManagementPage() {
                 </h1>
               </div>
               <p className="text-xs sm:text-sm text-gc-muted">
-                Database pelanggan warnet, pemantauan saldo deposit kasir, dan penautan akun billing.
+                Database pelanggan warnet, pemantauan saldo deposit, dan penautan akun billing.
               </p>
             </div>
 
@@ -1044,7 +1044,7 @@ export default function MemberManagementPage() {
                           className="w-full px-3.5 py-2 rounded-lg bg-gc-soft/60 border border-gc-line text-gc-ink placeholder:text-gc-muted text-xs font-mono focus:outline-none focus:border-gc-accent"
                         />
                         <span className="text-xs text-gc-muted font-medium block">
-                          Kasir dapat memberitahukan kata sandi sementara ini langsung ke member.
+                          Admin dapat memberitahukan kata sandi sementara ini langsung ke member.
                         </span>
                       </div>
 

@@ -411,7 +411,7 @@ export default function AdminFloatingChat() {
                         >
                           <div className="flex items-center gap-1.5 mb-1 px-1">
                             <span className="text-[10px] font-bold text-gc-muted uppercase tracking-wider">
-                              {isOp ? "Kasir" : msg.sender_name}
+                              {isOp ? "Admin" : msg.sender_name}
                             </span>
                             <span className="text-[10px] font-mono tabular-nums text-gc-muted">
                               {formatTime(msg.created_at)}

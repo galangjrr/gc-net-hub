@@ -422,11 +422,11 @@ export default function BayarClient() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-gc-ink">Tunai Kasir</span>
+                      <span className="text-sm font-bold text-gc-ink">Tunai ke Admin</span>
                       <span className="font-mono tabular-nums text-xs font-bold text-gc-prepay">Tanpa biaya</span>
                     </div>
                     <p className="text-xs text-gc-muted mt-0.5">
-                      Tunjukkan kode booking ke operator kasir di meja depan
+                      Tunjukkan kode booking ke admin di meja depan
                     </p>
                   </div>
                 </div>

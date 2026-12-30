@@ -472,7 +472,7 @@ export default function PricingDecisionHelper({
         tone: "danger" as const,
         suggestedRate: recRate > proposedHourlyRate ? recRate : null,
         title: `Kemurahan dan makan modal PC — naikkan harga ke ${formatRp(recRate)}/jam`,
-        detail: `Di kasir kelihatan untung, tapi belum nutup biaya ganti ${fleetRoi.pcCount} PC yang sekarang rata-rata ${formatCompactRp(avgAssetPerPc)}/unit. Minimal ${formatRp(sim.survivalRateNormal)}/jam buat bertahan, dan ${formatRp(recRate)}/jam buat kejar upgrade plus profit.`,
+        detail: `Di meja admin kelihatan untung, tapi belum nutup biaya ganti ${fleetRoi.pcCount} PC yang sekarang rata-rata ${formatCompactRp(avgAssetPerPc)}/unit. Minimal ${formatRp(sim.survivalRateNormal)}/jam buat bertahan, dan ${formatRp(recRate)}/jam buat kejar upgrade plus profit.`,
       };
     }
 

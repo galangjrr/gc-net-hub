@@ -175,6 +175,38 @@ export async function chargeCore(params: {
   };
 }
 
+/**
+ * Closes an unpaid Snap page and its QR, so the old QR cannot be paid any more.
+ * false = Midtrans refused or did not answer, so the QR may still be payable.
+ */
+export async function cancelPayment(orderId: string, snapToken: string | null): Promise<boolean> {
+  const mode = isSandbox() ? "sandbox." : "";
+  const post = (url: string) =>
+    fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: authHeader() }, signal: AbortSignal.timeout(10_000) });
+  try {
+    const proof = await fetchMidtransOrderProof(orderId);
+    if (proof.paid) return false;
+    if (proof.transaction_status === "pending") {
+      const res = await post(`https://api.${mode}midtrans.com/v2/${encodeURIComponent(orderId)}/expire`);
+      const data = await res.json().catch(() => ({}));
+      // 407 = expired, which is what this call asks for.
+      if (!["200", "407"].includes(String(data.status_code))) return false;
+    }
+    if (!snapToken) return true;
+    const res = await post(`https://app.${mode}midtrans.com/snap/v1/transactions/${encodeURIComponent(snapToken)}/cancel`);
+    if (res.ok) return true;
+    const data = await res.json().catch(() => ({}));
+    const why = Array.isArray(data.error_messages) ? data.error_messages.join(" ") : "";
+    // An already closed page is fine. After the QR above expired, its page is spent as well.
+    if (/already canceled|not found|expired/i.test(why) || proof.transaction_status !== "not_found") return true;
+    console.error("[Midtrans] Snap cancel refused:", orderId, res.status, why);
+    return false;
+  } catch (err) {
+    console.error("[Midtrans] cancel failed:", orderId, err);
+    return false;
+  }
+}
+
 export type MidtransProof = {
   found: boolean;
   order_id: string;

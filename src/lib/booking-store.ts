@@ -11,7 +11,7 @@ const DAY_MS = 86_400_000;
 const CLOSED_FEED_MS = 7 * DAY_MS;
 
 const FEED_COLS =
-  "id, pc_id, player_name, status, payment_status, payment_method, created_at, updated_at, paid_at, paid_amount, scheduled_at, started_at, skipped_at, extra_amount, proof_at, proof_rejected_at, pakets(name, price, duration_minutes, fixed_start_time, fixed_end_time)";
+  "id, pc_id, player_name, status, payment_status, payment_method, created_at, updated_at, paid_at, paid_amount, scheduled_at, started_at, skipped_at, extra_amount, proof_at, proof_rejected_at, member_id, pakets(name, price, duration_minutes, fixed_start_time, fixed_end_time)";
 
 /** Everything a v2 Hub needs: waiting bookings, ones already started from the phone, and closed ones with money. */
 export async function hubBookingFeed(now = Date.now()) {

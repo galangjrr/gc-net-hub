@@ -16,7 +16,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (!isAdminRequest(req)) {
-    return NextResponse.json({ error: 'Sesi kasir tidak valid' }, { status: 401 });
+    return NextResponse.json({ error: 'Sesi admin tidak valid' }, { status: 401 });
   }
 
   const ip = getClientIp(req);

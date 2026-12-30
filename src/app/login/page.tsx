@@ -102,7 +102,7 @@ export default function LoginPage() {
                 Login Staf
               </h1>
               <p className="text-xs text-gc-muted">
-                Akses kasir dan antrean PC
+                Akses admin dan antrean PC
               </p>
             </div>
           </div>

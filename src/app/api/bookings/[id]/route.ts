@@ -231,7 +231,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       await logActivity(req, {
         action: 'Batalkan Booking',
         target: pc?.name || booking.pc_id,
-        details: `Pemain: ${booking.player_name} | Alasan: ${reason || 'Dibatalkan Kasir'}`
+        details: `Pemain: ${booking.player_name} | Alasan: ${reason || 'Dibatalkan Admin'}`
       });
 
     } else if (action === 'complete') {

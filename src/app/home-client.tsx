@@ -2,6 +2,7 @@
 
 import { faceSrc, TierBadge, TierFace } from "@/components/tier";
 import { jam, tierOf } from "@/lib/tier";
+import { chosenTitle } from "@/lib/progress";
 import { motion, AnimatePresence, Variants } from "motion/react";
 import { Monitor, ArrowRight, CheckCircle2, Sparkles, Clock, Crown, UtensilsCrossed, Ban, Banknote, AlertTriangle, Check, X, Hourglass, Flame, MapPin, ScrollText } from "lucide-react";
 import Link from "next/link";
@@ -44,7 +45,8 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
 
   const [memberSession, setMemberSession] = useState<any>(null);
   const [memberProfile, setMemberProfile] = useState<any>(null);
-  const memberTier = tierOf(memberProfile?.play_secs ?? 0);
+  const memberTier = tierOf(memberProfile?.play_secs ?? 0, memberProfile?.progress?.level);
+  const memberTitle = chosenTitle(memberProfile ?? {});
 
   const isScheduledBooking = useCallback((b: any) => {
     if (b.booking_type === 'scheduled' || b.booking_type === 'slot') return true;
@@ -340,11 +342,12 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                       <span className="tier-name !text-base">
                         {memberProfile?.full_name || memberProfile?.username || memberSession.user_metadata?.username || memberSession.email?.split("@")[0]}
                       </span>
-                      {memberProfile && <TierBadge secs={memberProfile.play_secs ?? 0} />}
+                      {memberProfile && <TierBadge secs={memberProfile.play_secs ?? 0} level={memberProfile.progress?.level} />}
                     </div>
+                    {memberTitle && <span className="tier-title">{memberTitle.name}</span>}
                     {memberProfile && (
                       <span className="text-xs text-gc-muted block">
-                        {jam(memberTier.to - memberTier.hours)} lagi menuju {memberTier.next}. Saldo <strong className="text-gc-ink tabular-nums">Rp. {(memberProfile.balance || 0).toLocaleString("id-ID")}</strong>
+                        {memberTier.left ? `${jam(memberTier.left)} lagi menuju ${memberTier.next}` : `Selesaikan misi untuk naik ke ${memberTier.next}`}. Saldo <strong className="text-gc-ink tabular-nums">Rp. {(memberProfile.balance || 0).toLocaleString("id-ID")}</strong>
                       </span>
                     )}
                   </div>
@@ -909,7 +912,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                   {[
                     { icon: Clock, title: "Ketepatan Waktu", body: "Batas toleransi kedatangan adalah 5 menit. Jika lewat, durasi billing otomatis berjalan atau unit PC dialihkan ke antrean berikutnya." },
                     { icon: Crown, title: "Prioritas Antrean", body: "Booking online digunakan untuk mengantre PC. Pelanggan yang datang langsung tetap dilayani jika unit kosong. Booking jam atau PC tertentu tidak dijamin: kalau PC masih dipakai saat jamnya tiba, kamu menunggu sampai pemain itu selesai." },
-                    { icon: UtensilsCrossed, title: "Makanan & Minuman", body: "Dilarang membawa makanan atau minuman dari luar yang berisiko mengotori meja dan perangkat PC. Snack dan minuman dingin tersedia di meja kasir." },
+                    { icon: UtensilsCrossed, title: "Makanan & Minuman", body: "Dilarang membawa makanan atau minuman dari luar yang berisiko mengotori meja dan perangkat PC. Snack dan minuman dingin tersedia di meja admin." },
                     { icon: Ban, title: "Area Bebas Asap", body: "Seluruh ruangan PC ber-AC bebas asap rokok dan vape. Silakan gunakan area luar yang sudah disediakan." },
                     { icon: Banknote, title: "Kebijakan Refund", body: "Paket booking atau durasi billing yang sudah berjalan tidak dapat dibatalkan atau di-refund. Pastikan pilihan PC dan paket billing sudah sesuai sebelum bayar. Kalau PC yang dibooking belum bisa dipakai dan kamu tidak mau menunggu, uang kembali penuh." },
                     { icon: AlertTriangle, title: "Fair Play & Keamanan", body: "Dilarang menggunakan cheat, software berbahaya, atau membuka situs terlarang. Pelanggaran akan menyebabkan sesi dihentikan seketika." },

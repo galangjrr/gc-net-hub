@@ -233,7 +233,7 @@ export default function AccountsManagementPage() {
             </div>
 
             <p className="text-xs text-gc-muted leading-relaxed">
-              Halaman ini mengelola hak akses seluruh staf kasir dan admin warnet. Masukkan Master Passkey Pemilik untuk membuka brankas.
+              Halaman ini mengelola hak akses seluruh staf dan admin warnet. Masukkan Master Passkey Pemilik untuk membuka brankas.
             </p>
 
             {passkeyError && (
@@ -316,7 +316,7 @@ export default function AccountsManagementPage() {
                   Manajemen Akun Staf
                 </h1>
                 <p className="text-xs xl:text-sm text-gc-muted font-medium mt-0.5">
-                  Kelola hak akses kasir, operator, dan admin warnet
+                  Kelola hak akses operator dan admin warnet
                 </p>
               </div>
             </div>
@@ -458,7 +458,7 @@ export default function AccountsManagementPage() {
                         type="text"
                         value={formUsername}
                         onChange={e => setFormUsername(e.target.value)}
-                        placeholder="contoh: kasir_pagi"
+                        placeholder="contoh: admin_pagi"
                         className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted font-mono focus:border-gc-accent outline-none"
                       />
                     </div>
@@ -480,7 +480,7 @@ export default function AccountsManagementPage() {
                         type="text"
                         value={formFullName}
                         onChange={e => setFormFullName(e.target.value)}
-                        placeholder="contoh: Budi Kasir Siang"
+                        placeholder="contoh: Budi Admin Siang"
                         className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink placeholder:text-gc-muted focus:border-gc-accent outline-none"
                       />
                     </div>
@@ -492,7 +492,7 @@ export default function AccountsManagementPage() {
                         onChange={e => setFormRole(e.target.value as any)}
                         className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink focus:border-gc-accent outline-none"
                       >
-                        <option value="operator">Operator Kasir: Shift Harian</option>
+                        <option value="operator">Operator: Shift Harian</option>
                         <option value="admin">Admin: Akses Penuh Manajemen dan Rekap</option>
                         <option value="owner">Owner: Hak Akses Pemilik</option>
                         <option value="super_admin">Super Admin: Hak Akses Sistem Mutlak</option>
@@ -579,7 +579,7 @@ export default function AccountsManagementPage() {
                         disabled={selectedAcc.username.toLowerCase() === "gcnet" || selectedAcc.role === "super_admin"}
                         className="w-full bg-gc-soft/60 border border-gc-line hover:border-gc-line-focus p-3 rounded-lg text-xs xl:text-sm text-gc-ink focus:border-gc-accent outline-none disabled:opacity-50"
                       >
-                        <option value="operator">Operator Kasir</option>
+                        <option value="operator">Operator</option>
                         <option value="admin">Admin</option>
                         <option value="owner">Owner</option>
                         <option value="super_admin">Super Admin</option>

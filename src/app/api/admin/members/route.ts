@@ -7,8 +7,8 @@ export const dynamic = 'force-dynamic';
 
 // Batasan Finansial Ketat & Anti-Vulnerability
 const MAX_MEMBER_BALANCE = 1000000; // Plafon saldo maksimal Rp 1.000.000
-const MAX_SINGLE_TOPUP = 500000;    // Maksimal sekali transaksi kasir Rp 500.000
-const MIN_SINGLE_TOPUP = 5000;      // Minimal sekali transaksi kasir Rp 5.000
+const MAX_SINGLE_TOPUP = 500000;    // Maksimal sekali transaksi admin Rp 500.000
+const MIN_SINGLE_TOPUP = 5000;      // Minimal sekali transaksi admin Rp 5.000
 
 // In-Memory Concurrency Mutex untuk mencegah Race Condition dan Double-Click
 const topUpLocks = new Set<string>();
@@ -121,7 +121,7 @@ export async function PUT(req: Request) {
         // Batas maksimal top up sekali transaksi kasir Rp 500.000
         if (amount > MAX_SINGLE_TOPUP) {
           return NextResponse.json({ 
-            error: `Maksimal top up kasir sekali transaksi adalah Rp ${MAX_SINGLE_TOPUP.toLocaleString('id-ID')}` 
+            error: `Maksimal top up sekali transaksi adalah Rp ${MAX_SINGLE_TOPUP.toLocaleString('id-ID')}` 
           }, { status: 400 });
         }
 
@@ -156,7 +156,7 @@ export async function PUT(req: Request) {
           p_amount: amount,
           p_max: MAX_MEMBER_BALANCE,
           p_idem: `web:topup:${crypto.randomUUID()}`,
-          p_note: `Top-up Web Kasir (+Rp ${amount.toLocaleString('id-ID')})`,
+          p_note: `Top-up Web Admin (+Rp ${amount.toLocaleString('id-ID')})`,
         });
 
         if (updateErr) {
@@ -178,7 +178,7 @@ export async function PUT(req: Request) {
           start_time: nowIso,
           end_time: nowIso,
           status: 'Selesai',
-          reason: `Penerimaan kas kasir untuk ${freshMember.full_name || freshMember.username}`
+          reason: `Penerimaan kas admin untuk ${freshMember.full_name || freshMember.username}`
         });
 
         // 7. Catat ke log audit trail operator kasir
@@ -234,7 +234,7 @@ export async function PUT(req: Request) {
       await logActivity(req, {
         action: 'Reset Password Member',
         target: currentMember.username,
-        details: `Password diatur ulang oleh kasir untuk akun @${currentMember.username}`
+        details: `Password diatur ulang oleh admin untuk akun @${currentMember.username}`
       });
 
       return NextResponse.json({ success: true });

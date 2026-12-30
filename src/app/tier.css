@@ -21,6 +21,7 @@
 .tier-face img{position:relative;width:calc(100% - 6px);height:calc(100% - 6px);border-radius:50%;object-fit:cover;background:light-dark(#fff,#24283b)}
 .mid .tier-face{--s:112px}
 .tier-name{display:block;width:fit-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:21px;font-weight:800;line-height:1.25;color:var(--c)}
+.tier-title{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:3px;font-size:13px;font-weight:600;color:light-dark(#4e5775,#b9c6e6)}
 .tier-0 .tier-name{color:inherit}
 .mid .tier-name{font-size:28px}
 :is(.tier-6,.tier-7) .tier-name,:is(.tier-2,.tier-3,.tier-4,.tier-5) .tier-fx .tier-name{color:transparent;-webkit-background-clip:text;background-clip:text;background-size:200% 100%;background-image:linear-gradient(100deg,var(--c),var(--d),var(--c))}

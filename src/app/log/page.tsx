@@ -119,7 +119,7 @@ export default function ActivityLogPage() {
     if (act.includes("batal") || act.includes("hapus") || act.includes("reject")) {
       return "bg-gc-red-soft border-gc-red/30 text-gc-red";
     }
-    if (act.includes("checkout") || act.includes("kasir") || act.includes("f&b")) {
+    if (act.includes("checkout") || act.includes("kasir") || act.includes("input booking") || act.includes("f&b")) {
       return "bg-gc-postpay-fill border-gc-postpay/30 text-gc-postpay";
     }
     if (act.includes("ubah") || act.includes("paket") || act.includes("edit")) {
@@ -412,7 +412,7 @@ export default function ActivityLogPage() {
                           {/* Aksi */}
                           <td className="py-4 px-4">
                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${getActionBadgeStyle(log.action)}`}>
-                              {log.action}
+                              {log.action.replace("Kasir", "Admin")}
                             </span>
                           </td>
 
@@ -461,7 +461,7 @@ export default function ActivityLogPage() {
 
                       <div className="flex items-center gap-2.5 flex-wrap">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold border ${getActionBadgeStyle(log.action)}`}>
-                          {log.action}
+                          {log.action.replace("Kasir", "Admin")}
                         </span>
                         <div className="flex items-center gap-1.5 text-xs font-bold text-gc-ink">
                           {getTargetIcon(log.target)}
