@@ -241,7 +241,7 @@ export default function BayarClient() {
               {/* Recent codes from this browser */}
               {recentEntries.length > 0 && (
                 <div className="mt-4 pt-4 border-t border-gc-line">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-gc-muted mb-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-gc-muted mb-2">
                     Terakhir dibuka di perangkat ini
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -254,7 +254,7 @@ export default function BayarClient() {
                       >
                         <span className="font-mono tabular-nums text-xs font-extrabold text-gc-ink">{entry.code}</span>
                         {entry.pcName && (
-                          <span className="text-[11px] font-semibold text-gc-muted">{entry.pcName}</span>
+                          <span className="text-xs font-semibold text-gc-muted">{entry.pcName}</span>
                         )}
                       </button>
                     ))}
@@ -302,11 +302,11 @@ export default function BayarClient() {
                       </p>
                     </div>
                     {preview.payment_status === "paid" ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-gc-prepay/35 bg-gc-prepay-fill text-[11px] font-bold uppercase tracking-wider text-gc-prepay">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-gc-prepay/35 bg-gc-prepay-fill text-xs font-bold uppercase tracking-wider text-gc-prepay">
                         <CheckCircle2 size={12} /> Lunas
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-gc-postpay/35 bg-gc-postpay-fill text-[11px] font-bold uppercase tracking-wider text-gc-postpay">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-gc-postpay/35 bg-gc-postpay-fill text-xs font-bold uppercase tracking-wider text-gc-postpay">
                         <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={12} /> Belum Bayar
                       </span>
                     )}
@@ -355,7 +355,7 @@ export default function BayarClient() {
                   <h2 id="member-unpaid-heading" className="text-base font-bold text-gc-ink">
                     Tagihan Aktif Akun Kamu
                   </h2>
-                  <span className="px-2 py-0.5 rounded-md bg-gc-postpay-fill border border-gc-postpay/35 font-mono tabular-nums text-[11px] font-bold text-gc-postpay">
+                  <span className="px-2 py-0.5 rounded-md bg-gc-postpay-fill border border-gc-postpay/35 font-mono tabular-nums text-xs font-bold text-gc-postpay">
                     {memberUnpaid.length} Menunggu
                   </span>
                 </div>
@@ -408,7 +408,7 @@ export default function BayarClient() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-gc-ink">QRIS</span>
-                      <span className="font-mono tabular-nums text-[11px] font-bold text-gc-prepay">Tanpa biaya</span>
+                      <span className="font-mono tabular-nums text-xs font-bold text-gc-prepay">Tanpa biaya</span>
                     </div>
                     <p className="text-xs text-gc-muted mt-0.5">
                       DANA, OVO, GoPay, LinkAja, atau m-banking
@@ -423,7 +423,7 @@ export default function BayarClient() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-gc-ink">Tunai Kasir</span>
-                      <span className="font-mono tabular-nums text-[11px] font-bold text-gc-prepay">Tanpa biaya</span>
+                      <span className="font-mono tabular-nums text-xs font-bold text-gc-prepay">Tanpa biaya</span>
                     </div>
                     <p className="text-xs text-gc-muted mt-0.5">
                       Tunjukkan kode booking ke operator kasir di meja depan

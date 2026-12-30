@@ -294,14 +294,14 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 <div className="flex items-center justify-between gap-3 mb-2">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex rounded-full h-2 w-2 bg-gc-prepay" aria-hidden="true" />
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-gc-accent">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-gc-accent">
                       Antrean Aktif Kamu
                     </span>
-                    <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-gc-soft text-gc-ink border border-gc-line">
+                    <span className="text-xs font-mono font-bold px-1.5 py-0.5 rounded bg-gc-soft text-gc-ink border border-gc-line">
                       {myActiveBooking.id}
                     </span>
                   </div>
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
                     myActiveBooking.status === "active"
                       ? "bg-gc-prepay-fill text-gc-prepay border border-gc-prepay/30"
                       : "bg-gc-postpay-fill text-gc-postpay border border-gc-postpay/30"
@@ -343,11 +343,11 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                       <span className="text-xs font-extrabold text-gc-ink tracking-tight">
                         Halo, @{memberProfile?.username || memberSession.user_metadata?.username || memberSession.email?.split("@")[0]}
                       </span>
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-gc-accent bg-gc-soft px-1.5 py-0.5 rounded">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-gc-accent bg-gc-soft px-1.5 py-0.5 rounded">
                         Member
                       </span>
                     </div>
-                    <span className="text-[11px] text-gc-muted block">
+                    <span className="text-xs text-gc-muted block">
                       Saldo Deposit: <strong className="font-mono text-gc-ink">Rp {(memberProfile?.balance || 0).toLocaleString("id-ID")}</strong>
                     </span>
                   </div>
@@ -455,20 +455,20 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 </div>
                 <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gc-prepay-fill border border-gc-prepay/30">
                   <span className="w-1.5 h-1.5 rounded-full bg-gc-prepay" />
-                  <span className="text-[11px] font-bold text-gc-prepay uppercase tracking-wide">Live</span>
+                  <span className="text-xs font-bold text-gc-prepay uppercase tracking-wide">Live</span>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 divide-x divide-gc-line pb-4 mb-4 border-b border-gc-line">
                 <div className="pr-3">
-                  <span className="block text-[11px] font-bold text-gc-muted">PC Tersedia</span>
+                  <span className="block text-xs font-bold text-gc-muted">PC Tersedia</span>
                   <span className="mt-1 block font-mono text-2xl font-extrabold text-gc-ink tabular-nums">
                     {freeCount}
                     <span className="text-xs font-sans font-semibold text-gc-muted ml-1">Unit</span>
                   </span>
                 </div>
                 <div className="pl-4">
-                  <span className="block text-[11px] font-bold text-gc-muted">Sedang Dipakai</span>
+                  <span className="block text-xs font-bold text-gc-muted">Sedang Dipakai</span>
                   <span className="mt-1 block font-mono text-2xl font-extrabold text-gc-ink tabular-nums">
                     {bookedPcsCount}
                     <span className="text-xs font-sans font-semibold text-gc-muted ml-1">Unit</span>
@@ -479,7 +479,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               {/* Quick Live PC Seat Grid */}
               {db?.pcs && db.pcs.length > 0 && (
                 <div>
-                  <div className="flex items-center justify-between text-[11px] text-gc-muted mb-2.5">
+                  <div className="flex items-center justify-between text-xs text-gc-muted mb-2.5">
                     <span className="font-bold uppercase tracking-wider">Pilih Unit PC</span>
                     <span className="text-gc-accent font-bold">PC terpakai juga bisa dibooking</span>
                   </div>
@@ -492,14 +492,14 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                         <Link
                           key={pc.id}
                           href={isMaint ? "/booking" : `/booking?pc=${encodeURIComponent(pc.id)}`}
-                          className={`px-2 py-2 rounded-lg border text-center transition ${
+                          className={`px-0.5 sm:px-2 py-2 rounded-lg border text-center transition ${
                             isMaint
                               ? "border-gc-red/30 bg-gc-red-soft/60 text-gc-red"
                               : "border-gc-line bg-gc-bg/65 text-gc-ink hover:border-gc-accent hover:bg-gc-soft"
                           }`}
                         >
-                          <span className="block font-mono text-[11px] font-extrabold truncate">{pc.name}</span>
-                          <span className="mt-0.5 inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-gc-muted">
+                          <span className="block font-mono text-xs font-extrabold tracking-tighter sm:tracking-normal sm:truncate">{pc.name}</span>
+                          <span className="mt-0.5 inline-flex items-center justify-center gap-1 text-xs font-semibold text-gc-muted">
                             <span
                               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                 isMaint ? "bg-gc-red" : isFree ? "bg-gc-prepay" : "bg-gc-postpay"
@@ -507,7 +507,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                               aria-hidden="true"
                             />
                             <span className={isMaint ? "text-gc-red" : isFree ? "text-gc-ink/80" : "text-gc-postpay font-mono tabular-nums"}>
-                              {isMaint ? "Off" : isFree ? "Kosong" : `${formatCompactWait(waitMin)} lagi`}
+                              {isMaint ? "Off" : isFree ? "Kosong" : <>{formatCompactWait(waitMin)}<span className="sr-only sm:not-sr-only"> lagi</span></>}
                             </span>
                           </span>
                         </Link>
@@ -529,7 +529,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               Daftar Harga Paket Billing
             </h2>
             <p className="text-xs sm:text-sm text-gc-muted max-w-lg mx-auto">
-              Pilih durasi atau paket yang pas, klik untuk langsung booking.
+              Pilih durasi atau paket yang pas, langsung lanjut booking.
             </p>
           </div>
           <div className="flex flex-col gap-8">
@@ -553,7 +553,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="inline-flex rounded-full h-2 w-2 bg-gc-prepay" aria-hidden="true" />
-                <span className="text-[11px] font-extrabold text-gc-prepay uppercase tracking-wider">Live Monitoring</span>
+                <span className="text-xs font-extrabold text-gc-prepay uppercase tracking-wider">Live Monitoring</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-gc-ink tracking-tight">Status Antrean Booking</h2>
               <p className="text-gc-muted text-xs sm:text-sm mt-1 max-w-xl">
@@ -567,7 +567,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 <button
                   type="button"
                   onClick={() => setAntreanCategoryTab('all')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap ${
+                  className={`px-3 min-h-10 sm:min-h-0 sm:py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap ${
                     antreanCategoryTab === 'all'
                       ? "bg-gc-accent text-gc-on-accent shadow-2xs"
                       : "text-gc-muted hover:text-gc-ink hover:bg-gc-panel/60"
@@ -578,7 +578,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 <button
                   type="button"
                   onClick={() => setAntreanCategoryTab('now')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap ${
+                  className={`px-3 min-h-10 sm:min-h-0 sm:py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap ${
                     antreanCategoryTab === 'now'
                       ? "bg-gc-accent text-gc-on-accent shadow-2xs"
                       : "text-gc-muted hover:text-gc-ink hover:bg-gc-panel/60"
@@ -589,7 +589,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 <button
                   type="button"
                   onClick={() => setAntreanCategoryTab('scheduled')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap ${
+                  className={`px-3 min-h-10 sm:min-h-0 sm:py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap ${
                     antreanCategoryTab === 'scheduled'
                       ? "bg-gc-accent text-gc-on-accent shadow-2xs"
                       : "text-gc-muted hover:text-gc-ink hover:bg-gc-panel/60"
@@ -612,7 +612,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
 
           {/* Cards Grid */}
           {filteredBookings.length === 0 ? (
-            <div className="py-10 px-6 rounded-2xl bg-gc-panel border border-gc-line flex flex-col items-center justify-center text-center gap-2">
+            <div className="py-6 sm:py-10 px-6 rounded-2xl bg-gc-panel border border-gc-line flex flex-col items-center justify-center text-center gap-2">
               <img
                 src="/gcnet/images/empty/empty-select-pc.png"
                 alt=""
@@ -622,7 +622,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               />
               <p className="text-sm font-bold text-gc-ink">Belum ada antrean di daftar ini</p>
               <p className="text-xs text-gc-muted max-w-sm">
-                PC lagi santai. Kalau mau langsung amankan tempat, klik Booking Sekarang di atas.
+                PC lagi santai. Kalau mau langsung amankan tempat, pilih Booking Sekarang di atas.
               </p>
             </div>
           ) : (
@@ -697,7 +697,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                         </span>
                       </div>
 
-                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-md shrink-0 ${
                         b.payment_status === 'paid'
                           ? 'bg-gc-prepay-fill text-gc-prepay border border-gc-prepay/30'
                           : 'bg-gc-postpay-fill text-gc-postpay border border-gc-postpay/30'
@@ -714,7 +714,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                             <Clock size={13} className="text-gc-muted shrink-0" />
                             <span className="truncate font-semibold">{schedLabel ? `Mulai ${schedLabel}` : 'Sesi Jam Tertentu'}</span>
                           </div>
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-gc-panel text-gc-ink border border-gc-line shrink-0 ml-2">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded bg-gc-panel text-gc-ink border border-gc-line shrink-0 ml-2">
                             {isPending ? 'Menunggu OP' : 'Terjadwal'}
                           </span>
                         </>
@@ -734,7 +734,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                             <Flame size={13} className="shrink-0" />
                             <span className="truncate font-bold">Giliran Main Sekarang</span>
                           </div>
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-gc-red-soft text-gc-red border border-gc-red/30 shrink-0 ml-2">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded bg-gc-red-soft text-gc-red border border-gc-red/30 shrink-0 ml-2">
                             Waktu Habis
                           </span>
                         </>
@@ -764,7 +764,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                             <Hourglass size={13} className="text-gc-muted shrink-0" />
                             <span className="truncate font-semibold">Menunggu giliran {pcLabel}</span>
                           </div>
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-gc-panel text-gc-muted border border-gc-line shrink-0 ml-2">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded bg-gc-panel text-gc-muted border border-gc-line shrink-0 ml-2">
                             Antre
                           </span>
                         </>
@@ -774,7 +774,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                             <CheckCircle2 size={13} className="shrink-0" />
                             <span className="truncate font-bold">{pcLabel} sudah kosong, siap masuk</span>
                           </div>
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-gc-prepay-fill text-gc-prepay border border-gc-prepay/25 shrink-0 ml-2">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded bg-gc-prepay-fill text-gc-prepay border border-gc-prepay/25 shrink-0 ml-2">
                             Bisa Masuk
                           </span>
                         </>
@@ -841,7 +841,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
             <div className="mt-3.5">
               <Link
                 href="/specs"
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-soft hover:border-gc-line-focus text-xs font-bold text-gc-ink transition"
+                className="inline-flex items-center gap-1.5 h-11 sm:h-9 px-4 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-soft hover:border-gc-line-focus text-sm sm:text-xs font-bold text-gc-ink transition"
               >
                 Lihat Semua Spek <ArrowRight size={13} />
               </Link>

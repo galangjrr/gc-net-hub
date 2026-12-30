@@ -235,6 +235,14 @@ input:disabled {
 }
 
 /* High-Affordance Visible Scrollbar for Cards */
+/* Deretan yang digeser dengan jari di HP. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .custom-card-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: var(--gc-line-focus) transparent;

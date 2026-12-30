@@ -55,7 +55,7 @@ export function DanaBox({ id, price, checking, rejected, onSent }: {
     <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 shadow-xs space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-extrabold text-gc-ink">Bayar ke QR DANA</h2>
-        <span className="text-[11px] font-bold text-gc-postpay bg-gc-postpay-fill border border-gc-postpay/30 px-2 py-0.5 rounded-md">Dicek admin</span>
+        <span className="text-xs font-bold text-gc-postpay bg-gc-postpay-fill border border-gc-postpay/30 px-2 py-0.5 rounded-md">Dicek admin</span>
       </div>
       {rejected && (
         <p role="alert" className="text-sm rounded-lg px-3 py-2 border bg-gc-red-soft border-gc-red/30 text-gc-red">

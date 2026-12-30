@@ -389,7 +389,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
     if (!selected) return setFormError("Pilih paket dulu.");
 
     if (!chosen) {
-      setPcError("Pilih unit PC dulu atau klik tombol Pilihkan PC tercepat.");
+      setPcError("Pilih unit PC dulu atau tekan tombol Pilihkan PC tercepat.");
       setFormError("Pilih unit PC dulu sebelum lanjut bayar.");
       pcSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
@@ -552,21 +552,21 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
           </span>
         </div>
         {fixedInfo?.status === "active_now" ? (
-          <span className="absolute top-0 right-0 text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-bl-lg bg-gc-prepay text-white">
+          <span className="absolute top-0 right-0 text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-bl-lg bg-gc-prepay text-white">
             Aktif
           </span>
         ) : fixedInfo?.status === "tomorrow" ? (
-          <span className="absolute top-0 right-0 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-bl-lg bg-gc-soft text-gc-muted">
+          <span className="absolute top-0 right-0 text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-bl-lg bg-gc-soft text-gc-muted">
             Besok
           </span>
         ) : isBestSeller ? (
-          <span className="absolute top-0 right-0 text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-bl-lg bg-gc-accent/15 text-gc-accent">
+          <span className="absolute top-0 right-0 text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-bl-lg bg-gc-accent/15 text-gc-accent">
             Terlaris
           </span>
         ) : null}
 
         {(groupKey === "malam" || p.name !== durationLabel(p)) && (
-          <span className="block text-[11px] text-gc-muted mt-0.5 leading-snug pr-3">
+          <span className="block text-xs text-gc-muted mt-0.5 leading-snug pr-3">
             {groupKey === "malam" ? durationLabel(p) : p.name}
           </span>
         )}
@@ -586,7 +586,8 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
 
   const renderPcButton = ({ pc, wait, queueCount }: { pc: DatabaseSchema["pcs"][number]; wait: number | null; queueCount: number }) => {
     const active = chosen?.pc.id === pc.id;
-    const recommended = !startTime && !stale && hasFasterPcs && wait === bestWait;
+    // PC kosong sudah punya label sendiri; penanda ini berguna saat semuanya terpakai.
+    const recommended = !startTime && !stale && hasFasterPcs && wait !== 0 && wait === bestWait;
     return (
       <button
         key={pc.id}
@@ -606,29 +607,29 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
         }`}
       >
         {active && (
-          <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-gc-accent text-gc-on-accent flex items-center justify-center">
+          <span className="absolute bottom-2.5 right-2.5 w-5 h-5 rounded-full bg-gc-accent text-gc-on-accent flex items-center justify-center">
             <Check size={12} strokeWidth={3} />
           </span>
         )}
-        <span className="flex items-center gap-1.5 text-sm font-bold text-gc-ink pr-6">
+        <span className="flex items-center gap-1.5 text-sm font-bold text-gc-ink">
           <GcIcon
             src="/gcnet/icons/nav/nav-komputer.svg"
             size={14}
             className={wait === 0 ? "text-gc-prepay shrink-0" : wait === null ? "text-gc-red shrink-0" : "text-gc-muted shrink-0"}
           />
-          <span className="truncate">{pc.name}</span>
+          <span className="min-w-0 break-words">{pc.name}</span>
         </span>
-        <span className={`block text-[11px] mt-1 font-semibold ${wait === null ? "text-gc-red" : stale ? "text-gc-muted" : wait === 0 ? "text-gc-prepay" : "text-gc-postpay"}`}>
+        <span className={`block text-xs mt-1 font-semibold ${wait === null ? "text-gc-red" : stale ? "text-gc-muted" : wait === 0 ? "text-gc-prepay" : "text-gc-postpay"}`}>
           {wait === null ? "Maintenance" : stale ? "Status tidak live" : waitLabel(wait)}
         </span>
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
           {recommended && (
-            <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-gc-accent text-gc-on-accent">
+            <span className="inline-block text-xs font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-gc-accent text-gc-on-accent">
               Tercepat
             </span>
           )}
           {queueCount > 0 && (
-            <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-gc-postpay-fill text-gc-postpay border border-gc-postpay/35">
+            <span className="inline-block text-xs font-bold px-1.5 py-0.5 rounded-md bg-gc-postpay-fill text-gc-postpay border border-gc-postpay/35">
               {queueCount} antre · giliran ke-{queueCount + 1}
             </span>
           )}
@@ -693,7 +694,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
               className={`text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gc-marka rounded-lg ${step === 2 ? "cursor-pointer" : "cursor-default"}`}
             >
               <div className="flex items-center gap-2 mb-1.5">
-                <span className="w-5 h-5 rounded-full text-[11px] font-mono font-bold flex items-center justify-center bg-gc-accent text-gc-on-accent">
+                <span className="w-5 h-5 rounded-full text-xs font-mono font-bold flex items-center justify-center bg-gc-accent text-gc-on-accent">
                   {step === 2 ? <Check size={11} strokeWidth={3} /> : "1"}
                 </span>
                 <span className={`text-xs font-bold ${step === 1 ? "text-gc-ink" : "text-gc-muted group-hover:text-gc-ink"}`}>
@@ -706,7 +707,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
             <div>
               <div className="flex items-center gap-2 mb-1.5">
                 <span
-                  className={`w-5 h-5 rounded-full text-[11px] font-mono font-bold flex items-center justify-center transition-colors ${
+                  className={`w-5 h-5 rounded-full text-xs font-mono font-bold flex items-center justify-center transition-colors ${
                     step === 2 ? "bg-gc-accent text-gc-on-accent" : "bg-gc-soft text-gc-muted border border-gc-line"
                   }`}
                 >
@@ -743,7 +744,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                       <h2 id="var-type-label" className="text-xs font-extrabold uppercase tracking-wider text-gc-muted">
                         1. Jenis Paket
                       </h2>
-                      <span className="text-[11px] text-gc-muted">Pilih sesuai kebutuhan</span>
+                      <span className="text-xs text-gc-muted">Pilih sesuai kebutuhan</span>
                     </div>
                     <div role="tablist" aria-label="Jenis paket" className="grid grid-cols-3 gap-2 sm:gap-2.5">
                       {variationTypes.map((vt) => {
@@ -764,10 +765,10 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                             <span className={`block text-xs sm:text-sm font-extrabold leading-tight ${isActive ? "text-gc-accent" : "text-gc-ink"}`}>
                               {vt.label}
                             </span>
-                            <span className="hidden sm:block text-[11px] text-gc-muted mt-1 leading-snug pr-3">
+                            <span className="hidden sm:block text-xs text-gc-muted mt-1 leading-snug pr-3">
                               {vt.sub}
                             </span>
-                            <span className="sm:hidden block text-[10px] text-gc-muted mt-0.5 leading-tight pr-2">
+                            <span className="sm:hidden block text-xs text-gc-muted mt-0.5 leading-tight pr-2">
                               {vt.mobileSub}
                             </span>
                             {isActive && <ShopeeCornerCheck />}
@@ -787,7 +788,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                             ? "2. Pilih Nominal Uang Pas"
                             : "2. Pilih Paket Malam"}
                       </h2>
-                      <span className="text-[11px] text-gc-muted">
+                      <span className="text-xs text-gc-muted">
                         {activeGroup === "nominal"
                           ? "Rp 1.000 = 15 menit"
                           : activeGroup === "malam"
@@ -828,7 +829,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                           <label htmlFor="custom-nominal" className="block text-xs sm:text-sm font-bold text-gc-ink">
                             Atur sesuai nominal uang mu
                           </label>
-                          <p className="text-[11px] text-gc-muted mt-0.5 mb-2.5">
+                          <p className="text-xs text-gc-muted mt-0.5 mb-2.5">
                             Kelipatan Rp 1.000, mulai <span className="font-mono tabular-nums">{formatRp(CUSTOM_MIN_PRICE)}</span> sampai <span className="font-mono tabular-nums">{formatRp(CUSTOM_MAX_PRICE)}</span>.
                           </p>
                           <div className="flex flex-wrap items-center gap-2.5">
@@ -1083,7 +1084,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                             go({ pc: fastestPc.pc.id }, true);
                             setTimeout(() => nicknameRef.current?.focus(), 60);
                           }}
-                          className="min-h-[36px] px-3 rounded-lg bg-gc-accent/12 hover:bg-gc-accent/20 border border-gc-accent/35 text-gc-accent text-xs font-bold inline-flex items-center gap-1.5 transition active:scale-[0.98]"
+                          className="min-h-11 w-full sm:w-auto sm:min-h-[36px] justify-center px-3 rounded-lg bg-gc-accent/12 hover:bg-gc-accent/20 border border-gc-accent/35 text-gc-accent text-xs font-bold inline-flex items-center gap-1.5 transition active:scale-[0.98]"
                         >
                           <Sparkles size={13} />
                           <span>Pilihkan PC tercepat ({fastestPc.pc.name})</span>
@@ -1096,7 +1097,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                         : stale
                           ? "Pilih unit PC yang kamu mau."
                           : hasFasterPcs
-                            ? "Unit bertanda Tercepat paling cepat kosong."
+                            ? bestWait === 0 ? "PC yang kosong bisa langsung dipakai." : "Unit bertanda Tercepat paling cepat kosong."
                             : "Semua PC sama cepatnya, tinggal pilih favoritmu."}
                     </p>
                     {stale && !startTime && (
@@ -1120,7 +1121,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                       <div role="radiogroup" aria-label="Pilih PC" className="space-y-4">
                         {freePcs.length > 0 && (
                           <div>
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-gc-prepay mb-2">
+                            <p className="text-xs font-bold uppercase tracking-wider text-gc-prepay mb-2">
                               {stale ? `Unit Tersedia (${freePcs.length})` : `Kosong Sekarang (${freePcs.length})`}
                             </p>
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 gap-2.5">
@@ -1131,7 +1132,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
 
                         {queuedPcs.length > 0 && (
                           <div>
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-gc-postpay mb-2">
+                            <p className="text-xs font-bold uppercase tracking-wider text-gc-postpay mb-2">
                               Sedang Dipakai / Antre ({queuedPcs.length})
                             </p>
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 gap-2.5">
@@ -1142,7 +1143,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
 
                         {maintPcs.length > 0 && (
                           <div>
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-gc-muted mb-2">
+                            <p className="text-xs font-bold uppercase tracking-wider text-gc-muted mb-2">
                               Maintenance ({maintPcs.length})
                             </p>
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 gap-2.5">
@@ -1355,7 +1356,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                 </div>
               )}
 
-              <p className="text-[11px] text-gc-muted leading-relaxed text-center">
+              <p className="text-xs text-gc-muted leading-relaxed text-center">
                 {ONLINE_ENABLED
                   ? "Lunas QRIS langsung masuk antrean otomatis tanpa menunggu kasir."
                   : "Nomor antrean aktif setelah konfirmasi pembayaran di kasir."}
@@ -1375,7 +1376,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
             {step === 1 ? (
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] text-gc-muted uppercase font-bold tracking-wider">Total</p>
+                  <p className="text-xs text-gc-muted uppercase font-bold tracking-wider">Total</p>
                   <p className="font-mono text-lg font-extrabold tabular-nums text-gc-ink truncate">
                     {selected ? formatRp(selected.price) : "-"}
                   </p>

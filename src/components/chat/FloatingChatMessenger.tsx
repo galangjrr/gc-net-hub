@@ -241,7 +241,7 @@ export default function FloatingChatMessenger({
 
               {/* Unread Message Pill Badge */}
               {unreadCount > 0 && (
-                <span className="ml-1 px-2 py-0.5 rounded-full bg-gc-accent text-gc-on-accent text-[10px] font-mono tabular-nums font-bold animate-bounce">
+                <span className="ml-1 px-2 py-0.5 rounded-full bg-gc-accent text-gc-on-accent text-xs font-mono tabular-nums font-bold animate-bounce">
                   {unreadCount}
                 </span>
               )}
@@ -286,11 +286,11 @@ export default function FloatingChatMessenger({
                       <h4 className="text-xs sm:text-sm font-extrabold text-gc-ink uppercase tracking-wide">
                         Operator Kasir
                       </h4>
-                      <span className="text-[10px] font-mono font-bold text-gc-prepay px-1.5 py-0.5 rounded bg-gc-prepay-fill border border-gc-prepay/30">
+                      <span className="text-xs font-mono font-bold text-gc-prepay px-1.5 py-0.5 rounded bg-gc-prepay-fill border border-gc-prepay/30">
                         Online
                       </span>
                     </div>
-                    <p className="text-[11px] text-gc-muted font-medium">
+                    <p className="text-xs text-gc-muted font-medium">
                       Bantuan Langsung GC-Net Warnet
                     </p>
                   </div>
@@ -331,10 +331,10 @@ export default function FloatingChatMessenger({
                       className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
                     >
                       <div className="flex items-center gap-1.5 mb-1 px-1">
-                        <span className="text-[10px] font-bold text-gc-muted uppercase tracking-wider">
+                        <span className="text-xs font-bold text-gc-muted uppercase tracking-wider">
                           {isUser ? "Anda" : msg.sender_name}
                         </span>
-                        <span className="text-[10px] font-mono tabular-nums text-gc-muted font-medium">
+                        <span className="text-xs font-mono tabular-nums text-gc-muted font-medium">
                           {new Date(msg.created_at).toLocaleTimeString("id-ID", {
                             hour: "2-digit",
                             minute: "2-digit"

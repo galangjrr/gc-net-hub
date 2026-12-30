@@ -519,7 +519,7 @@ export default function BookingStatus() {
               <GcIcon src="/gcnet/icons/action/act-qris.svg" size={17} className="text-gc-accent" />
               <h2 className="text-sm font-extrabold text-gc-ink">Bayar Online</h2>
             </div>
-            <span className="text-[11px] font-bold text-gc-prepay bg-gc-prepay-fill border border-gc-prepay/30 px-2 py-0.5 rounded-md">Otomatis lunas</span>
+            <span className="text-xs font-bold text-gc-prepay bg-gc-prepay-fill border border-gc-prepay/30 px-2 py-0.5 rounded-md">Otomatis lunas</span>
           </div>
 
           <div className="space-y-2.5">
@@ -614,7 +614,7 @@ export default function BookingStatus() {
                   <GcIcon src="/gcnet/icons/action/act-qris.svg" size={17} className="text-gc-accent" />
                   <h2 className="text-sm font-extrabold text-gc-ink">Bayar Online</h2>
                 </div>
-                <span className="text-[11px] font-bold text-gc-prepay bg-gc-prepay-fill border border-gc-prepay/30 px-2 py-0.5 rounded-md">Otomatis lunas</span>
+                <span className="text-xs font-bold text-gc-prepay bg-gc-prepay-fill border border-gc-prepay/30 px-2 py-0.5 rounded-md">Otomatis lunas</span>
               </div>
               <div className="space-y-2.5">
                 {METHODS.map((m) => (
@@ -771,7 +771,7 @@ export default function BookingStatus() {
           </Link>
           <div className="flex items-center gap-2">
             {isDebugMode && (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md border border-gc-postpay/35 bg-gc-postpay-fill text-[11px] font-bold uppercase tracking-wider text-gc-postpay">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-md border border-gc-postpay/35 bg-gc-postpay-fill text-xs font-bold uppercase tracking-wider text-gc-postpay">
                 Mode Sandbox
               </span>
             )}
@@ -790,7 +790,7 @@ export default function BookingStatus() {
             {/* Booking code banner */}
             <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="text-center sm:text-left">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-gc-muted">Kode Booking</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-gc-muted">Kode Booking</p>
                 <button
                   onClick={copyCode}
                   className="mt-1 inline-flex items-center gap-2.5 font-mono text-3xl sm:text-4xl font-extrabold tracking-wider tabular-nums text-gc-ink hover:text-gc-accent transition rounded-lg py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gc-marka"
@@ -816,7 +816,7 @@ export default function BookingStatus() {
 
               {unpaid && !expired && !checkingProof && (
                 <div className="text-center sm:text-right border-t sm:border-t-0 pt-3 sm:pt-0 border-gc-line">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-gc-muted">Batas Bayar</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-gc-muted">Batas Bayar</p>
                   <p className="font-mono text-xl font-extrabold tabular-nums text-gc-postpay mt-0.5">
                     {clock(msLeft)}
                   </p>
@@ -998,14 +998,14 @@ export default function BookingStatus() {
                     <button
                       type="button"
                       onClick={() => { setUseCoreApi(true); setNotice(null); }}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${useCoreApi ? "bg-gc-accent text-gc-on-accent" : "text-gc-muted hover:text-gc-ink"}`}
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${useCoreApi ? "bg-gc-accent text-gc-on-accent" : "text-gc-muted hover:text-gc-ink"}`}
                     >
                       Core API
                     </button>
                     <button
                       type="button"
                       onClick={() => { setUseCoreApi(false); setCharge(null); setNotice(null); }}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${!useCoreApi ? "bg-gc-accent text-gc-on-accent" : "text-gc-muted hover:text-gc-ink"}`}
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${!useCoreApi ? "bg-gc-accent text-gc-on-accent" : "text-gc-muted hover:text-gc-ink"}`}
                     >
                       Snap Popup
                     </button>

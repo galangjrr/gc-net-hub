@@ -57,7 +57,7 @@ function CategoryColumn({ category }: { category: Category }) {
                       {p.name}
                     </span>
                     {tag && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-gc-accent/12 border border-gc-accent/25 text-[11px] font-bold text-gc-accent">
+                      <span className="px-1.5 py-0.5 rounded-md bg-gc-accent/12 border border-gc-accent/25 text-xs font-bold text-gc-accent">
                         {tag}
                       </span>
                     )}
@@ -125,7 +125,7 @@ export default function PriceList({ pakets }: { pakets: Paket[]; isMobile?: bool
               role="tab"
               aria-selected={activeTab === cat.id}
               onClick={() => setActiveTab(cat.id)}
-              className={`h-9 rounded-lg text-xs font-bold transition ${
+              className={`h-11 sm:h-9 rounded-lg text-xs font-bold transition ${
                 activeTab === cat.id
                   ? "bg-gc-accent text-gc-on-accent shadow-2xs"
                   : "text-gc-muted hover:text-gc-ink hover:bg-gc-panel/60"

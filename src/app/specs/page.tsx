@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Cpu, Gamepad2, HardDrive, Headphones, Keyboard, Layers, Mouse, Zap } from "lucide-react";
+import { ArrowRight, ChevronDown, Cpu, Gamepad2, HardDrive, Headphones, Keyboard, Layers, Mouse, Zap } from "lucide-react";
 import { getDB } from "@/lib/db";
-import { pcWaitMinutes } from "@/lib/booking-rules";
+import { formatCompactWait, pcWaitMinutes } from "@/lib/booking-rules";
 import GcIcon from "@/components/gc-icon";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export default async function SpecsPage() {
           </div>
           <Link
             href="/booking"
-            className="h-10 px-4 rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center gap-2 transition active:scale-[0.98]"
+            className="h-12 sm:h-10 w-full sm:w-auto justify-center px-4 rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center gap-2 transition active:scale-[0.98]"
           >
             <GcIcon src="/gcnet/icons/action/act-add-time.svg" size={16} />
             <span>Booking PC</span>
@@ -73,10 +73,32 @@ export default async function SpecsPage() {
               const isMaint = pc.status === "maintenance" || waitMin === null;
               const isFree = !isMaint && waitMin === 0;
 
+              const more = (
+                <>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 sm:gap-3 text-xs">
+                    <SpecRow icon={<Layers size={14} />} label="Mainboard" value={s.mainboard || "-"} />
+                    <SpecRow icon={<HardDrive size={14} />} label="Storage" value={s.storage || "-"} />
+                    <SpecRow icon={<Keyboard size={14} />} label="Keyboard" value={s.keyboard || "-"} />
+                    <SpecRow icon={<Mouse size={14} />} label="Mouse" value={s.mouse || "-"} />
+                    <SpecRow icon={<Headphones size={14} />} label="Headset" value={s.headset || "-"} />
+                  </dl>
+                  {Array.isArray(s.games) && s.games.length > 0 && (
+                    <div className="mt-3 sm:mt-4 pt-3 border-t border-gc-line">
+                      <div className="text-xs font-bold text-gc-muted mb-2">Game terinstall</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {s.games.map((game) => (
+                          <span key={game} className="px-2 py-0.5 rounded-md bg-gc-soft border border-gc-line text-xs font-semibold text-gc-ink">{game}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+
               return (
                 <article
                   key={pc.id}
-                  className="rounded-xl border border-gc-line bg-gc-panel hover:border-gc-line-focus p-5 flex flex-col justify-between gap-4 transition-colors"
+                  className="rounded-xl border border-gc-line bg-gc-panel hover:border-gc-line-focus p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors"
                 >
                   <div>
                     {/* PC Header */}
@@ -89,12 +111,12 @@ export default async function SpecsPage() {
                           <h2 className="font-mono text-base font-extrabold text-gc-ink truncate">
                             {pc.name}
                           </h2>
-                          <p className="text-xs text-gc-muted truncate mt-0.5">{s.monitor || "-"}</p>
+                          <p className="text-xs text-gc-muted sm:truncate mt-0.5">{s.monitor || "-"}</p>
                         </div>
                       </div>
 
                       <span
-                        className={`px-2.5 py-1 rounded-md border text-[11px] font-bold uppercase tracking-wider shrink-0 font-mono tabular-nums ${
+                        className={`px-2.5 py-1 rounded-md border text-xs font-bold uppercase tracking-wider shrink-0 font-mono tabular-nums ${
                           isFree
                             ? "border-gc-prepay/30 bg-gc-prepay-fill text-gc-prepay"
                             : isMaint
@@ -102,40 +124,23 @@ export default async function SpecsPage() {
                               : "border-gc-postpay/30 bg-gc-postpay-fill text-gc-postpay"
                         }`}
                       >
-                        {isMaint ? "Maintenance" : isFree ? "Kosong" : `±${waitMin}m lagi`}
+                        {isMaint ? "Maintenance" : isFree ? "Kosong" : `${formatCompactWait(waitMin)} lagi`}
                       </span>
                     </div>
 
-                    {/* Specs Grid */}
-                    <dl className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <dl className="mt-3 sm:mt-4 grid grid-cols-1 sm:grid-cols-2 sm:gap-3 text-xs">
                       <SpecRow icon={<Cpu size={14} />} label="CPU" value={s.cpu} />
                       <SpecRow icon={<Gamepad2 size={14} />} label="GPU" value={s.gpu} />
-                      <SpecRow icon={<Layers size={14} />} label="Mainboard" value={s.mainboard || "-"} />
                       <SpecRow icon={<Zap size={14} />} label="RAM" value={s.ram || "-"} />
-                      <SpecRow icon={<HardDrive size={14} />} label="Storage" value={s.storage || "-"} />
-                      <SpecRow icon={<Keyboard size={14} />} label="Keyboard" value={s.keyboard || "-"} />
-                      <SpecRow icon={<Mouse size={14} />} label="Mouse" value={s.mouse || "-"} />
-                      <SpecRow icon={<Headphones size={14} />} label="Headset" value={s.headset || "-"} />
                     </dl>
-
-                    {/* Installed Games List (Preserved from live /specs) */}
-                    {Array.isArray(s.games) && s.games.length > 0 && (
-                      <div className="mt-4 pt-3.5 border-t border-gc-line">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-gc-muted mb-2">
-                          Game Terinstall
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {s.games.map((game) => (
-                            <span
-                              key={game}
-                              className="px-2 py-0.5 rounded-md bg-gc-soft border border-gc-line text-[11px] font-semibold text-gc-ink"
-                            >
-                              {game}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    <details className="sm:hidden group">
+                      <summary className="min-h-11 flex items-center justify-between text-sm font-bold text-gc-accent cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                        Perangkat dan game
+                        <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden="true" />
+                      </summary>
+                      {more}
+                    </details>
+                    <div className="hidden sm:block mt-3">{more}</div>
                   </div>
 
                   {/* Footer CTA */}
@@ -146,7 +151,7 @@ export default async function SpecsPage() {
                     {!isMaint && (
                       <Link
                         href={`/booking?pc=${encodeURIComponent(pc.id)}`}
-                        className="h-9 px-3.5 rounded-lg bg-gc-soft hover:bg-gc-accent hover:text-gc-on-accent border border-gc-line hover:border-gc-accent text-xs font-bold text-gc-ink inline-flex items-center gap-1.5 transition"
+                        className="h-11 sm:h-9 px-3.5 rounded-lg bg-gc-soft hover:bg-gc-accent hover:text-gc-on-accent border border-gc-line hover:border-gc-accent text-xs font-bold text-gc-ink inline-flex items-center gap-1.5 transition"
                       >
                         Pilih {pc.name} <ArrowRight size={13} />
                       </Link>
@@ -164,11 +169,11 @@ export default async function SpecsPage() {
 
 function SpecRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg bg-gc-soft border border-gc-line px-3 py-2">
+    <div className="flex items-start gap-2 py-1.5 sm:rounded-lg sm:bg-gc-soft sm:border sm:border-gc-line sm:px-3 sm:py-2">
       <span className="text-gc-accent mt-0.5 shrink-0">{icon}</span>
-      <div className="min-w-0">
-        <dt className="text-[11px] font-bold uppercase tracking-wider text-gc-muted">{label}</dt>
-        <dd className="text-xs font-semibold text-gc-ink mt-0.5 break-words">{value || "-"}</dd>
+      <div className="min-w-0 flex-1 flex sm:block gap-3">
+        <dt className="w-20 shrink-0 sm:w-auto text-xs font-semibold text-gc-muted">{label}</dt>
+        <dd className="text-[13px] sm:text-xs font-semibold text-gc-ink sm:mt-0.5 break-words min-w-0">{value || "-"}</dd>
       </div>
     </div>
   );

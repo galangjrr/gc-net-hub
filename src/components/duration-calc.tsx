@@ -50,7 +50,7 @@ export default function DurationCalc({ pakets }: { pakets: Paket[] }) {
           className="w-full h-2 rounded-full appearance-none cursor-pointer accent-[var(--gc-accent)]"
           style={{ background: `linear-gradient(90deg, var(--gc-accent) ${fill}%, var(--gc-line) ${fill}%)` }}
         />
-        <div className="relative h-4 mx-2 text-[11px] font-mono text-gc-muted" aria-hidden="true">
+        <div className="relative h-4 mx-2 text-xs font-mono text-gc-muted" aria-hidden="true">
           {[[60, "1j"], [180, "3j"], [300, "5j"], [420, "7j"], [600, "10j"]].map(([m, label]) => (
             <span key={label} className="absolute -translate-x-1/2" style={{ left: `${((Number(m) - MIN) / (MAX - MIN)) * 100}%` }}>{label}</span>
           ))}
@@ -62,7 +62,7 @@ export default function DurationCalc({ pakets }: { pakets: Paket[] }) {
               type="button"
               onClick={() => setMins(q.mins)}
               aria-pressed={mins === q.mins}
-              className={`h-8 px-3 rounded-lg border text-xs font-bold transition ${
+              className={`h-10 sm:h-8 px-3 rounded-lg border text-sm sm:text-xs font-bold transition ${
                 mins === q.mins
                   ? "border-gc-accent bg-gc-accent text-gc-on-accent"
                   : "border-gc-line bg-gc-soft/75 text-gc-ink hover:border-gc-line-focus hover:bg-gc-hover"
@@ -73,7 +73,7 @@ export default function DurationCalc({ pakets }: { pakets: Paket[] }) {
           ))}
         </div>
         <div className="pt-3 mt-1 border-t border-gc-line">
-          <div className="text-[11px] font-bold text-gc-muted">Mulai dari</div>
+          <div className="text-xs font-bold text-gc-muted">Mulai dari</div>
           <div className="text-3xl sm:text-4xl font-mono font-extrabold text-gc-accent tabular-nums tracking-tight">
             {best ? formatRp(best.price) : "-"}
           </div>
@@ -100,7 +100,7 @@ export default function DurationCalc({ pakets }: { pakets: Paket[] }) {
               <span className="text-sm font-extrabold text-gc-ink min-w-0">
                 {o.title}
                 {i === 0 && (
-                  <span className="ml-1.5 align-[1px] text-[10px] font-mono font-bold uppercase tracking-wider bg-gc-accent text-gc-on-accent rounded px-1.5 py-0.5">
+                  <span className="ml-1.5 align-[1px] text-xs font-mono font-bold uppercase tracking-wider bg-gc-accent text-gc-on-accent rounded px-1.5 py-0.5">
                     paling pas
                   </span>
                 )}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowRight, ChevronDown, Cpu, Gamepad2, Monitor, Zap } from "lucide-react";
 import type { PC } from "@/lib/db";
+import { formatCompactWait } from "@/lib/booking-rules";
 
 interface PCCarouselProps {
   pcs: PC[];
@@ -51,7 +52,7 @@ export default function PCCarousel({ pcs, waits = {}, stale = false, onSelectPc 
             role="tab"
             aria-selected={filter === "all"}
             onClick={() => setFilter("all")}
-            className={`h-8 px-3.5 rounded-lg text-xs font-bold transition ${
+            className={`h-10 sm:h-8 px-3.5 rounded-lg text-xs font-bold transition ${
               filter === "all"
                 ? "bg-gc-accent text-gc-on-accent shadow-2xs"
                 : "text-gc-muted hover:text-gc-ink hover:bg-gc-panel/60"
@@ -64,7 +65,7 @@ export default function PCCarousel({ pcs, waits = {}, stale = false, onSelectPc 
             role="tab"
             aria-selected={filter === "free"}
             onClick={() => setFilter("free")}
-            className={`h-8 px-3.5 rounded-lg text-xs font-bold transition ${
+            className={`h-10 sm:h-8 px-3.5 rounded-lg text-xs font-bold transition ${
               filter === "free"
                 ? "bg-gc-accent text-gc-on-accent shadow-2xs"
                 : "text-gc-muted hover:text-gc-ink hover:bg-gc-panel/60"
@@ -102,7 +103,7 @@ export default function PCCarousel({ pcs, waits = {}, stale = false, onSelectPc 
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="flex items-start overflow-x-auto snap-x snap-mandatory scroll-px-4 -mx-4 px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:items-stretch sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {visiblePcs.map((pc) => {
             const s = pc.specs || {
               cpu: "-",
@@ -123,7 +124,7 @@ export default function PCCarousel({ pcs, waits = {}, stale = false, onSelectPc 
             return (
               <article
                 key={pc.id}
-                className="rounded-2xl border border-gc-line bg-gc-panel hover:border-gc-line-focus p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors shadow-2xs"
+                className="w-[84%] shrink-0 snap-start sm:w-auto rounded-2xl border border-gc-line bg-gc-panel hover:border-gc-line-focus p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors shadow-2xs"
               >
                 <div>
                   {/* Header: PC Name + Live Status */}
@@ -132,12 +133,12 @@ export default function PCCarousel({ pcs, waits = {}, stale = false, onSelectPc 
                       <h3 className="font-mono text-base font-extrabold text-gc-ink tracking-tight truncate">
                         {pc.name}
                       </h3>
-                      <p className="text-xs text-gc-accent font-bold mt-0.5 truncate" title={s.monitor}>
+                      <p className="text-xs text-gc-accent font-bold mt-0.5 sm:truncate" title={s.monitor}>
                         {s.monitor || "-"}
                       </p>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-md border text-[11px] font-bold shrink-0 ${
+                      className={`px-2 py-0.5 rounded-md border text-xs font-bold shrink-0 ${
                         isFree
                           ? "border-gc-prepay/35 bg-gc-prepay-fill text-gc-prepay"
                           : isMaint
@@ -145,7 +146,7 @@ export default function PCCarousel({ pcs, waits = {}, stale = false, onSelectPc 
                             : "border-gc-postpay/35 bg-gc-postpay-fill text-gc-postpay"
                       }`}
                     >
-                      {isMaint ? "Maintenance" : isFree ? "Kosong" : typeof wait === "number" && wait > 0 ? `±${wait}m` : "Aktif"}
+                      {isMaint ? "Maintenance" : isFree ? "Kosong" : typeof wait === "number" && wait > 0 ? `${formatCompactWait(wait)} lagi` : "Aktif"}
                     </span>
                   </div>
 
@@ -155,14 +156,14 @@ export default function PCCarousel({ pcs, waits = {}, stale = false, onSelectPc 
                       <Cpu size={14} className="text-gc-muted mt-0.5 shrink-0" aria-hidden="true" />
                       <div className="min-w-0">
                         <dt className="sr-only">Processor</dt>
-                        <dd className="text-gc-ink font-semibold truncate" title={s.cpu}>{s.cpu || "-"}</dd>
+                        <dd className="text-gc-ink font-semibold sm:truncate" title={s.cpu}>{s.cpu || "-"}</dd>
                       </div>
                     </div>
                     <div className="flex items-start gap-2">
                       <Gamepad2 size={14} className="text-gc-muted mt-0.5 shrink-0" aria-hidden="true" />
                       <div className="min-w-0">
                         <dt className="sr-only">Graphics</dt>
-                        <dd className="text-gc-ink font-semibold truncate" title={s.gpu}>{s.gpu || "-"}</dd>
+                        <dd className="text-gc-ink font-semibold sm:truncate" title={s.gpu}>{s.gpu || "-"}</dd>
                       </div>
                     </div>
                     <div className="flex items-start gap-2">
@@ -203,7 +204,7 @@ export default function PCCarousel({ pcs, waits = {}, stale = false, onSelectPc 
                     type="button"
                     aria-expanded={isExpanded}
                     onClick={() => setExpandedId(isExpanded ? null : pc.id)}
-                    className="h-9 px-2.5 rounded-lg text-xs font-bold text-gc-muted hover:text-gc-ink hover:bg-gc-soft inline-flex items-center gap-1 transition"
+                    className="h-11 sm:h-9 px-2.5 rounded-lg text-xs font-bold text-gc-muted hover:text-gc-ink hover:bg-gc-soft inline-flex items-center gap-1 transition"
                   >
                     <Monitor size={13} aria-hidden="true" />
                     {isExpanded ? "Tutup" : "Detail"}
@@ -214,7 +215,7 @@ export default function PCCarousel({ pcs, waits = {}, stale = false, onSelectPc 
                     <button
                       type="button"
                       onClick={() => onSelectPc(pc.id)}
-                      className="h-9 px-3.5 rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-xs font-bold inline-flex items-center gap-1.5 transition active:scale-[0.98]"
+                      className="h-11 sm:h-9 px-4 sm:px-3.5 rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm sm:text-xs font-bold inline-flex items-center gap-1.5 transition active:scale-[0.98]"
                     >
                       Booking <ArrowRight size={13} aria-hidden="true" />
                     </button>
