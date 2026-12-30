@@ -1,0 +1,51 @@
+/* Identitas member. Isinya sama dengan apps/client-ui/src/tier.css di repo gcnet. */
+.tier{color-scheme:light;
+  --t0:light-dark(#565c78,#b0bddd);--t1:light-dark(#9a5220,#e8a572);--t2:light-dark(#5b6685,#c0cae4);--t3:light-dark(#835c00,#e6b872);--t4:light-dark(#0f6c8a,#7dcfff);--t5:light-dark(#1c7048,#73daca);--t6:light-dark(#7a3fa8,#c8acfa);--t7:light-dark(#34548a,#8db2ff);
+  --pink:light-dark(#b02f5a,#ff8ba0);--gold:light-dark(#9a5800,#e6b872);--c:var(--t0);--d:var(--t0)}
+[data-theme=malam] .tier,.dark .tier{color-scheme:dark}
+.tier-1{--c:var(--t1);--d:light-dark(#7a3d12,#f5c19a)}
+.tier-2{--c:var(--t2);--d:light-dark(#39435f,#f1f4ff)}
+.tier-3{--c:var(--t3);--d:light-dark(#a34e00,#ffe08a)}
+.tier-4{--c:var(--t4);--d:light-dark(#34548a,#d5f1ff)}
+.tier-5{--c:var(--t5);--d:light-dark(#0f6c78,#b5e08a)}
+.tier-6{--c:var(--t6);--d:light-dark(#b02f74,#ff9dce)}
+.tier-7{--c:var(--t7);--d:var(--t6)}
+.tier-id{display:flex;align-items:center;gap:14px;min-width:0}
+.tier-id>div{flex:1;min-width:0}
+.tier-id.mid{flex-direction:column;text-align:center;gap:10px}
+.tier-id.mid>div{display:grid;justify-items:center;width:100%}
+.tier-face{--s:64px;position:relative;flex:none;display:grid;place-items:center;width:var(--s);height:var(--s);border-radius:50%;overflow:hidden}
+.tier-face i{position:absolute;inset:0;background:var(--c)}
+.tier-6 .tier-face i{background:conic-gradient(var(--c),var(--d),var(--c))}
+.tier-7 .tier-face i{background:conic-gradient(var(--t7),var(--t6),var(--pink),var(--gold),var(--t7))}
+.tier-face img{position:relative;width:calc(100% - 6px);height:calc(100% - 6px);border-radius:50%;object-fit:cover;background:light-dark(#fff,#24283b)}
+.mid .tier-face{--s:112px}
+.tier-name{display:block;width:fit-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:21px;font-weight:800;line-height:1.25;color:var(--c)}
+.tier-0 .tier-name{color:inherit}
+.mid .tier-name{font-size:28px}
+:is(.tier-6,.tier-7) .tier-name,:is(.tier-2,.tier-3,.tier-4,.tier-5) .tier-fx .tier-name{color:transparent;-webkit-background-clip:text;background-clip:text;background-size:200% 100%;background-image:linear-gradient(100deg,var(--c),var(--d),var(--c))}
+:is(.tier-2,.tier-3,.tier-4,.tier-5) .tier-fx .tier-name{background-image:linear-gradient(100deg,var(--c) 0 38%,var(--d) 50%,var(--c) 62% 100%);background-size:250% 100%;background-position:50% 0}
+.tier-7 .tier-name{background-image:linear-gradient(100deg,var(--t7),var(--t6),var(--pink),var(--gold),var(--t7))}
+:is(.tier-3,.tier-4,.tier-5) .tier-fx .tier-name{animation:tier-sweep 4.4s ease-in-out infinite}
+:is(.tier-6,.tier-7) .tier-fx .tier-name{animation:tier-flow 3.8s linear infinite}
+:is(.tier-6,.tier-7) .tier-fx .tier-face i{animation:tier-spin 4s linear infinite}
+.tier-badge{display:inline-flex;align-items:center;gap:5px;flex:none;width:fit-content;padding:2px 9px 2px 7px;border-radius:99px;font-size:13px;font-weight:700;line-height:1.5;color:var(--c);background:color-mix(in srgb,var(--c) 13%,light-dark(#fff,#24283b))}
+.tier-badge svg{width:14px;height:14px;fill:currentColor}
+:is(.tier-6,.tier-7) .tier-badge{background:var(--c);color:light-dark(#fff,#16161e)}
+.tier-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-variant-numeric:tabular-nums}
+.tier-bar{height:8px;margin:7px 0 4px;overflow:hidden;border-radius:99px;background:color-mix(in srgb,var(--c) 18%,transparent)}
+.tier-bar i{display:block;height:100%;border-radius:99px;background:var(--c)}
+.tier-7 .tier-bar i{background:linear-gradient(90deg,var(--t7),var(--t6),var(--pink),var(--gold))}
+/* Naik tier: gambar dibuka dari bawah, bukan sekadar memudar. */
+.tier-up .tier-face{animation:tier-reveal .6s cubic-bezier(.22,1,.36,1) both}
+.tier-up .tier-badge{animation:tier-pulse .5s .55s ease-out both}
+@keyframes tier-spin{to{transform:rotate(1turn)}}
+@keyframes tier-sweep{0%,20%{background-position:100% 0}80%,100%{background-position:0 0}}
+@keyframes tier-flow{to{background-position:-200% 0}}
+@keyframes tier-reveal{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0)}}
+@keyframes tier-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 55%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
+@media(prefers-reduced-motion:reduce){.tier *{animation:none!important}}
+/* Foto tersimpan: denyut sekali supaya jelas sudah masuk. */
+.photo-saved{animation:photo-saved .5s ease-out}
+@keyframes photo-saved{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--gc-prepay) 55%,transparent)}to{box-shadow:0 0 0 12px transparent}}
+@media(prefers-reduced-motion:reduce){.photo-saved{animation:none}}

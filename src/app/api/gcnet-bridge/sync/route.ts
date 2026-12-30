@@ -76,7 +76,7 @@ export async function POST(req: Request) {
     .lt("created_at", commandExpiredBeforeIso(now));
 
   const v2 = (body as { v?: unknown }).v === 2;
-  const [{ data: commands, error: cmdErr }, { data: maintRows }, { data: rawBookings }] = await Promise.all([
+  const [{ data: commands, error: cmdErr }, { data: maintRows }, { data: rawBookings }, { data: lastCard }] = await Promise.all([
     supabaseAdmin
       .from("pc_commands")
       .select("id, pc_id, action, minutes, price, note")
@@ -94,6 +94,8 @@ export async function POST(req: Request) {
       .is("started_at", null)
       .order("created_at", { ascending: true })
       .limit(50),
+    // Kartu member yang baru diubah: Hub langsung sinkron member, tidak menunggu semenit.
+    supabaseAdmin.from("members").select("card_ts").order("card_ts", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   const maintenancePcs = (maintRows || []).map((r) => r.id);
@@ -117,9 +119,10 @@ export async function POST(req: Request) {
       };
     });
 
+  const card_ts = Number(lastCard?.card_ts) || 0;
   if (cmdErr) {
     console.error("[gcnet-bridge/sync] fetch commands failed:", cmdErr.message);
-    return NextResponse.json({ ok: true, updated, commands: [], maintenance_pcs: maintenancePcs, bookings });
+    return NextResponse.json({ ok: true, updated, commands: [], maintenance_pcs: maintenancePcs, bookings, card_ts });
   }
 
   return NextResponse.json({
@@ -128,5 +131,6 @@ export async function POST(req: Request) {
     commands: commands || [],
     maintenance_pcs: maintenancePcs,
     bookings,
+    card_ts,
   });
 }

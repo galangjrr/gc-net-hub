@@ -119,7 +119,12 @@ export async function POST(req: Request) {
     if (!id) continue;
     const patch: Record<string, unknown> = { updated_at: nowIso, hub_seen_at: nowIso, promo_held: m.promo_held === true };
     if (!topUpPending.has(id)) patch.balance = Math.max(0, Math.round(Number(m.balance) || 0));
-    if (typeof m.full_name === "string" && m.full_name.trim()) patch.full_name = m.full_name.trim().slice(0, 80);
+    if (typeof m.play_secs === "number") {
+      patch.play_secs = Math.max(0, Math.round(m.play_secs) || 0);
+      patch.photo_ok = m.photo_ok !== false;
+    }
+    // Hub baru mengirim nama lewat members/card, yang menghormati perubahan terbaru di web.
+    else if (typeof m.full_name === "string" && m.full_name.trim()) patch.full_name = m.full_name.trim().slice(0, 80);
     if (typeof m.phone === "string" && m.phone.trim()) patch.phone = m.phone.trim().slice(0, 32);
     const { error } = await supabaseAdmin.from("members").update(patch).eq("id", id);
     if (error) console.error("[gcnet-bridge/members] mirror gagal:", id, error.message);
@@ -156,7 +161,7 @@ export async function POST(req: Request) {
   const [{ data: members, error: memErr }, { data: webEvents, error: evErr }] = await Promise.all([
     supabaseAdmin
       .from("members")
-      .select("id, email, username, full_name, phone, avatar_url, balance, bilik_pass_hash, active_pc_id, updated_at")
+      .select("id, email, username, full_name, phone, avatar_url, balance, bilik_pass_hash, active_pc_id, updated_at, card_ts")
       .order("username", { ascending: true })
       .limit(1000),
     supabaseAdmin
@@ -196,6 +201,7 @@ export async function POST(req: Request) {
       balance: Math.round(Number(m.balance) || 0),
       bilik_pass_hash: m.bilik_pass_hash || "",
       active_pc_id: m.active_pc_id || null,
+      card_ts: Number(m.card_ts) || 0,
     })),
     web_events: eventsList.map((e) => ({
       id: Number(e.id),

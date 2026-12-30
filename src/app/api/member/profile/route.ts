@@ -3,6 +3,8 @@ import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getMemberUser } from "@/lib/auth";
 import { hashBilikPassword } from "@/lib/pc-bridge";
+import { cleanName, googlePhotoUrl } from "@/lib/member-card";
+import { memberPhoto, saveMemberCard } from "@/lib/member-card-store";
 
 /** Hash password PC tidak pernah dikirim ke browser, cukup tahu sudah dibuat atau belum. */
 function publicMember({ bilik_pass_hash, ...member }: Record<string, unknown>) {
@@ -30,7 +32,14 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ member: publicMember(member) });
+    const googleUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture;
+    if (googleUrl && googleUrl !== member.avatar_url && googlePhotoUrl(googleUrl)) {
+      const { error: urlErr } = await supabaseAdmin.from("members").update({ avatar_url: googleUrl }).eq("id", user.id);
+      if (!urlErr) member.avatar_url = googleUrl;
+    }
+
+    const photo = member.avatar_idx === 0 ? await memberPhoto(user.id) : "";
+    return NextResponse.json({ member: { ...publicMember(member), photo } });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Server error" }, { status: 500 });
   }
@@ -73,13 +82,16 @@ export async function POST(req: Request) {
       }, { status: 400 });
     }
 
+    const displayName = cleanName(full_name) || cleanUsername;
+    const { data: before } = await supabaseAdmin.from("members").select("full_name").eq("id", id).maybeSingle();
+
     // Upsert profil member ke tabel members
     const row = {
       id,
       email: email.trim().toLowerCase(),
       username: cleanUsername,
       phone: phone ? String(phone).trim() : null,
-      full_name: full_name ? String(full_name).trim() : cleanUsername,
+      full_name: displayName,
       updated_at: new Date().toISOString()
     };
     const { data, error } = insertOnly
@@ -96,7 +108,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: error.message || "Gagal menyimpan data member" }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, member: publicMember(data) });
+    // Nama baru ikut dikirim ke PC warnet.
+    if (before && before.full_name !== displayName) await saveMemberCard(id, { name: displayName });
+    const photo = data.avatar_idx === 0 ? await memberPhoto(id) : "";
+    return NextResponse.json({ success: true, member: { ...publicMember(data), photo } });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Server error" }, { status: 500 });
   }

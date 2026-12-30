@@ -1,5 +1,6 @@
 "use client";
 
+import { faceSrc } from "@/components/tier";
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -92,6 +93,7 @@ function SidebarContent() {
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [memberUser, setMemberUser] = useState<any>(null);
   const [memberProfileUsername, setMemberProfileUsername] = useState<string | null>(null);
+  const [memberFace, setMemberFace] = useState(faceSrc({}));
   const [mounted, setMounted] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
@@ -194,10 +196,12 @@ function SidebarContent() {
       try {
         const { data } = await supabase
           .from("members")
-          .select("username")
+          .select("username, avatar_idx, member_photos(photo)")
           .eq("id", user.id)
           .maybeSingle();
         setMemberProfileUsername(data?.username || null);
+        const photos = data?.member_photos as { photo: string } | { photo: string }[] | null | undefined;
+        setMemberFace(faceSrc({ avatar_idx: data?.avatar_idx, photo: (Array.isArray(photos) ? photos[0] : photos)?.photo }));
       } catch (_) {
         setMemberProfileUsername(null);
       }
@@ -242,6 +246,12 @@ function SidebarContent() {
     setIsUnlocked(false);
     window.location.href = "/";
   };
+
+  useEffect(() => {
+    const show = (e: Event) => setMemberFace((e as CustomEvent<string>).detail);
+    window.addEventListener("gc-member-face", show);
+    return () => window.removeEventListener("gc-member-face", show);
+  }, []);
 
   const handleMemberLogout = async () => {
     await supabase.auth.signOut();
@@ -411,11 +421,11 @@ function SidebarContent() {
               title={`Sesi Member: @${memberDisplayName}`}
             >
               <img
-                src="/gcnet/images/avatars/avatar-cat-1.png"
+                src={memberFace}
                 alt=""
                 width={18}
                 height={18}
-                className="w-[18px] h-[18px] rounded-full shrink-0"
+                className="w-[18px] h-[18px] rounded-full object-cover shrink-0"
               />
               <span className="truncate">@{memberDisplayName}</span>
             </Link>
@@ -550,22 +560,22 @@ function SidebarContent() {
                   aria-label={`Akun Member ${memberDisplayName}`}
                 >
                   <img
-                    src="/gcnet/images/avatars/avatar-cat-1.png"
+                    src={memberFace}
                     alt=""
                     width={22}
                     height={22}
-                    className="w-[22px] h-[22px] rounded-full shrink-0"
+                    className="w-[22px] h-[22px] rounded-full object-cover shrink-0"
                   />
                 </Link>
               ) : (
                 <div className="flex items-center justify-between text-xs py-2 px-2.5 bg-gc-panel border border-gc-line rounded-lg">
                   <Link href="/member" className="flex items-center gap-2 truncate group min-w-0" title={`Akun Member: @${memberDisplayName}`}>
                     <img
-                      src="/gcnet/images/avatars/avatar-cat-1.png"
+                      src={memberFace}
                       alt=""
                       width={22}
                       height={22}
-                      className="w-[22px] h-[22px] rounded-full shrink-0"
+                      className="w-[22px] h-[22px] rounded-full object-cover shrink-0"
                     />
                     <span className="text-gc-ink group-hover:text-gc-accent font-bold text-xs truncate">
                       @{memberDisplayName}
@@ -629,11 +639,11 @@ function SidebarContent() {
                           className="flex items-center gap-2.5 min-w-0 flex-1 h-12 text-gc-ink"
                         >
                           <img
-                            src="/gcnet/images/avatars/avatar-cat-1.png"
+                            src={memberFace}
                             alt=""
                             width={24}
                             height={24}
-                            className="w-6 h-6 rounded-full shrink-0"
+                            className="w-6 h-6 rounded-full object-cover shrink-0"
                           />
                           <span className="truncate">@{memberDisplayName}</span>
                         </Link>

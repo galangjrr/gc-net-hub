@@ -1,5 +1,7 @@
 "use client";
 
+import { faceSrc, TierBadge, TierFace } from "@/components/tier";
+import { jam, tierOf } from "@/lib/tier";
 import { motion, AnimatePresence, Variants } from "motion/react";
 import { Monitor, ArrowRight, CheckCircle2, Sparkles, Clock, Crown, UtensilsCrossed, Ban, Banknote, AlertTriangle, Check, X, Hourglass, Flame, MapPin, ScrollText } from "lucide-react";
 import Link from "next/link";
@@ -42,6 +44,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
 
   const [memberSession, setMemberSession] = useState<any>(null);
   const [memberProfile, setMemberProfile] = useState<any>(null);
+  const memberTier = tierOf(memberProfile?.play_secs ?? 0);
 
   const isScheduledBooking = useCallback((b: any) => {
     if (b.booking_type === 'scheduled' || b.booking_type === 'slot') return true;
@@ -330,26 +333,20 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               </div>
             ) : memberSession ? (
               <div className="mb-4 p-3 rounded-xl bg-gc-panel/95 border border-gc-line backdrop-blur-md flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src="/gcnet/images/avatars/avatar-cat-1.png"
-                    alt=""
-                    width={32}
-                    height={32}
-                    className="w-8 h-8 rounded-full border border-gc-line shrink-0"
-                  />
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-extrabold text-gc-ink tracking-tight">
-                        Halo, @{memberProfile?.username || memberSession.user_metadata?.username || memberSession.email?.split("@")[0]}
+                <div className={`tier tier-${memberTier.rank} flex flex-1 items-center gap-3 min-w-0`}>
+                  <TierFace src={faceSrc(memberProfile ?? {})} size={48} />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="tier-name !text-base">
+                        {memberProfile?.full_name || memberProfile?.username || memberSession.user_metadata?.username || memberSession.email?.split("@")[0]}
                       </span>
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-gc-accent bg-gc-soft px-1.5 py-0.5 rounded">
-                        Member
-                      </span>
+                      {memberProfile && <TierBadge secs={memberProfile.play_secs ?? 0} />}
                     </div>
-                    <span className="text-xs text-gc-muted block">
-                      Saldo Deposit: <strong className="font-mono text-gc-ink">Rp {(memberProfile?.balance || 0).toLocaleString("id-ID")}</strong>
-                    </span>
+                    {memberProfile && (
+                      <span className="text-xs text-gc-muted block">
+                        {jam(memberTier.to - memberTier.hours)} lagi menuju {memberTier.next}. Saldo <strong className="text-gc-ink tabular-nums">Rp. {(memberProfile.balance || 0).toLocaleString("id-ID")}</strong>
+                      </span>
+                    )}
                   </div>
                 </div>
 

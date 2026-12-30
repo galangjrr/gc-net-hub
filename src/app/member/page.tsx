@@ -40,6 +40,10 @@ import Script from "next/script";
 import { supabase } from "@/lib/supabase";
 import { memberFetch } from "@/lib/member-fetch";
 import MemberTopup from "@/components/member-topup";
+import MemberPhoto from "@/components/member-photo";
+import { faceSrc, TierBadge, TierIdentity, TierList, TierProgress } from "@/components/tier";
+import { jam, tierOf } from "@/lib/tier";
+import { NAME_MAX } from "@/lib/member-card";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 
@@ -88,6 +92,11 @@ interface MemberProfile {
   balance: number;
   gc_user_id: string | null;
   has_pc_password?: boolean;
+  play_secs?: number;
+  avatar_idx?: number;
+  photo?: string;
+  photo_ok?: boolean;
+  avatar_url?: string | null;
   created_at: string;
 }
 
@@ -101,150 +110,6 @@ interface MemberBooking {
   pcs?: { name: string; type: string };
   pakets?: { name: string; price: number; duration_hours: number };
 }
-
-interface TierConfig {
-  name: string;
-  title: string;
-  badgeBg: string;
-  badgeText: string;
-  badgeBorder: string;
-  min: number;
-  max: number;
-  nextTier: string | null;
-  nextThreshold: number | null;
-  perks: string[];
-}
-
-const CAT_AVATARS = [
-  "/gcnet/images/avatars/avatar-cat-1.png",
-  "/gcnet/images/avatars/avatar-cat-2.png",
-  "/gcnet/images/avatars/avatar-cat-3.png",
-  "/gcnet/images/avatars/avatar-cat-4.png",
-] as const;
-
-function getMemberAvatar(seed?: string | null): string {
-  if (!seed) return CAT_AVATARS[0];
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  }
-  return CAT_AVATARS[hash % CAT_AVATARS.length];
-}
-
-function calculateTier(balance: number): TierConfig {
-  const safeBalance = Math.max(0, balance || 0);
-
-  if (safeBalance <= 50000) {
-    return {
-      name: "BRONZE",
-      title: "Starter",
-      badgeBg: "bg-gc-postpay-fill",
-      badgeText: "text-gc-postpay",
-      badgeBorder: "border-gc-postpay/35",
-      min: 0,
-      max: 50000,
-      nextTier: "SILVER",
-      nextThreshold: 50000,
-      perks: [
-        "Akses standard billing",
-        "Booking PC online",
-        "Simpan sisa durasi main"
-      ]
-    };
-  }
-
-  if (safeBalance <= 150000) {
-    return {
-      name: "SILVER",
-      title: "Scout",
-      badgeBg: "bg-gc-soft",
-      badgeText: "text-gc-ink",
-      badgeBorder: "border-gc-line-focus",
-      min: 50000,
-      max: 150000,
-      nextTier: "GOLD",
-      nextThreshold: 150000,
-      perks: [
-        "Bebas antrean kasir",
-        "Notifikasi WhatsApp giliran",
-        "Prioritas PC standard"
-      ]
-    };
-  }
-
-  if (safeBalance <= 350000) {
-    return {
-      name: "GOLD",
-      title: "Striker",
-      badgeBg: "bg-gc-postpay-fill",
-      badgeText: "text-gc-postpay",
-      badgeBorder: "border-gc-marka/50",
-      min: 150000,
-      max: 350000,
-      nextTier: "PLATINUM",
-      nextThreshold: 350000,
-      perks: [
-        "Akses bilik PC VIP",
-        "Badge rank di layar PC",
-        "Prioritas antrean kasir"
-      ]
-    };
-  }
-
-  if (safeBalance <= 700000) {
-    return {
-      name: "PLATINUM",
-      title: "Elite",
-      badgeBg: "bg-gc-accent/15",
-      badgeText: "text-gc-accent",
-      badgeBorder: "border-gc-accent/35",
-      min: 350000,
-      max: 700000,
-      nextTier: "DIAMOND",
-      nextThreshold: 700000,
-      perks: [
-        "Prioritas penuh booking PC",
-        "Akses bilik PC VIP",
-        "Layanan kasir prioritas"
-      ]
-    };
-  }
-
-  return {
-    name: "DIAMOND",
-    title: "Champion",
-    badgeBg: "bg-gc-prepay-fill",
-    badgeText: "text-gc-prepay",
-    badgeBorder: "border-gc-prepay/35",
-    min: 700000,
-    max: 1000000,
-    nextTier: null,
-    nextThreshold: null,
-    perks: [
-      "Akses bebas seluruh workstation PC",
-      "Layanan prioritas operator kasir",
-      "Badge champion eksklusif",
-      "Prioritas antrean utama"
-    ]
-  };
-}
-
-interface RankRoadmapItem {
-  name: string;
-  title: string;
-  threshold: number;
-  badgeBg: string;
-  badgeText: string;
-  badgeBorder: string;
-}
-
-const ALL_RANKS: RankRoadmapItem[] = [
-  { name: "BRONZE", title: "Starter", threshold: 0, badgeBg: "bg-gc-postpay-fill", badgeText: "text-gc-postpay", badgeBorder: "border-gc-postpay/35" },
-  { name: "SILVER", title: "Scout", threshold: 50000, badgeBg: "bg-gc-soft", badgeText: "text-gc-ink", badgeBorder: "border-gc-line-focus" },
-  { name: "GOLD", title: "Striker", threshold: 150000, badgeBg: "bg-gc-postpay-fill", badgeText: "text-gc-postpay", badgeBorder: "border-gc-marka/50" },
-  { name: "PLATINUM", title: "Elite", threshold: 350000, badgeBg: "bg-gc-accent/15", badgeText: "text-gc-accent", badgeBorder: "border-gc-accent/35" },
-  { name: "DIAMOND", title: "Champion", threshold: 700000, badgeBg: "bg-gc-prepay-fill", badgeText: "text-gc-prepay", badgeBorder: "border-gc-prepay/35" },
-];
 
 interface DailyQuestItem {
   id: string;
@@ -368,7 +233,7 @@ export default function MemberPage() {
 
   const DASHBOARD_TABS = [
     { id: "quests", label: "Misi Warnet" },
-    { id: "level", label: "Pangkat & Benefit" },
+    { id: "level", label: "Tier" },
     { id: "history", label: "Riwayat Booking" },
     { id: "profile", label: "Info Akun" },
   ] as const;
@@ -409,6 +274,8 @@ export default function MemberPage() {
   const handleCardMouseLeave = () => {
     setCardTilt({ rotateX: 0, rotateY: 0, glareX: 50, glareY: 50 });
   };
+
+  const [showPhoto, setShowPhoto] = useState(false);
 
   // Copy Member ID State
   const [copiedId, setCopiedId] = useState(false);
@@ -645,7 +512,7 @@ export default function MemberPage() {
         if (incomplete && setupAskedFor.current !== data.member.id) {
           setupAskedFor.current = data.member.id;
           setModalUsername(data.member.username || "");
-          setModalFullName(data.member.full_name || "");
+          setModalFullName((data.member.full_name || "").slice(0, NAME_MAX));
           setModalPhone(data.member.phone || "");
           setModalPcPassword("");
           setModalError(null);
@@ -668,7 +535,7 @@ export default function MemberPage() {
 
   const openEditModal = () => {
     setModalUsername(profile?.username || "");
-    setModalFullName(profile?.full_name || "");
+    setModalFullName((profile?.full_name || "").slice(0, NAME_MAX));
     setModalPhone(profile?.phone || "");
     setModalPcPassword("");
     setModalError(null);
@@ -968,19 +835,8 @@ export default function MemberPage() {
     );
   }
 
-  // Tier info calculation
   const currentBalance = profile?.balance || 0;
-  const currentTier = calculateTier(currentBalance);
-  
-  // Progress calculations
-  let progressPercent = 100;
-  let remainingToNext = 0;
-  if (currentTier.nextThreshold) {
-    const range = currentTier.nextThreshold - currentTier.min;
-    const gained = currentBalance - currentTier.min;
-    progressPercent = Math.min(100, Math.max(5, Math.round((gained / range) * 100)));
-    remainingToNext = Math.max(0, currentTier.nextThreshold - currentBalance);
-  }
+  const playSecs = profile?.play_secs ?? 0;
 
   // Virtual member code
   const memberCode = `GC-${(profile?.username || "PLAYER").toUpperCase().slice(0, 10)}`;
@@ -1011,7 +867,7 @@ export default function MemberPage() {
     }
   });
 
-  const memberAvatarSrc = getMemberAvatar(profile?.username || sessionUser?.email);
+  const memberAvatarSrc = faceSrc(profile ?? {});
 
   return (
     <div className="min-h-screen bg-gc-bg text-gc-ink py-8 px-4 sm:px-6 lg:px-10 relative flex flex-col">
@@ -1153,46 +1009,22 @@ export default function MemberPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#c58a1a]/35 dark:border-[#f7e2a8]/40 bg-[#f7ead1]/90 dark:bg-[#f7e2a8]/15 backdrop-blur-sm text-[#8a5d08] dark:text-[#fde6a6]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#c58a1a] dark:bg-[#fde6a6]" />
-                      <span className="font-mono font-bold tracking-wider text-xs uppercase">{currentTier.name}</span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowPhoto(true)}
+                      disabled={!profile}
+                      className="min-h-11 px-3.5 rounded-xl bg-white/80 hover:bg-white dark:bg-white/15 dark:hover:bg-white/25 border border-[#34548a]/20 dark:border-white/20 text-[#222944] dark:text-white text-xs font-bold flex items-center gap-1.5 transition"
+                    >
+                      <Pencil size={13} aria-hidden="true" /> Ubah foto
+                    </button>
                   </div>
 
-                  {/* Nickname & Identitas Akun */}
-                  <div className="flex items-center gap-3.5 pt-1">
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/80 dark:bg-white/15 border border-[#34548a]/15 dark:border-white/25 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
-                      <img
-                        src={memberAvatarSrc}
-                        alt={profile?.username || "Avatar Member"}
-                        width={64}
-                        height={64}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#222944] dark:text-white tracking-tight uppercase truncate">
-                          {profile?.username || sessionUser.email?.split("@")[0]}
-                        </h2>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#34548a]/10 dark:bg-[#a8dcf5]/20 border border-[#34548a]/25 dark:border-[#a8dcf5]/40 text-[#34548a] dark:text-[#d7e6ff] text-xs font-bold tracking-wide shrink-0">
-                          <CheckCircle2 size={12} className="shrink-0 text-[#34548a] dark:text-[#a8dcf5]" />
-                          <span>Verified</span>
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 mt-1 truncate">
-                        <span className="text-xs sm:text-sm text-[#a6710c] dark:text-[#fde6a6] font-bold">
-                          {currentTier.title}
-                        </span>
-                        <span className="text-[#34548a]/40 dark:text-[#a9c4fb]/50">•</span>
-                        <p className="text-xs sm:text-sm text-[#4e5775] dark:text-[#d7e6ff]/80 font-medium truncate">
-                          {profile?.full_name || sessionUser.email}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                  <TierIdentity
+                    src={memberAvatarSrc}
+                    name={profile?.full_name || profile?.username || sessionUser.email?.split("@")[0]}
+                    secs={playSecs}
+                    note={profile?.username ? `@${profile.username}` : undefined}
+                  />
 
                   {/* Saldo Deposit (Frosted Light Glass / Translucent Dark Glass) */}
                   <div className="rounded-xl bg-white/80 dark:bg-white/[0.08] backdrop-blur-md border border-[#34548a]/15 dark:border-white/15 p-4 sm:p-5">
@@ -1208,59 +1040,23 @@ export default function MemberPage() {
                         className="px-2.5 min-h-10 sm:min-h-0 sm:py-1 rounded-lg bg-[#e8eefb] hover:bg-[#dce6f8] dark:bg-white/10 dark:hover:bg-white/20 border border-[#34548a]/20 dark:border-white/15 text-[#222944] dark:text-white transition flex items-center gap-1.5 shrink-0 active:scale-95"
                       >
                         <span className="font-mono font-bold text-xs">{memberCode}</span>
-                        {copiedId ? (
-                          <Check size={12} className="text-[#34548a] dark:text-[#a8dcf5]" />
-                        ) : (
-                          <Copy size={12} className="text-[#565c78] dark:text-[#d7e6ff]/80" />
-                        )}
+                        <span className="relative w-3 h-3" aria-hidden="true">
+                          <Copy size={12} className={`absolute inset-0 transition duration-200 ${copiedId ? "opacity-0 scale-50 blur-[2px]" : ""}`} />
+                          <Check size={12} className={`absolute inset-0 transition duration-200 ${copiedId ? "" : "opacity-0 scale-50 blur-[2px]"}`} />
+                        </span>
+                        <span role="status" className="sr-only">{copiedId ? "ID member tersalin" : ""}</span>
                       </button>
                     </div>
 
                     <div className="flex items-baseline gap-2">
-                      <span className="text-sm font-extrabold text-[#a6710c] dark:text-[#fde6a6] font-mono tracking-wider">
-                        IDR
-                      </span>
                       <span className="text-3xl sm:text-4xl font-extrabold font-mono tabular-nums tracking-tight text-[#222944] dark:text-white">
-                        {currentBalance.toLocaleString("id-ID")}
+                        Rp. {currentBalance.toLocaleString("id-ID")}
                       </span>
                     </div>
                   </div>
 
-                  {/* HUD Progres Rank Member */}
-                  <div className="rounded-xl bg-white/75 dark:bg-white/[0.07] border border-[#34548a]/12 dark:border-white/12 p-4 space-y-2.5 relative overflow-hidden">
-                    <div className="flex items-center justify-between text-xs relative z-10">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-[#222944] dark:text-white uppercase tracking-wider">
-                          Rank {currentTier.name}
-                        </span>
-                        {currentTier.nextTier && (
-                          <span className="text-xs text-[#565c78] dark:text-[#d7e6ff]/75 font-medium">
-                            menuju {currentTier.nextTier}
-                          </span>
-                        )}
-                      </div>
-                      <span className="font-mono tabular-nums font-extrabold text-[#34548a] dark:text-[#a8dcf5] text-sm">
-                        {progressPercent}%
-                      </span>
-                    </div>
-
-                    <div className="w-full h-2 rounded-full bg-[#34548a]/12 dark:bg-white/15 overflow-hidden relative z-10">
-                      <div 
-                        className="h-full rounded-full bg-gradient-to-r from-[#34548a] to-[#7aa2f7] dark:from-[#a8dcf5] dark:to-[#f0cde0] transition-all duration-700"
-                        style={{ width: `${Math.max(4, progressPercent)}%` }}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs text-[#565c78] dark:text-[#d7e6ff]/75 font-mono tabular-nums relative z-10">
-                      <span>IDR {currentBalance.toLocaleString("id-ID")}</span>
-                      {currentTier.nextTier ? (
-                        <span className="text-[#222944] dark:text-white font-semibold">
-                          Isi IDR {remainingToNext.toLocaleString("id-ID")} lagi
-                        </span>
-                      ) : (
-                        <span className="text-[#a6710c] dark:text-[#fde6a6] font-bold">Pangkat Tertinggi</span>
-                      )}
-                    </div>
+                  <div className="rounded-xl bg-white/75 dark:bg-white/[0.07] border border-[#34548a]/12 dark:border-white/12 p-4">
+                    <TierProgress secs={playSecs} />
                   </div>
                 </div>
 
@@ -1349,7 +1145,7 @@ export default function MemberPage() {
                   </p>
                 </motion.div>
 
-                {/* 3. Privilese Pangkat */}
+                {/* 3. Tier berikutnya */}
                 <motion.div 
                   whileHover={{ scale: 1.01, y: -2 }}
                   transition={{ duration: 0.15 }}
@@ -1361,18 +1157,15 @@ export default function MemberPage() {
                         <ShieldCheck size={16} />
                       </div>
                       <span className="text-xs font-bold text-gc-muted uppercase tracking-wider">
-                        <span className="hidden sm:inline">Privilese </span>{currentTier.name}
+                        Tier berikutnya
                       </span>
                     </div>
-                    <span className="hidden sm:inline text-xs font-mono font-bold text-gc-accent bg-gc-panel px-2 py-0.5 rounded-md border border-gc-line">
-                      {currentTier.title}
-                    </span>
                   </div>
                   <div className="text-base sm:text-lg font-bold text-gc-ink tracking-tight pt-0.5 break-words">
-                    {currentTier.perks?.[0] || "Akses standard billing"}
+                    {tierOf(playSecs).next}
                   </div>
                   <p className="hidden sm:block text-xs text-gc-muted font-medium leading-relaxed">
-                    Hak istimewa aktif member pangkat {currentTier.name}
+                    Kurang {jam(tierOf(playSecs).to - tierOf(playSecs).hours)} main lagi
                   </p>
                 </motion.div>
 
@@ -1506,10 +1299,9 @@ export default function MemberPage() {
                   className="flex-1 flex flex-col justify-between w-full select-none"
                 >
                 
-                {/* TAB 1: PANGKAT & BENEFIT */}
+                {/* TAB 1: TIER */}
                 {activeTab === "level" && (
                   <div className="flex-1 flex flex-col justify-between space-y-4">
-                    {/* Header Pangkat Tanpa Kata Tier */}
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center gap-2.5">
                         <div className="w-9 h-9 rounded-xl bg-gc-soft border border-gc-line flex items-center justify-center text-gc-accent shrink-0">
@@ -1517,72 +1309,20 @@ export default function MemberPage() {
                         </div>
                         <div>
                           <h3 className="text-base sm:text-lg font-extrabold uppercase text-gc-ink tracking-wide">
-                            Pangkat Akun
+                            Tier kamu
                           </h3>
                           <p className="text-xs text-gc-muted font-medium">
-                            Kumpulkan saldo deposit untuk naik pangkat dan buka prioritas PC
+                            Naik sendiri dari total jam main di warnet, dan tidak pernah turun
                           </p>
                         </div>
                       </div>
 
-                      <span className={`text-xs font-extrabold uppercase px-3 py-1 rounded-full border ${currentTier.badgeBg} ${currentTier.badgeText} ${currentTier.badgeBorder} tracking-wider`}>
-                        {currentTier.name}
-                      </span>
+                      <span className={`tier tier-${tierOf(playSecs).rank}`}><TierBadge secs={playSecs} /></span>
                     </div>
 
-                    {/* Tangga Pangkat Gamer */}
-                    <div className="space-y-2 flex-1 flex flex-col justify-center">
-                      <span className="text-xs uppercase font-bold text-gc-muted tracking-wider block">
-                        Daftar Tingkatan Pangkat
-                      </span>
-                      <div className="space-y-2">
-                        {ALL_RANKS.map((rank, idx) => {
-                          const isCurrent = currentTier.name === rank.name;
-                          const isUnlocked = currentBalance >= rank.threshold;
-                          return (
-                            <div 
-                              key={idx}
-                              className={`p-3 px-4 rounded-xl border transition flex items-center justify-between gap-3 ${
-                                isCurrent
-                                  ? "bg-gc-soft border-gc-accent shadow-xs"
-                                  : isUnlocked
-                                  ? "bg-gc-panel border-gc-line hover:border-gc-line-focus"
-                                  : "bg-gc-bg/60 border-gc-line opacity-65"
-                              }`}
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className={`text-xs font-extrabold uppercase px-2.5 py-0.5 rounded border ${rank.badgeBg} ${rank.badgeText} ${rank.badgeBorder} tracking-wider shrink-0`}>
-                                  {rank.name}
-                                </span>
-                                <span className="text-xs sm:text-sm font-bold text-gc-ink truncate">
-                                  {rank.title}
-                                </span>
-                              </div>
-
-                              <div className="flex items-center gap-3 shrink-0">
-                                <span className="text-xs sm:text-sm font-mono tabular-nums text-gc-muted">
-                                  {rank.threshold === 0 ? "Akun Baru" : `IDR ${rank.threshold.toLocaleString("id-ID")}`}
-                                </span>
-                                {isCurrent ? (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gc-prepay-fill text-gc-prepay text-xs font-bold border border-gc-prepay/30">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-gc-prepay animate-pulse" />
-                                    <span>Aktif</span>
-                                  </span>
-                                ) : isUnlocked ? (
-                                  <span className="text-gc-prepay text-xs flex items-center gap-1 font-bold">
-                                    <Check size={13} />
-                                    <span className="text-xs hidden sm:inline">Terbuka</span>
-                                  </span>
-                                ) : (
-                                  <span className="text-gc-muted text-xs font-bold uppercase">
-                                    Terkunci
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                    <div className="flex-1 flex flex-col justify-center gap-3">
+                      <TierList secs={playSecs} />
+                      <p className="text-xs text-gc-muted">Setelah Immortal, kamu dapat satu bintang tiap 500 jam main.</p>
                     </div>
 
                     {/* Ringkasan Booking Member */}
@@ -1951,7 +1691,7 @@ export default function MemberPage() {
                     Portal Billing Member
                   </h2>
                   <p className="text-xs sm:text-sm text-gc-muted font-medium max-w-lg leading-relaxed">
-                    Akses akun personal, akumulasi EXP sesi, dan kelola saldo workstation GC-Net.
+                    Isi waktu main, cek riwayat booking, dan naikkan tier dari jam main kamu.
                   </p>
                 </div>
 
@@ -1994,110 +1734,18 @@ export default function MemberPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#c58a1a]/35 dark:border-[#f7e2a8]/40 bg-[#f7ead1]/90 dark:bg-[#f7e2a8]/15 backdrop-blur-sm text-[#8a5d08] dark:text-[#fde6a6]">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#c58a1a] dark:bg-[#fde6a6]" />
-                        <span className="font-mono font-bold tracking-wider text-xs uppercase">GOLD</span>
-                      </div>
                     </div>
 
-                    {/* Identitas Player Preview */}
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/80 dark:bg-white/15 border border-[#34548a]/15 dark:border-white/25 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
-                        <img
-                          src="/gcnet/images/avatars/avatar-cat-2.png"
-                          alt="Avatar Member Preview"
-                          width={56}
-                          height={56}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-xl sm:text-2xl font-extrabold text-[#222944] dark:text-white tracking-tight uppercase truncate">
-                            PRO_GAMER_GC
-                          </h3>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#34548a]/10 dark:bg-[#a8dcf5]/20 border border-[#34548a]/25 dark:border-[#a8dcf5]/40 text-[#34548a] dark:text-[#d7e6ff] text-xs font-bold shrink-0">
-                            <CheckCircle2 size={12} className="text-[#34548a] dark:text-[#a8dcf5]" />
-                            <span>Verified</span>
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-xs">
-                          <span className="text-[#a6710c] dark:text-[#fde6a6] font-bold">Striker</span>
-                          <span className="text-[#34548a]/40 dark:text-[#a9c4fb]/50">•</span>
-                          <span className="text-[#4e5775] dark:text-[#d7e6ff]/80">Member Aktif Workstation GC Net</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Saldo & Info Sesi (Frosted Light Glass / Translucent Dark Glass) */}
-                    <div className="rounded-xl bg-white/80 dark:bg-white/[0.08] backdrop-blur-md border border-[#34548a]/15 dark:border-white/15 p-4 space-y-3">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-[#565c78] dark:text-[#d7e6ff]/75 font-bold uppercase tracking-wider text-xs">Simulasi Saldo</span>
-                        <span className="font-mono font-bold text-[#34548a] dark:text-[#d7e6ff] text-xs">ID: GC-7749-VIP</span>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-2xl sm:text-3xl font-extrabold text-[#222944] dark:text-white font-mono tabular-nums">Rp 250.000</span>
-                        <span className="text-xs text-[#a6710c] dark:text-[#fde6a6] font-bold">Rank Striker Aktif</span>
-                      </div>
-
-                      <div className="pt-2.5 border-t border-[#34548a]/15 dark:border-white/15 grid grid-cols-2 gap-2 text-xs">
-                        <div>
-                          <span className="text-xs text-[#565c78] dark:text-[#d7e6ff]/70 uppercase font-bold block">Biaya Login Sesi</span>
-                          <span className="text-[#222944] dark:text-white font-mono font-bold">Rp 2.000 per Sesi</span>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-xs text-[#565c78] dark:text-[#d7e6ff]/70 uppercase font-bold block">Masa Aktif Akun</span>
-                          <span className="text-[#4e7a3f] dark:text-[#a8dcf5] font-mono font-bold">30 Hari Perpanjangan</span>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5 pt-1">
-                        <div className="flex justify-between text-xs text-[#565c78] dark:text-[#d7e6ff]/75 font-bold uppercase">
-                          <span>Sistem EXP Pangkat Billing</span>
-                          <span className="text-[#34548a] dark:text-[#a8dcf5] font-mono">Integrasi GC Hub</span>
-                        </div>
-                        <div className="w-full h-1.5 bg-[#34548a]/12 dark:bg-white/15 rounded-full overflow-hidden">
-                          <div className="h-full bg-gradient-to-r from-[#34548a] to-[#7aa2f7] dark:from-[#a8dcf5] dark:to-[#f0cde0] rounded-full w-[65%]" />
-                        </div>
-                      </div>
+                    <TierIdentity src={faceSrc({ avatar_idx: 2 })} name="Nama kamu" secs={112 * 3600} note="Contoh kartu member" />
+                    <div className="rounded-xl bg-white/80 dark:bg-white/[0.08] backdrop-blur-md border border-[#34548a]/15 dark:border-white/15 p-4">
+                      <TierProgress secs={112 * 3600} />
                     </div>
                   </div>
                 </div>
 
-                {/* Strip 5 Pangkat Member (Roadmap Tier Gamer) */}
                 <div className="space-y-2.5 max-w-lg">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-gc-muted uppercase tracking-wider text-xs">
-                      Tingkatan Pangkat Gamer
-                    </span>
-                    <span className="text-xs text-gc-ink font-medium">Akumulasi EXP Sesi Main</span>
-                  </div>
-
-                  <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-                    {ALL_RANKS.map((rank, idx) => {
-                      const tierLabels = ["Tier I", "Tier II", "Tier III", "Tier IV", "Tier V"];
-                      return (
-                        <div
-                          key={idx}
-                          className={`p-2 sm:p-2.5 rounded-xl border text-center transition ${
-                            rank.name === "GOLD"
-                              ? "bg-gc-postpay-fill border-gc-marka/60 shadow-xs"
-                              : "bg-gc-panel border-gc-line"
-                          }`}
-                        >
-                          <div className={`text-xs sm:text-xs font-extrabold uppercase tracking-wider ${rank.badgeText}`}>
-                            {rank.name}
-                          </div>
-                          <div className="text-xs sm:text-xs font-bold text-gc-ink mt-0.5 break-words leading-tight">
-                            {rank.title}
-                          </div>
-                          <div className="text-xs font-mono text-gc-muted mt-1">
-                            {tierLabels[idx]}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <p className="text-xs text-gc-muted"><b className="text-gc-ink">Tier member</b> naik dari total jam main kamu.</p>
+                  <TierList secs={null} />
                 </div>
               </div>
 
@@ -2500,6 +2148,16 @@ export default function MemberPage() {
           <MemberTopup username={profile?.username || ""} onClose={closeTopup} onPaid={refreshBalance} />
         )}
 
+        {showPhoto && profile && (
+          <MemberPhoto
+            look={profile}
+            photoOk={profile.photo_ok !== false}
+            hasGoogle={!!profile.avatar_url}
+            onSaved={(look) => setProfile((p) => (p ? { ...p, avatar_idx: look.avatar_idx ?? 1, photo: look.photo ?? "" } : p))}
+            onClose={() => setShowPhoto(false)}
+          />
+        )}
+
         {/* ── MODAL UBAH DATA DIRI ── */}
         <AnimatePresence>
           {showProfileModal && (
@@ -2571,7 +2229,7 @@ export default function MemberPage() {
 
                   <div>
                     <label className="text-xs font-bold text-gc-ink uppercase tracking-wider block mb-1.5">
-                      Nama Lengkap
+                      Nama Tampilan
                     </label>
                     <div className="relative">
                       <User className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gc-muted" size={16} />
@@ -2579,7 +2237,8 @@ export default function MemberPage() {
                         type="text"
                         value={modalFullName}
                         onChange={(e) => setModalFullName(e.target.value)}
-                        placeholder="Nama asli kamu"
+                        maxLength={NAME_MAX}
+                        placeholder="Nama yang muncul di kartu member"
                         className="w-full bg-gc-soft border border-gc-line focus:border-gc-accent pl-10 pr-4 py-3 rounded-xl text-xs sm:text-sm font-bold text-gc-ink outline-none transition placeholder:text-gc-muted"
                       />
                     </div>
