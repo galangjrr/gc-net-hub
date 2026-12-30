@@ -233,6 +233,10 @@ export async function fetchMidtransOrderProof(orderId: string): Promise<Midtrans
  * Safe to call any number of times: the update only flips unpaid to paid.
  */
 export async function syncOrderPayment(orderId: string): Promise<{ paid: boolean; status: string }> {
+  if (/^TU/.test(orderId)) {
+    const { syncTopup } = await import("@/lib/topup-store");
+    return syncTopup(orderId);
+  }
   const parsed = parseOrderId(orderId);
   if (!parsed) return { paid: false, status: "invalid_order" };
   // Loaded here so the pure helpers above stay importable without Supabase env (scripts/test-midtrans.mjs).

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { 
   User, 
@@ -39,6 +39,7 @@ import Link from "next/link";
 import Script from "next/script";
 import { supabase } from "@/lib/supabase";
 import { memberFetch } from "@/lib/member-fetch";
+import MemberTopup from "@/components/member-topup";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 
@@ -301,7 +302,7 @@ const DAILY_QUESTS: DailyQuestItem[] = [
     id: "quest-2",
     tag: "TANTANGAN",
     title: "Top Up Saldo",
-    desc: "Isi ulang saldo deposit minimal Rp 20.000 langsung di kasir.",
+    desc: "Isi waktu main lewat QRIS di halaman ini atau langsung di kasir.",
     icon: Zap,
     status: "in_progress",
     progressCurrent: 0,
@@ -462,6 +463,17 @@ export default function MemberPage() {
 
   // Topup Info Modal State
   const [showTopupInfoModal, setShowTopupInfoModal] = useState(false);
+  const closeTopup = useCallback(() => setShowTopupInfoModal(false), []);
+  // Hub mengirim saldo baru setelah paketnya masuk, jadi dibaca lagi agak belakangan.
+  const refreshBalance = useCallback(() => {
+    for (const wait of [45_000, 90_000, 150_000]) {
+      setTimeout(async () => {
+        const res = await memberFetch("/api/member/profile").catch(() => null);
+        const data = res?.ok ? await res.json() : null;
+        if (data?.member) setProfile((p) => (p ? { ...p, balance: data.member.balance } : p));
+      }, wait);
+    }
+  }, []);
 
   // Forgot Password Modal State
   const [showForgotModal, setShowForgotModal] = useState(false);
@@ -1009,9 +1021,9 @@ export default function MemberPage() {
       <div className="w-full max-w-7xl mx-auto space-y-6 flex-1 flex flex-col">
         
         {/* Navigation Breadcrumb & Header */}
-        <header className="flex items-center justify-between pb-5 border-b border-gc-line flex-wrap gap-4 shrink-0">
+        <header className="flex items-center justify-between pb-4 sm:pb-5 border-b border-gc-line flex-wrap gap-4 shrink-0">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-xl bg-gc-panel border border-gc-line flex items-center justify-center text-gc-accent shrink-0 shadow-xs">
+            <div className="hidden sm:flex w-12 h-12 rounded-xl bg-gc-panel border border-gc-line items-center justify-center text-gc-accent shrink-0 shadow-xs">
               <Gamepad2 size={24} />
             </div>
             <div>
@@ -1022,13 +1034,13 @@ export default function MemberPage() {
             </div>
           </div>
           
-          <div className="flex items-center gap-2.5">
+          <div className={sessionUser ? "grid grid-cols-2 w-full sm:w-auto sm:flex items-center gap-2.5" : "hidden sm:flex items-center gap-2.5"}>
             {sessionUser && (
               <>
                 <button
                   type="button"
                   onClick={() => setShowTopupInfoModal(true)}
-                  className="text-xs sm:text-sm font-bold text-gc-ink bg-gc-panel hover:bg-gc-hover border border-gc-line hover:border-gc-line-focus transition flex items-center gap-2 uppercase tracking-wider px-4 py-2.5 rounded-xl shadow-xs"
+                  className="h-12 sm:h-auto justify-center text-sm font-bold text-gc-ink bg-gc-panel hover:bg-gc-hover border border-gc-line hover:border-gc-line-focus transition flex items-center gap-2 sm:uppercase sm:tracking-wider px-4 py-2.5 rounded-xl shadow-xs"
                 >
                   <CreditCard size={15} className="text-gc-accent" />
                   <span>Isi Saldo</span>
@@ -1037,7 +1049,7 @@ export default function MemberPage() {
                   type="button"
                   onClick={handleLogout}
                   disabled={actionLoading}
-                  className="text-xs sm:text-sm font-bold text-gc-red bg-gc-red-soft hover:opacity-90 border border-gc-red/30 transition flex items-center gap-2 uppercase tracking-wider px-4 py-2.5 rounded-xl shadow-xs active:scale-[0.99] disabled:opacity-50"
+                  className="hidden sm:flex text-sm font-bold text-gc-red bg-gc-red-soft hover:opacity-90 border border-gc-red/30 transition items-center gap-2 uppercase tracking-wider px-4 py-2.5 rounded-xl shadow-xs active:scale-[0.99] disabled:opacity-50"
                   title="Keluar dari akun member"
                 >
                   <LogOut size={15} />
@@ -1047,7 +1059,7 @@ export default function MemberPage() {
             )}
             <Link
               href="/"
-              className="text-xs sm:text-sm font-extrabold text-gc-on-accent bg-gc-accent hover:bg-gc-accent-hover transition flex items-center gap-2 uppercase tracking-wider px-5 py-2.5 rounded-xl shadow-xs active:scale-[0.99]"
+              className="h-12 sm:h-auto justify-center text-sm font-bold sm:font-extrabold text-gc-on-accent bg-gc-accent hover:bg-gc-accent-hover transition flex items-center gap-2 sm:uppercase sm:tracking-wider px-5 py-2.5 rounded-xl shadow-xs active:scale-[0.99]"
             >
               <span>Booking PC</span>
               <ArrowRight size={16} />
@@ -1070,7 +1082,7 @@ export default function MemberPage() {
               
               {/* PANEL KIRI: KARTU MEMBER VIP 3D (5 KOLOM) */}
               <div 
-                className="lg:col-span-5 relative rounded-2xl p-[1px] group transition-all duration-300 ease-out hover:-translate-y-1 flex flex-col min-h-[490px] sm:min-h-[510px]"
+                className="lg:col-span-5 relative rounded-2xl p-[1px] group transition-all duration-300 ease-out hover:-translate-y-1 flex flex-col sm:min-h-[510px]"
                 style={{ perspective: "1000px" }}
                 onMouseMove={handleCardMouseMove}
                 onMouseLeave={handleCardMouseLeave}
@@ -1087,7 +1099,7 @@ export default function MemberPage() {
                 />
 
                 {/* Kartu Utama dengan Artwork Vektor GC Net Brand Palette (Light & Dark) */}
-                <div className="relative w-full h-full rounded-[15px] bg-[#edf2fc] dark:bg-[#2d3756] p-6 sm:p-7 overflow-hidden flex flex-col justify-between shadow-[0_14px_34px_rgba(52,84,138,0.14)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.55)]">
+                <div className="relative w-full h-full rounded-[15px] bg-[#edf2fc] dark:bg-[#2d3756] p-5 sm:p-7 overflow-hidden flex flex-col justify-between gap-5 shadow-[0_14px_34px_rgba(52,84,138,0.14)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.55)]">
                   {/* Vector Card Background: Light & Dark */}
                   <img
                     src="/gcnet/brand/member-card-light.svg"
@@ -1135,7 +1147,7 @@ export default function MemberPage() {
                           height={22}
                           className="w-[22px] h-[22px] shrink-0"
                         />
-                        <span className="text-[11px] font-mono tracking-[0.16em] text-[#34548a] dark:text-[#d7e6ff] uppercase font-extrabold">
+                        <span className="text-xs font-mono tracking-[0.16em] text-[#34548a] dark:text-[#d7e6ff] uppercase font-extrabold">
                           GC MEMBER
                         </span>
                       </div>
@@ -1164,7 +1176,7 @@ export default function MemberPage() {
                         <h2 className="text-2xl sm:text-3xl font-extrabold text-[#222944] dark:text-white tracking-tight uppercase truncate">
                           {profile?.username || sessionUser.email?.split("@")[0]}
                         </h2>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#34548a]/10 dark:bg-[#a8dcf5]/20 border border-[#34548a]/25 dark:border-[#a8dcf5]/40 text-[#34548a] dark:text-[#d7e6ff] text-[11px] font-bold tracking-wide shrink-0">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#34548a]/10 dark:bg-[#a8dcf5]/20 border border-[#34548a]/25 dark:border-[#a8dcf5]/40 text-[#34548a] dark:text-[#d7e6ff] text-xs font-bold tracking-wide shrink-0">
                           <CheckCircle2 size={12} className="shrink-0 text-[#34548a] dark:text-[#a8dcf5]" />
                           <span>Verified</span>
                         </span>
@@ -1185,7 +1197,7 @@ export default function MemberPage() {
                   {/* Saldo Deposit (Frosted Light Glass / Translucent Dark Glass) */}
                   <div className="rounded-xl bg-white/80 dark:bg-white/[0.08] backdrop-blur-md border border-[#34548a]/15 dark:border-white/15 p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="text-[11px] uppercase text-[#565c78] dark:text-[#d7e6ff]/75 font-bold tracking-wider">
+                      <span className="text-xs uppercase text-[#565c78] dark:text-[#d7e6ff]/75 font-bold tracking-wider">
                         Saldo Deposit
                       </span>
 
@@ -1193,7 +1205,7 @@ export default function MemberPage() {
                         type="button"
                         onClick={() => handleCopyMemberId(memberCode)}
                         title="Salin ID Member"
-                        className="px-2.5 py-1 rounded-lg bg-[#e8eefb] hover:bg-[#dce6f8] dark:bg-white/10 dark:hover:bg-white/20 border border-[#34548a]/20 dark:border-white/15 text-[#222944] dark:text-white transition flex items-center gap-1.5 shrink-0 active:scale-95"
+                        className="px-2.5 min-h-10 sm:min-h-0 sm:py-1 rounded-lg bg-[#e8eefb] hover:bg-[#dce6f8] dark:bg-white/10 dark:hover:bg-white/20 border border-[#34548a]/20 dark:border-white/15 text-[#222944] dark:text-white transition flex items-center gap-1.5 shrink-0 active:scale-95"
                       >
                         <span className="font-mono font-bold text-xs">{memberCode}</span>
                         {copiedId ? (
@@ -1256,11 +1268,11 @@ export default function MemberPage() {
             </div>
 
             {/* PANEL KANAN: PANEL COMMAND HUD GAMER (7 KOLOM) */}
-            <div className="lg:col-span-7 rounded-2xl bg-gc-panel border border-gc-line p-6 sm:p-7 shadow-sm flex flex-col justify-between relative overflow-hidden min-h-[490px] sm:min-h-[510px]">
+            <div className="lg:col-span-7 rounded-2xl bg-gc-panel border border-gc-line p-4 sm:p-7 shadow-sm flex flex-col justify-between relative overflow-hidden sm:min-h-[510px]">
               {/* Header HUD */}
               <div className="flex items-center justify-between pb-3.5 border-b border-gc-line relative z-10">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-gc-soft border border-gc-line flex items-center justify-center text-gc-accent shadow-xs">
+                  <div className="hidden sm:flex w-9 h-9 rounded-xl bg-gc-soft border border-gc-line items-center justify-center text-gc-accent shadow-xs">
                     <Sparkles size={18} />
                   </div>
                   <div>
@@ -1273,7 +1285,7 @@ export default function MemberPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-gc-prepay-fill border border-gc-prepay/30">
+                <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-gc-prepay-fill border border-gc-prepay/30">
                   <span className="w-2 h-2 rounded-full bg-gc-prepay animate-pulse" />
                   <span className="text-xs font-mono font-bold text-gc-prepay uppercase">
                     10 Unit Aktif
@@ -1282,7 +1294,7 @@ export default function MemberPage() {
               </div>
 
               {/* Grid 4 Kartu Interaktif */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 py-4 relative z-10 flex-1 content-center">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 py-4 relative z-10 flex-1 content-center">
                 {/* 1. PC Jagoan */}
                 <motion.div 
                   whileHover={{ scale: 1.01, y: -2 }}
@@ -1298,15 +1310,15 @@ export default function MemberPage() {
                         PC Jagoan
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono font-bold text-gc-prepay bg-gc-prepay-fill px-2 py-0.5 rounded-md border border-gc-prepay/25">
+                    <span className="hidden sm:inline text-xs font-mono font-bold text-gc-prepay bg-gc-prepay-fill px-2 py-0.5 rounded-md border border-gc-prepay/25">
                       Favorit
                     </span>
                   </div>
                   <div className="text-lg sm:text-xl font-extrabold text-gc-ink font-mono tracking-tight pt-0.5">
                     {favoritePc}
                   </div>
-                  <p className="text-xs text-gc-muted font-medium">
-                    Meja gaming yang paling sering lu pesan
+                  <p className="hidden sm:block text-xs text-gc-muted font-medium">
+                    Meja gaming yang paling sering kamu pesan
                   </p>
                 </motion.div>
 
@@ -1325,15 +1337,15 @@ export default function MemberPage() {
                         Paket Andalan
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono font-bold text-gc-postpay bg-gc-postpay-fill px-2 py-0.5 rounded-md border border-gc-postpay/25">
+                    <span className="hidden sm:inline text-xs font-mono font-bold text-gc-postpay bg-gc-postpay-fill px-2 py-0.5 rounded-md border border-gc-postpay/25">
                       Billing
                     </span>
                   </div>
                   <div className="text-lg sm:text-xl font-extrabold text-gc-ink truncate tracking-tight pt-0.5">
                     {favoritePaket}
                   </div>
-                  <p className="text-xs text-gc-muted font-medium leading-relaxed">
-                    Pilihan paket main yang paling rutin lu ambil
+                  <p className="hidden sm:block text-xs text-gc-muted font-medium leading-relaxed">
+                    Pilihan paket main yang paling rutin kamu ambil
                   </p>
                 </motion.div>
 
@@ -1341,7 +1353,7 @@ export default function MemberPage() {
                 <motion.div 
                   whileHover={{ scale: 1.01, y: -2 }}
                   transition={{ duration: 0.15 }}
-                  className="p-4 rounded-xl bg-gc-soft border border-gc-line hover:border-gc-line-focus transition-all duration-200 space-y-2 cursor-default"
+                  className="col-span-2 sm:col-span-1 p-4 rounded-xl bg-gc-soft border border-gc-line hover:border-gc-line-focus transition-all duration-200 space-y-2 cursor-default"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -1349,17 +1361,17 @@ export default function MemberPage() {
                         <ShieldCheck size={16} />
                       </div>
                       <span className="text-xs font-bold text-gc-muted uppercase tracking-wider">
-                        Privilese {currentTier.name}
+                        <span className="hidden sm:inline">Privilese </span>{currentTier.name}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono font-bold text-gc-accent bg-gc-panel px-2 py-0.5 rounded-md border border-gc-line">
+                    <span className="hidden sm:inline text-xs font-mono font-bold text-gc-accent bg-gc-panel px-2 py-0.5 rounded-md border border-gc-line">
                       {currentTier.title}
                     </span>
                   </div>
                   <div className="text-base sm:text-lg font-bold text-gc-ink tracking-tight pt-0.5 break-words">
                     {currentTier.perks?.[0] || "Akses standard billing"}
                   </div>
-                  <p className="text-xs text-gc-muted font-medium leading-relaxed">
+                  <p className="hidden sm:block text-xs text-gc-muted font-medium leading-relaxed">
                     Hak istimewa aktif member pangkat {currentTier.name}
                   </p>
                 </motion.div>
@@ -1370,7 +1382,7 @@ export default function MemberPage() {
                   whileHover={{ scale: 1.01, y: -2 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => window.dispatchEvent(new Event("gc-open-member-chat"))}
-                  className="p-4 rounded-xl bg-gc-soft hover:bg-gc-hover border border-gc-accent/40 hover:border-gc-accent text-left transition-all duration-200 space-y-2 flex flex-col justify-between group/chat cursor-pointer"
+                  className="col-span-2 sm:col-span-1 p-4 rounded-xl bg-gc-soft hover:bg-gc-hover border border-gc-accent/40 hover:border-gc-accent text-left transition-all duration-200 space-y-2 flex flex-col justify-between group/chat cursor-pointer"
                 >
                   <div className="flex items-center justify-between w-full">
                     <div className="flex items-center gap-2.5">
@@ -1399,8 +1411,8 @@ export default function MemberPage() {
               </div>
 
               {/* Footer Mini HUD */}
-              <div className="flex items-center justify-between pt-3 border-t border-gc-line text-xs text-gc-muted font-mono relative z-10">
-                <span>Member ID: {memberCode}</span>
+              <div className="flex items-center justify-between gap-3 pt-3 border-t border-gc-line text-xs text-gc-muted font-mono relative z-10">
+                <span className="hidden sm:inline">Member ID: {memberCode}</span>
                 <span className="text-gc-ink font-semibold tabular-nums">Total Booking: {bookings.length} Pesanan</span>
               </div>
             </div>
@@ -1408,10 +1420,10 @@ export default function MemberPage() {
           </div>
 
           {/* ── TINGKAT 2: PANGGUNG TAB HUB AKTIVITAS LEBAR PENUH (FUL KE BAWAH & 3D GESER) ── */}
-          <div className="rounded-2xl bg-gc-panel border border-gc-line p-5 sm:p-6 shadow-sm flex-1 flex flex-col justify-between min-h-[460px] sm:min-h-[520px]">
+          <div className="rounded-2xl bg-gc-panel border border-gc-line p-4 sm:p-6 shadow-sm flex-1 flex flex-col justify-between min-h-[460px] sm:min-h-[520px]">
             
             {/* Header Tab Terintegrasi dengan Animasi Sliding Pill */}
-            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-gc-soft border border-gc-line overflow-x-auto relative shrink-0">
+            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-gc-soft border border-gc-line overflow-x-auto no-scrollbar relative shrink-0">
               {DASHBOARD_TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -1419,7 +1431,7 @@ export default function MemberPage() {
                     key={tab.id}
                     type="button"
                     onClick={() => handleTabChange(tab.id)}
-                    className={`relative flex-1 py-2.5 px-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider rounded-lg transition-colors whitespace-nowrap z-10 cursor-pointer ${
+                    className={`relative flex-1 min-h-11 px-3 text-sm font-bold sm:font-extrabold sm:uppercase sm:tracking-wider rounded-lg transition-colors whitespace-nowrap z-10 cursor-pointer ${
                       isActive ? "text-gc-on-accent" : "text-gc-muted hover:text-gc-ink"
                     }`}
                   >
@@ -1539,7 +1551,7 @@ export default function MemberPage() {
                               }`}
                             >
                               <div className="flex items-center gap-3 min-w-0">
-                                <span className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded border ${rank.badgeBg} ${rank.badgeText} ${rank.badgeBorder} tracking-wider shrink-0`}>
+                                <span className={`text-xs font-extrabold uppercase px-2.5 py-0.5 rounded border ${rank.badgeBg} ${rank.badgeText} ${rank.badgeBorder} tracking-wider shrink-0`}>
                                   {rank.name}
                                 </span>
                                 <span className="text-xs sm:text-sm font-bold text-gc-ink truncate">
@@ -1552,14 +1564,14 @@ export default function MemberPage() {
                                   {rank.threshold === 0 ? "Akun Baru" : `IDR ${rank.threshold.toLocaleString("id-ID")}`}
                                 </span>
                                 {isCurrent ? (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gc-prepay-fill text-gc-prepay text-[10px] font-bold border border-gc-prepay/30">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gc-prepay-fill text-gc-prepay text-xs font-bold border border-gc-prepay/30">
                                     <span className="w-1.5 h-1.5 rounded-full bg-gc-prepay animate-pulse" />
                                     <span>Aktif</span>
                                   </span>
                                 ) : isUnlocked ? (
                                   <span className="text-gc-prepay text-xs flex items-center gap-1 font-bold">
                                     <Check size={13} />
-                                    <span className="text-[10px] hidden sm:inline">Terbuka</span>
+                                    <span className="text-xs hidden sm:inline">Terbuka</span>
                                   </span>
                                 ) : (
                                   <span className="text-gc-muted text-xs font-bold uppercase">
@@ -1609,7 +1621,7 @@ export default function MemberPage() {
                         </div>
                       </div>
 
-                      <span className="hidden sm:inline-flex text-[11px] font-mono font-bold text-gc-muted px-2.5 py-1 rounded-lg bg-gc-soft border border-gc-line">
+                      <span className="hidden sm:inline-flex text-xs font-mono font-bold text-gc-muted px-2.5 py-1 rounded-lg bg-gc-soft border border-gc-line">
                         RESET 24 JAM
                       </span>
                     </div>
@@ -1683,7 +1695,7 @@ export default function MemberPage() {
                                     <div className={`w-10 h-10 rounded-xl ${quest.theme.iconBg} border border-gc-line flex items-center justify-center ${quest.theme.iconText} shrink-0`}>
                                       <IconComponent size={20} />
                                     </div>
-                                    <span className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${quest.theme.badgeBg} ${quest.theme.badgeText} border ${quest.theme.badgeBorder} tracking-wider`}>
+                                    <span className={`text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full ${quest.theme.badgeBg} ${quest.theme.badgeText} border ${quest.theme.badgeBorder} tracking-wider`}>
                                       {quest.tag}
                                     </span>
                                   </div>
@@ -1710,7 +1722,7 @@ export default function MemberPage() {
                                     />
                                   </div>
                                   <div className="flex items-center justify-between pt-1">
-                                    <span className="text-[11px] text-gc-muted font-bold uppercase tracking-wider">Hadiah</span>
+                                    <span className="text-xs text-gc-muted font-bold uppercase tracking-wider">Hadiah</span>
                                     <span className={`text-xs font-mono font-extrabold ${quest.theme.tagColor} ${quest.theme.badgeBg} px-2.5 py-0.5 rounded-md border ${quest.theme.badgeBorder}`}>
                                       +{quest.rewardExp} EXP
                                     </span>
@@ -1738,7 +1750,7 @@ export default function MemberPage() {
                             Riwayat Pemesanan PC
                           </h3>
                           <p className="text-xs text-gc-muted font-medium">
-                            Daftar tiket dan status antrean bermain lu di GC-Net
+                            Daftar tiket dan status antrean bermain kamu di GC-Net
                           </p>
                         </div>
                       </div>
@@ -1763,7 +1775,7 @@ export default function MemberPage() {
                         />
                         <p className="text-sm font-extrabold text-gc-ink uppercase">Belum ada riwayat booking</p>
                         <p className="text-xs text-gc-muted mt-1 mb-4 max-w-sm">
-                          Pesan PC favorit lu sekarang dan nikmati kecepatan gaming premium
+                          Pesan PC favoritmu sekarang dan nikmati kecepatan gaming premium
                         </p>
                         <Link
                           href="/"
@@ -1881,7 +1893,7 @@ export default function MemberPage() {
                         <button
                           type="button"
                           onClick={openEditModal}
-                          className="px-4 py-2 rounded-xl bg-gc-soft hover:bg-gc-hover border border-gc-line text-gc-ink font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition"
+                          className="px-4 min-h-11 sm:min-h-0 sm:py-2 rounded-xl bg-gc-soft hover:bg-gc-hover border border-gc-line text-gc-ink font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition"
                         >
                           <Pencil size={14} className="text-gc-accent shrink-0" />
                           <span>Ubah Profil</span>
@@ -1895,7 +1907,7 @@ export default function MemberPage() {
                             setForgotSuccess(null);
                             setShowForgotModal(true);
                           }}
-                          className="text-xs sm:text-sm text-gc-muted hover:text-gc-accent font-bold flex items-center gap-2 transition"
+                          className="min-h-11 sm:min-h-0 text-sm text-gc-muted hover:text-gc-accent font-bold flex items-center gap-2 transition"
                         >
                           <Key size={15} />
                           <span>Ganti Password</span>
@@ -1906,7 +1918,7 @@ export default function MemberPage() {
                         type="button"
                         onClick={handleLogout}
                         disabled={actionLoading}
-                        className="px-4 py-2 rounded-xl bg-gc-red-soft hover:opacity-90 text-gc-red border border-gc-red/30 font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition"
+                        className="px-4 min-h-11 sm:min-h-0 sm:py-2 rounded-xl bg-gc-red-soft hover:opacity-90 text-gc-red border border-gc-red/30 font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition"
                       >
                         <LogOut size={14} />
                         <span>Keluar Akun</span>
@@ -1924,11 +1936,11 @@ export default function MemberPage() {
         </div>
         ) : (
           /* ── NOT LOGGED IN: SHOWCASE & AUTH TERMINAL ── */
-          <div className="flex-1 flex flex-col justify-center py-4 lg:py-8">
+          <div className="flex-1 flex flex-col lg:justify-center lg:py-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               
               {/* PANEL KIRI: SHOWCASE SISTEM PANGKAT & IDENTITAS MEMBER */}
-              <div className="lg:col-span-7 space-y-6 sm:space-y-7">
+              <div className="hidden lg:block lg:col-span-7 space-y-6 sm:space-y-7">
                 {/* Header Ringkas & Padat */}
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gc-panel border border-gc-line text-gc-accent text-xs font-extrabold uppercase tracking-wider">
@@ -1976,7 +1988,7 @@ export default function MemberPage() {
                             height={22}
                             className="w-[22px] h-[22px] shrink-0"
                           />
-                          <span className="text-[11px] font-mono tracking-[0.16em] text-[#34548a] dark:text-[#d7e6ff] uppercase font-extrabold">
+                          <span className="text-xs font-mono tracking-[0.16em] text-[#34548a] dark:text-[#d7e6ff] uppercase font-extrabold">
                             GC MEMBER
                           </span>
                         </div>
@@ -2004,7 +2016,7 @@ export default function MemberPage() {
                           <h3 className="text-xl sm:text-2xl font-extrabold text-[#222944] dark:text-white tracking-tight uppercase truncate">
                             PRO_GAMER_GC
                           </h3>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#34548a]/10 dark:bg-[#a8dcf5]/20 border border-[#34548a]/25 dark:border-[#a8dcf5]/40 text-[#34548a] dark:text-[#d7e6ff] text-[11px] font-bold shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#34548a]/10 dark:bg-[#a8dcf5]/20 border border-[#34548a]/25 dark:border-[#a8dcf5]/40 text-[#34548a] dark:text-[#d7e6ff] text-xs font-bold shrink-0">
                             <CheckCircle2 size={12} className="text-[#34548a] dark:text-[#a8dcf5]" />
                             <span>Verified</span>
                           </span>
@@ -2020,27 +2032,27 @@ export default function MemberPage() {
                     {/* Saldo & Info Sesi (Frosted Light Glass / Translucent Dark Glass) */}
                     <div className="rounded-xl bg-white/80 dark:bg-white/[0.08] backdrop-blur-md border border-[#34548a]/15 dark:border-white/15 p-4 space-y-3">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-[#565c78] dark:text-[#d7e6ff]/75 font-bold uppercase tracking-wider text-[11px]">Simulasi Saldo</span>
-                        <span className="font-mono font-bold text-[#34548a] dark:text-[#d7e6ff] text-[11px]">ID: GC-7749-VIP</span>
+                        <span className="text-[#565c78] dark:text-[#d7e6ff]/75 font-bold uppercase tracking-wider text-xs">Simulasi Saldo</span>
+                        <span className="font-mono font-bold text-[#34548a] dark:text-[#d7e6ff] text-xs">ID: GC-7749-VIP</span>
                       </div>
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-2xl sm:text-3xl font-extrabold text-[#222944] dark:text-white font-mono tabular-nums">Rp 250.000</span>
-                        <span className="text-[11px] text-[#a6710c] dark:text-[#fde6a6] font-bold">Rank Striker Aktif</span>
+                        <span className="text-xs text-[#a6710c] dark:text-[#fde6a6] font-bold">Rank Striker Aktif</span>
                       </div>
 
                       <div className="pt-2.5 border-t border-[#34548a]/15 dark:border-white/15 grid grid-cols-2 gap-2 text-xs">
                         <div>
-                          <span className="text-[10px] text-[#565c78] dark:text-[#d7e6ff]/70 uppercase font-bold block">Biaya Login Sesi</span>
+                          <span className="text-xs text-[#565c78] dark:text-[#d7e6ff]/70 uppercase font-bold block">Biaya Login Sesi</span>
                           <span className="text-[#222944] dark:text-white font-mono font-bold">Rp 2.000 per Sesi</span>
                         </div>
                         <div className="text-right">
-                          <span className="text-[10px] text-[#565c78] dark:text-[#d7e6ff]/70 uppercase font-bold block">Masa Aktif Akun</span>
+                          <span className="text-xs text-[#565c78] dark:text-[#d7e6ff]/70 uppercase font-bold block">Masa Aktif Akun</span>
                           <span className="text-[#4e7a3f] dark:text-[#a8dcf5] font-mono font-bold">30 Hari Perpanjangan</span>
                         </div>
                       </div>
 
                       <div className="space-y-1.5 pt-1">
-                        <div className="flex justify-between text-[10px] text-[#565c78] dark:text-[#d7e6ff]/75 font-bold uppercase">
+                        <div className="flex justify-between text-xs text-[#565c78] dark:text-[#d7e6ff]/75 font-bold uppercase">
                           <span>Sistem EXP Pangkat Billing</span>
                           <span className="text-[#34548a] dark:text-[#a8dcf5] font-mono">Integrasi GC Hub</span>
                         </div>
@@ -2055,7 +2067,7 @@ export default function MemberPage() {
                 {/* Strip 5 Pangkat Member (Roadmap Tier Gamer) */}
                 <div className="space-y-2.5 max-w-lg">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-gc-muted uppercase tracking-wider text-[11px]">
+                    <span className="font-bold text-gc-muted uppercase tracking-wider text-xs">
                       Tingkatan Pangkat Gamer
                     </span>
                     <span className="text-xs text-gc-ink font-medium">Akumulasi EXP Sesi Main</span>
@@ -2073,13 +2085,13 @@ export default function MemberPage() {
                               : "bg-gc-panel border-gc-line"
                           }`}
                         >
-                          <div className={`text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider ${rank.badgeText}`}>
+                          <div className={`text-xs sm:text-xs font-extrabold uppercase tracking-wider ${rank.badgeText}`}>
                             {rank.name}
                           </div>
-                          <div className="text-[10px] sm:text-xs font-bold text-gc-ink mt-0.5 break-words leading-tight">
+                          <div className="text-xs sm:text-xs font-bold text-gc-ink mt-0.5 break-words leading-tight">
                             {rank.title}
                           </div>
-                          <div className="text-[10px] font-mono text-gc-muted mt-1">
+                          <div className="text-xs font-mono text-gc-muted mt-1">
                             {tierLabels[idx]}
                           </div>
                         </div>
@@ -2095,7 +2107,7 @@ export default function MemberPage() {
                   <motion.div 
                     layout 
                     transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                    className="relative rounded-2xl bg-gc-panel border border-gc-line p-6 sm:p-8 shadow-sm space-y-6 overflow-hidden"
+                    className="relative rounded-2xl bg-gc-panel border border-gc-line p-4 sm:p-8 shadow-sm space-y-5 sm:space-y-6 overflow-hidden"
                   >
                     {/* Header Terminal Card */}
                     <div className="flex items-center gap-3 pb-4 border-b border-gc-line">
@@ -2125,7 +2137,7 @@ export default function MemberPage() {
                             Masuk Portal Member
                           </h3>
                           <p className="text-xs text-gc-muted font-medium">
-                            Gunakan email atau username terdaftar lu
+                            Pakai email dan password akunmu
                           </p>
                         </motion.div>
                         <motion.div
@@ -2137,7 +2149,7 @@ export default function MemberPage() {
                             Registrasi Member
                           </h3>
                           <p className="text-xs text-gc-muted font-medium">
-                            Aktivasi akun untuk billing workstation warnet
+                            Satu akun untuk web dan PC warnet
                           </p>
                         </motion.div>
                       </div>
@@ -2148,7 +2160,7 @@ export default function MemberPage() {
                       <button
                         type="button"
                         onClick={() => switchAuthMode("login")}
-                        className={`relative z-10 py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-2 ${
+                        className={`relative z-10 min-h-11 text-sm font-bold sm:uppercase sm:tracking-wider rounded-lg transition-colors flex items-center justify-center gap-2 ${
                           authMode === "login"
                             ? "text-gc-on-accent font-extrabold"
                             : "text-gc-muted hover:text-gc-ink"
@@ -2167,7 +2179,7 @@ export default function MemberPage() {
                       <button
                         type="button"
                         onClick={() => switchAuthMode("register")}
-                        className={`relative z-10 py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-2 ${
+                        className={`relative z-10 min-h-11 text-sm font-bold sm:uppercase sm:tracking-wider rounded-lg transition-colors flex items-center justify-center gap-2 ${
                           authMode === "register"
                             ? "text-gc-on-accent font-extrabold"
                             : "text-gc-muted hover:text-gc-ink"
@@ -2225,7 +2237,7 @@ export default function MemberPage() {
                                   placeholder="nama@email.com"
                                   value={email}
                                   onChange={(e) => setEmail(e.target.value)}
-                                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-gc-soft border border-gc-line text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
+                                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-gc-soft border border-gc-line text-base sm:text-sm text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
                                 />
                               </div>
                             </div>
@@ -2243,7 +2255,7 @@ export default function MemberPage() {
                                     setForgotSuccess(null);
                                     setShowForgotModal(true);
                                   }}
-                                  className="text-xs text-gc-accent hover:underline font-bold"
+                                  className="min-h-11 -my-3 text-sm sm:text-xs text-gc-accent hover:underline font-bold"
                                 >
                                   Lupa Password?
                                 </button>
@@ -2256,13 +2268,13 @@ export default function MemberPage() {
                                   placeholder="Minimal 6 karakter"
                                   value={password}
                                   onChange={(e) => setPassword(e.target.value)}
-                                  className="w-full pl-10 pr-10 py-3 rounded-xl bg-gc-soft border border-gc-line text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
+                                  className="w-full pl-10 pr-10 py-3 rounded-xl bg-gc-soft border border-gc-line text-base sm:text-sm text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
                                 />
                                 <button
                                   type="button"
                                   onClick={() => setShowPassword(!showPassword)}
                                   aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-                                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gc-muted hover:text-gc-ink"
+                                  className="absolute right-0 top-0 h-full w-11 flex items-center justify-center text-gc-muted hover:text-gc-ink"
                                 >
                                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                 </button>
@@ -2301,10 +2313,10 @@ export default function MemberPage() {
                                   placeholder="contoh: pro_gamer123"
                                   value={username}
                                   onChange={(e) => setUsername(e.target.value)}
-                                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-gc-soft border border-gc-line text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
+                                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-gc-soft border border-gc-line text-base sm:text-sm text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
                                 />
                               </div>
-                              <span className="text-[11px] text-gc-muted block mt-1">
+                              <span className="text-xs text-gc-muted block mt-1">
                                 Huruf, angka, atau underscore 3 sampai 20 karakter untuk login PC.
                               </span>
                             </div>
@@ -2318,7 +2330,7 @@ export default function MemberPage() {
                                 placeholder="Nama asli atau nama panggilan"
                                 value={fullName}
                                 onChange={(e) => setFullName(e.target.value)}
-                                className="w-full px-4 py-3 rounded-xl bg-gc-soft border border-gc-line text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
+                                className="w-full px-4 py-3 rounded-xl bg-gc-soft border border-gc-line text-base sm:text-sm text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
                               />
                             </div>
 
@@ -2333,7 +2345,7 @@ export default function MemberPage() {
                                   placeholder="0812xxxxxxxx"
                                   value={phone}
                                   onChange={(e) => setPhone(e.target.value)}
-                                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-gc-soft border border-gc-line text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
+                                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-gc-soft border border-gc-line text-base sm:text-sm text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
                                 />
                               </div>
                             </div>
@@ -2350,7 +2362,7 @@ export default function MemberPage() {
                                   placeholder="nama@email.com"
                                   value={email}
                                   onChange={(e) => setEmail(e.target.value)}
-                                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-gc-soft border border-gc-line text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
+                                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-gc-soft border border-gc-line text-base sm:text-sm text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
                                 />
                               </div>
                             </div>
@@ -2367,13 +2379,13 @@ export default function MemberPage() {
                                   placeholder="Minimal 6 karakter"
                                   value={password}
                                   onChange={(e) => setPassword(e.target.value)}
-                                  className="w-full pl-10 pr-10 py-3 rounded-xl bg-gc-soft border border-gc-line text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
+                                  className="w-full pl-10 pr-10 py-3 rounded-xl bg-gc-soft border border-gc-line text-base sm:text-sm text-gc-ink placeholder:text-gc-muted focus:outline-none focus:border-gc-accent transition font-medium"
                                 />
                                 <button
                                   type="button"
                                   onClick={() => setShowPassword(!showPassword)}
                                   aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-                                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gc-muted hover:text-gc-ink"
+                                  className="absolute right-0 top-0 h-full w-11 flex items-center justify-center text-gc-muted hover:text-gc-ink"
                                 >
                                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                 </button>
@@ -2402,7 +2414,7 @@ export default function MemberPage() {
                     {/* Divider */}
                     <div className="relative flex items-center justify-center my-5">
                       <div className="border-t border-gc-line w-full" />
-                      <span className="bg-gc-panel px-3 text-[11px] font-bold tracking-widest text-gc-muted uppercase shrink-0">
+                      <span className="bg-gc-panel px-3 text-xs font-bold tracking-widest text-gc-muted uppercase shrink-0">
                         Atau Lanjut Instan
                       </span>
                       <div className="border-t border-gc-line w-full" />
@@ -2469,7 +2481,7 @@ export default function MemberPage() {
                         <button
                           type="button"
                           onClick={() => switchAuthMode(authMode === "login" ? "register" : "login")}
-                          className="text-gc-accent font-extrabold hover:underline ml-1"
+                          className="min-h-11 -my-3 px-1 text-gc-accent font-extrabold hover:underline"
                         >
                           {authMode === "login" ? "Daftar di sini" : "Login di sini"}
                         </button>
@@ -2484,96 +2496,9 @@ export default function MemberPage() {
         )}
 
         {/* ── MODAL PANDUAN TOP UP KASIR ── */}
-        <AnimatePresence>
-          {showTopupInfoModal && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 bg-gc-ink/45 dark:bg-gc-bg/80 backdrop-blur-sm flex items-center justify-center p-4"
-            >
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                className="bg-gc-panel border border-gc-line rounded-2xl p-6 sm:p-7 max-w-md w-full shadow-xl relative"
-              >
-                <button
-                  type="button"
-                  onClick={() => setShowTopupInfoModal(false)}
-                  aria-label="Tutup panduan top up"
-                  className="absolute top-5 right-5 p-2 text-gc-muted hover:text-gc-ink rounded-xl hover:bg-gc-hover transition"
-                >
-                  <X size={20} />
-                </button>
-
-                <div className="flex items-center gap-3.5 mb-5">
-                  <div className="w-12 h-12 rounded-xl bg-gc-soft border border-gc-line flex items-center justify-center text-gc-accent shrink-0">
-                    <CreditCard size={22} />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-extrabold text-gc-ink uppercase tracking-tight">
-                      Cara Top Up Saldo Kasir
-                    </h3>
-                    <p className="text-xs sm:text-sm text-gc-muted">
-                      Isi saldo deposit akun untuk booking PC gaming
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-3 text-xs sm:text-sm text-gc-muted mb-6">
-                  <div className="p-4 rounded-xl bg-gc-soft border border-gc-line flex items-start gap-3">
-                    <div className="w-7 h-7 rounded-full bg-gc-accent text-gc-on-accent font-extrabold flex items-center justify-center shrink-0 text-xs">
-                      1
-                    </div>
-                    <div>
-                      <span className="font-extrabold text-gc-ink block mb-0.5">Kunjungi Meja Operator</span>
-                      Datangi kasir warnet dan sebutkan nickname akun ({profile?.username || "nama"}) atau kode ID {memberCode}.
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-gc-soft border border-gc-line flex items-start gap-3">
-                    <div className="w-7 h-7 rounded-full bg-gc-accent text-gc-on-accent font-extrabold flex items-center justify-center shrink-0 text-xs">
-                      2
-                    </div>
-                    <div>
-                      <span className="font-extrabold text-gc-ink block mb-0.5">Pilih Nominal Pengisian</span>
-                      Minimal top up Rp 5.000 dan maksimal saldo akun dibatasi Rp 1.000.000 demi keamanan.
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-gc-soft border border-gc-line flex items-start gap-3">
-                    <div className="w-7 h-7 rounded-full bg-gc-accent text-gc-on-accent font-extrabold flex items-center justify-center shrink-0 text-xs">
-                      3
-                    </div>
-                    <div>
-                      <span className="font-extrabold text-gc-ink block mb-0.5">Saldo Masuk Seketika</span>
-                      Operator akan memproses pembayaran tunai atau QRIS, dan saldo langsung bertambah di portal member ini.
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleCopyMemberId(memberCode)}
-                    className="flex-1 py-3 rounded-xl bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-extrabold text-xs sm:text-sm uppercase tracking-wider transition flex items-center justify-center gap-2"
-                  >
-                    {copiedId ? <Check size={16} /> : <Copy size={16} />}
-                    <span>{copiedId ? "ID Tersalin" : "Salin ID Member"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowTopupInfoModal(false)}
-                    className="px-5 py-3 rounded-xl bg-gc-soft hover:bg-gc-hover text-gc-ink font-bold text-xs sm:text-sm uppercase tracking-wider transition border border-gc-line"
-                  >
-                    Mengerti
-                  </button>
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {showTopupInfoModal && (
+          <MemberTopup username={profile?.username || ""} onClose={closeTopup} onPaid={refreshBalance} />
+        )}
 
         {/* ── MODAL UBAH DATA DIRI ── */}
         <AnimatePresence>
@@ -2609,8 +2534,8 @@ export default function MemberPage() {
                     </h3>
                     <p className="text-xs sm:text-sm text-gc-muted">
                       {isFirstTimeSetup
-                        ? "Atur nickname, nomor WhatsApp, dan password PC supaya akun lu bisa dipakai main di warnet"
-                        : "Perbarui identitas akun pemain GC-Net lu"}
+                        ? "Atur nickname, nomor WhatsApp, dan password PC supaya akunmu bisa dipakai main di warnet"
+                        : "Perbarui identitas akun pemain GC-Net kamu"}
                     </p>
                   </div>
                 </div>
@@ -2654,7 +2579,7 @@ export default function MemberPage() {
                         type="text"
                         value={modalFullName}
                         onChange={(e) => setModalFullName(e.target.value)}
-                        placeholder="Nama asli lu"
+                        placeholder="Nama asli kamu"
                         className="w-full bg-gc-soft border border-gc-line focus:border-gc-accent pl-10 pr-4 py-3 rounded-xl text-xs sm:text-sm font-bold text-gc-ink outline-none transition placeholder:text-gc-muted"
                       />
                     </div>
@@ -2875,7 +2800,7 @@ export default function MemberPage() {
                   </div>
                   <div>
                     <h3 className="text-base font-extrabold text-gc-ink">Buat Password Baru</h3>
-                    <p className="text-xs text-gc-muted">Atur kata sandi baru untuk akun GC-Net lu</p>
+                    <p className="text-xs text-gc-muted">Atur kata sandi baru untuk akun GC-Net kamu</p>
                   </div>
                 </div>
 
@@ -2912,7 +2837,7 @@ export default function MemberPage() {
                         type="button"
                         onClick={() => setShowRecoveryPassword(!showRecoveryPassword)}
                         aria-label={showRecoveryPassword ? "Sembunyikan password" : "Tampilkan password"}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gc-muted hover:text-gc-ink"
+                        className="absolute right-0 top-0 h-full w-11 flex items-center justify-center text-gc-muted hover:text-gc-ink"
                       >
                         {showRecoveryPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>

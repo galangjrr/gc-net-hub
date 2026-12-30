@@ -46,6 +46,7 @@ Kedua aplikasi dirancang saling melengkapi dengan pembagian peran yang tegas aga
 - **Password PC:** member membuatnya di `/member`, berlaku di Hub sekitar 1 menit kemudian. Yang terakhir mengganti yang menang, baik member di web maupun admin di Hub. Hub tidak pernah mengirim hash password ke web.
 - **Username kembar:** akun web tidak ditautkan ke member lokal hanya karena username sama. Hub melewatinya dan mencatatnya di log.
 - **Migrasi:** `016` sampai `020` wajib aktif sebelum web di-deploy.
+- **Top-up web:** migrasi `023_member_topups.sql` wajib jalan sebelum web di-deploy. Web menjual paket member dan nominal dari etalase yang dikirim Hub (`settings.member_shop`); yang lunas masuk `member_ledger.pack` dan jadi paket plus pemasukan QRIS di Hub.
 
 ### Siapa yang jadi patokan (keputusan 27 Des 2026)
 

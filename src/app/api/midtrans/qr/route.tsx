@@ -1,5 +1,5 @@
 /**
- * GET /api/midtrans/qr?kind=qris&tx=<uuid>&booking=GC1234
+ * GET /api/midtrans/qr?kind=qris&tx=<uuid>&booking=GC1234   or  &topup=TU...
  * A GC Net branded payment card (PNG) around the Midtrans QR, styled with the official
  * Tokyo Light palette and GC Net cat logo, sent as a download so a player paying
  * from the same phone can save it and pick it from the gallery in DANA / OVO / m-banking.
@@ -16,6 +16,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { rupiah } from "@/lib/paket";
 import { unpaidExpiresAt } from "@/lib/booking-rules";
 import { isValidBookingId } from "@/lib/booking-id";
+import { isTopupId } from "@/lib/topup";
 
 const BG = "#eeeff4";
 const PANEL = "#fbfbfd";
@@ -30,7 +31,7 @@ const POSTPAY_FILL = "#f4ede1";
 const STEPS = [
   "Buka DANA, OVO, GoPay, LinkAja, atau m-banking",
   "Pilih Scan, lalu ambil gambar ini dari galeri",
-  "Balik ke halaman booking, lunas otomatis",
+  "Balik ke web GC Net, lunas otomatis",
 ];
 
 let cachedLogoDataUri: string | null | undefined;
@@ -46,30 +47,42 @@ function getLogoDataUri(): string | null {
   return cachedLogoDataUri;
 }
 
+type Bill = { id: string; name: string; price: number; expiresAt: number | null };
+
+async function loadBill(bookingId: string, topupId: string): Promise<Bill | null> {
+  if (isTopupId(topupId)) {
+    const { data } = await supabaseAdmin.from("member_topups").select("order_id, label, price, expires_at").eq("order_id", topupId).maybeSingle();
+    return data && { id: data.order_id, name: `Top-up ${data.label}`, price: data.price, expiresAt: Date.parse(data.expires_at) };
+  }
+  const { data: booking } = await supabaseAdmin
+    .from("bookings")
+    .select("id, created_at, scheduled_at, status, payment_status, payment_method, booking_type, pakets(name, price)")
+    .eq("id", bookingId)
+    .maybeSingle();
+  if (!booking) return null;
+  const paket = Array.isArray(booking.pakets) ? booking.pakets[0] : booking.pakets;
+  return { id: booking.id, name: paket?.name ?? "Paket Billing", price: Number(paket?.price) || 0, expiresAt: unpaidExpiresAt(booking) };
+}
+
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const url = qrImageUrl(params.get("kind") || "", params.get("tx") || "");
   const bookingId = params.get("booking") || "";
-  if (!url || !isValidBookingId(bookingId)) return NextResponse.json({ error: "QR tidak valid." }, { status: 400 });
+  const topupId = params.get("topup") || "";
+  if (!url || (!isValidBookingId(bookingId) && !isTopupId(topupId))) return NextResponse.json({ error: "QR tidak valid." }, { status: 400 });
 
-  const [qrRes, { data: booking }] = await Promise.all([
+  const [qrRes, bill] = await Promise.all([
     fetch(url, { cache: "no-store" }).catch(() => null),
-    supabaseAdmin
-      .from("bookings")
-      .select("id, created_at, scheduled_at, status, payment_status, payment_method, booking_type, pakets(name, price)")
-      .eq("id", bookingId)
-      .maybeSingle(),
+    loadBill(bookingId, topupId),
   ]);
-  if (!booking) return NextResponse.json({ error: "Booking tidak ditemukan." }, { status: 404 });
+  if (!bill) return NextResponse.json({ error: "Tagihan tidak ditemukan." }, { status: 404 });
   if (!qrRes?.ok || !qrRes.headers.get("content-type")?.startsWith("image/")) {
     return NextResponse.json({ error: "QR sudah tidak tersedia. Buat pembayaran baru." }, { status: 502 });
   }
 
   const qr = `data:image/png;base64,${Buffer.from(await qrRes.arrayBuffer()).toString("base64")}`;
   const logo = getLogoDataUri();
-  const paket = Array.isArray(booking.pakets) ? booking.pakets[0] : booking.pakets;
-  const price = Number(paket?.price) || 0;
-  const expiresAt = unpaidExpiresAt(booking);
+  const { expiresAt } = bill;
   const deadline = expiresAt
     ? new Date(expiresAt).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }).replace(".", ":")
     : null;
@@ -99,14 +112,14 @@ export async function GET(req: Request) {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", fontSize: 20, color: MUTED, fontWeight: 700 }}>Total bayar</div>
             <div style={{ display: "flex", fontSize: 22, fontWeight: 800, color: ACCENT, background: SOFT, padding: "4px 14px", borderRadius: 8 }}>
-              {booking.id}
+              {bill.id}
             </div>
           </div>
           <div style={{ display: "flex", fontSize: 66, fontWeight: 800, color: ACCENT, letterSpacing: -1.5, lineHeight: 1.15, marginTop: 6 }}>
-            {rupiah(price)}
+            {rupiah(bill.price)}
           </div>
           <div style={{ display: "flex", fontSize: 22, color: MUTED, marginTop: 4 }}>
-            {paket?.name ?? "Paket Billing"}
+            {bill.name}
           </div>
         </div>
 
@@ -147,7 +160,7 @@ export async function GET(req: Request) {
       width: 720,
       height: 1240,
       headers: {
-        "Content-Disposition": `attachment; filename="QRIS-GCNet-${booking.id}.png"`,
+        "Content-Disposition": `attachment; filename="QRIS-GCNet-${bill.id}.png"`,
         "Cache-Control": "no-store",
       },
     },

@@ -9,6 +9,7 @@
  */
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { normalizeShop } from "@/lib/topup";
 import { bridgeTokenOk, parseMemberSyncBody } from "@/lib/pc-bridge";
 
 export const dynamic = "force-dynamic";
@@ -116,12 +117,18 @@ export async function POST(req: Request) {
     const m = entry as Record<string, unknown>;
     const id = typeof m.supabase_id === "string" ? m.supabase_id.trim().toLowerCase() : "";
     if (!id) continue;
-    const patch: Record<string, unknown> = { updated_at: nowIso };
+    const patch: Record<string, unknown> = { updated_at: nowIso, hub_seen_at: nowIso, promo_held: m.promo_held === true };
     if (!topUpPending.has(id)) patch.balance = Math.max(0, Math.round(Number(m.balance) || 0));
     if (typeof m.full_name === "string" && m.full_name.trim()) patch.full_name = m.full_name.trim().slice(0, 80);
     if (typeof m.phone === "string" && m.phone.trim()) patch.phone = m.phone.trim().slice(0, 32);
     const { error } = await supabaseAdmin.from("members").update(patch).eq("id", id);
     if (error) console.error("[gcnet-bridge/members] mirror gagal:", id, error.message);
+  }
+
+  const shop = normalizeShop((body as { shop?: unknown }).shop);
+  if (shop) {
+    const { error } = await supabaseAdmin.from("settings").update({ member_shop: shop }).eq("id", 1);
+    if (error) console.error("[gcnet-bridge/members] etalase gagal:", error.message);
   }
 
   // 2. Sync active bilik sessions (`active_pc_id`) for anti double-spend on web
@@ -154,7 +161,7 @@ export async function POST(req: Request) {
       .limit(1000),
     supabaseAdmin
       .from("member_ledger")
-      .select("id, idem_key, member_id, delta_rupiah, delta_secs, note")
+      .select("id, idem_key, member_id, delta_rupiah, delta_secs, note, pack")
       .eq("source", "web")
       .gt("id", parsed.last_ledger_id)
       .order("id", { ascending: true })
@@ -197,6 +204,7 @@ export async function POST(req: Request) {
       delta_rupiah: Number(e.delta_rupiah) || 0,
       delta_secs: Number(e.delta_secs) || 0,
       note: e.note || "",
+      pack: e.pack ?? null,
     })),
     latest_ledger_id: latestLedgerId,
     snapshot_ledger_id: snapshotLedgerId,

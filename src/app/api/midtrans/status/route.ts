@@ -7,6 +7,7 @@
 
 import { NextResponse } from "next/server";
 import { parseOrderId, syncOrderPayment } from "@/lib/midtrans";
+import { isTopupId } from "@/lib/topup";
 import { getClientIp, allowRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   }
   try {
     const { order_id } = await req.json().catch(() => ({}));
-    if (!parseOrderId(order_id)) return NextResponse.json({ error: "Order tidak valid." }, { status: 400 });
+    if (!parseOrderId(order_id) && !isTopupId(order_id)) return NextResponse.json({ error: "Order tidak valid." }, { status: 400 });
     return NextResponse.json(await syncOrderPayment(order_id));
   } catch (err) {
     console.error("[Midtrans Status] Error:", err);
