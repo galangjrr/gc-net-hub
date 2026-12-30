@@ -61,6 +61,16 @@ export function parseQrUrl(url: string): { kind: "qris" | "gopay"; tx: string } 
   return m ? { kind: m[1] as "qris" | "gopay", tx: m[2] } : null;
 }
 
+/** Snap token from a Snap payment page URL, or null if it isn't one. */
+export function parseSnapUrl(url: string): string | null {
+  return /^https:\/\/app\.(?:sandbox\.)?midtrans\.com\/snap\/v\d+\/redirection\/([\w-]+)(?:[?#].*)?$/.exec(url)?.[1] ?? null;
+}
+
+/** Core API answers 402 in production until Midtrans opens it for this merchant, so Snap is the default there. */
+export function coreApiOpen(): boolean {
+  return isSandbox() || process.env.NEXT_PUBLIC_MIDTRANS_USE_CORE_API === "true";
+}
+
 /** Midtrans QR image URL rebuilt from validated parts, so the download proxy can never be pointed elsewhere. */
 export function qrImageUrl(kind: string, tx: string): string | null {
   const parsed = parseQrUrl(`/v2/${kind}/${tx}/qr-code`);

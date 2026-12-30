@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Script from "next/script";
 import { CheckCircle2, CreditCard, Download, Loader2, X } from "lucide-react";
 import { memberFetch } from "@/lib/member-fetch";
 import { minutesLabel, nominalMinutes, TOPUP_MAX, TOPUP_MIN, type ShopOffer } from "@/lib/topup";
@@ -8,9 +9,12 @@ import { rupiah } from "@/lib/paket";
 
 type Order = {
   order_id: string; label: string; minutes: number; price: number; days: number;
-  status: string; created_at: string; expires_at: string; qr_url: string | null; qr_download: string | null;
+  status: string; created_at: string; expires_at: string; qr_url: string | null; qr_download: string | null; snap_token: string | null; snap_url: string | null;
 };
 type Shop = { state: "off" | "linking" | "ready"; hourly_rate: number; nominal_days: number; offers: ShopOffer[]; promo_held: boolean; orders: Order[] };
+
+const SNAP_SRC = `https://app.${process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === "true" ? "" : "sandbox."}midtrans.com/snap/snap.js`;
+type Snap = { pay: (token: string, on: Record<"onSuccess" | "onPending" | "onClose" | "onError", () => void>) => void };
 
 const PRESETS = [10_000, 20_000, 50_000, 100_000];
 /** "10 jam" tidak ditulis dua kali kalau nama paketnya sudah durasinya. */
@@ -64,6 +68,18 @@ export default function MemberTopup({ username, onClose, onPaid }: { username: s
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVisible); };
   }, [orderId, paid, check]);
 
+  const openSnap = (o: Order) => {
+    if (!o.snap_token || !o.snap_url) return;
+    const snap = (window as unknown as { snap?: Snap }).snap;
+    // snap.js diblokir atau belum termuat: halaman bayar Midtrans tetap bisa dibuka langsung.
+    if (!snap) return window.location.assign(o.snap_url);
+    const recheck = () => { check(o.order_id); };
+    snap.pay(o.snap_token, {
+      onSuccess: recheck, onPending: recheck, onClose: recheck,
+      onError: () => setError("Pembayaran gagal dibuka. Ganti pilihan lalu coba lagi."),
+    });
+  };
+
   const buy = async (key: string, body: { offer_id: number } | { amount: number }) => {
     setBusy(key);
     setError("");
@@ -72,6 +88,7 @@ export default function MemberTopup({ username, onClose, onPaid }: { username: s
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setOrder(data.order);
+      openSnap(data.order);
     } catch (e) {
       setError((e instanceof Error && e.message) || "Gagal membuat QRIS. Coba lagi.");
     } finally {
@@ -86,6 +103,7 @@ export default function MemberTopup({ username, onClose, onPaid }: { username: s
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="topup-title" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       className="fixed inset-0 z-[70] bg-gc-ink/45 dark:bg-gc-bg/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+      <Script src={SNAP_SRC} data-client-key={process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY} strategy="afterInteractive" />
       <div className="bg-gc-panel border border-gc-line rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto p-5 sm:p-6 shadow-xl">
         <div className="flex items-center justify-between gap-3 mb-4">
           <h2 id="topup-title" className="text-lg font-extrabold text-gc-ink inline-flex items-center gap-2.5">
@@ -109,16 +127,19 @@ export default function MemberTopup({ username, onClose, onPaid }: { username: s
           <div className="flex flex-col items-center">
             <p className="text-sm text-gc-muted">{named(order)} · {active(order.days)}</p>
             <p className="font-mono text-2xl font-extrabold tabular-nums text-gc-ink mt-1">{rupiah(order.price)}</p>
-            <div className="bg-white p-3.5 rounded-xl border border-gc-line my-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={order.qr_url ?? ""} alt="Kode QRIS" width={224} height={224} className="w-56 h-56" />
-            </div>
+            {order.snap_token && <button type="button" onClick={() => openSnap(order)} className={`${primary} mt-4`}>Buka QRIS</button>}
+            {order.qr_url && (
+              <div className="bg-white p-3.5 rounded-xl border border-gc-line my-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={order.qr_url} alt="Kode QRIS" width={224} height={224} className="w-56 h-56" />
+              </div>
+            )}
             {order.qr_download && (
               <a href={order.qr_download} download={`QRIS-GCNet-${order.order_id}.png`} className={primary}><Download size={16} /> Unduh kartu QRIS</a>
             )}
-            <p className="mt-3 text-xs text-gc-muted text-center leading-relaxed">Bayar dari HP ini? Unduh kartunya, buka e-wallet atau m-banking, lalu pilih Scan dari galeri.</p>
+            <p className="mt-3 text-xs text-gc-muted text-center leading-relaxed">Bayar dari HP ini? {order.qr_url ? "Unduh kartunya" : "Unduh atau screenshot QR-nya"}, buka e-wallet atau m-banking, lalu pilih Scan dari galeri.</p>
             <p role="status" className="mt-3 text-xs font-semibold text-gc-muted inline-flex items-center gap-2"><Loader2 size={13} className="animate-spin text-gc-accent" /> Menunggu pembayaran, bayar sebelum {clock(order.expires_at)} WIB</p>
-            <button type="button" onClick={() => setOrder(null)} className="mt-2 min-h-11 px-4 text-sm font-bold text-gc-accent">Ganti pilihan</button>
+            <button type="button" onClick={() => { setOrder(null); setError(""); }} className="mt-2 min-h-11 px-4 text-sm font-bold text-gc-accent">Ganti pilihan</button>
           </div>
         ) : !shop ? (
           error

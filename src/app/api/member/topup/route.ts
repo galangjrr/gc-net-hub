@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getMemberUser } from "@/lib/auth";
 import { hubActive } from "@/lib/booking-rules";
-import { chargeCore, parseQrUrl } from "@/lib/midtrans";
+import { chargeCore, coreApiOpen, createSnapTransaction, parseQrUrl, parseSnapUrl } from "@/lib/midtrans";
 import { allowRateLimit } from "@/lib/rate-limit";
 import { makeTopupId, normalizeShop, offersFor, topupItem, TOPUP_TTL_MIN } from "@/lib/topup";
 import { syncTopup } from "@/lib/topup-store";
@@ -27,7 +27,9 @@ function publicOrder(r: Row) {
     status: r.status,
     created_at: r.created_at,
     expires_at: r.expires_at,
-    qr_url: r.qr_url,
+    qr_url: qr ? r.qr_url : null,
+    snap_token: r.qr_url ? parseSnapUrl(r.qr_url) : null,
+    snap_url: r.qr_url && parseSnapUrl(r.qr_url) ? r.qr_url : null,
     qr_download: qr ? `/api/midtrans/qr?kind=${qr.kind}&tx=${qr.tx}&topup=${r.order_id}` : null,
   };
 }
@@ -100,12 +102,16 @@ export async function POST(req: Request) {
     });
     if (error) throw new Error(error.message);
 
+    // qr_url berisi gambar QR (Core API) atau halaman bayar Snap, tergantung jalur yang dibuka Midtrans.
     let qrUrl: string | null = null;
     try {
-      qrUrl = (await chargeCore({
+      const order = {
         orderId: order_id, amount: item.price, itemId: "topup", itemName: `Top-up ${item.label}`,
         customerName: member.username || "Member", customerEmail: member.email, expiryMinutes: TOPUP_TTL_MIN,
-      })).qrImageUrl;
+      };
+      qrUrl = coreApiOpen()
+        ? (await chargeCore(order)).qrImageUrl
+        : (await createSnapTransaction({ ...order, finishUrl: `${new URL(req.url).origin}/member` })).redirect_url;
     } catch (err) {
       console.error("[member/topup] charge:", err);
     }
