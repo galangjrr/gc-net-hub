@@ -56,7 +56,7 @@ export async function GET(req: Request) {
     fetch(url, { cache: "no-store" }).catch(() => null),
     supabaseAdmin
       .from("bookings")
-      .select("id, created_at, status, payment_status, payment_method, booking_type, pakets(name, price)")
+      .select("id, created_at, scheduled_at, status, payment_status, payment_method, booking_type, pakets(name, price)")
       .eq("id", bookingId)
       .maybeSingle(),
   ]);

@@ -9,6 +9,7 @@ import { bridgeTokenOk } from "@/lib/pc-bridge";
 import { parseHubBookingAction, type HubBookingAction } from "@/lib/hub-bookings";
 import { acceptPayment, closeBooking, hubBookingFeed, pcTaken } from "@/lib/booking-store";
 import { generateBookingId } from "@/lib/booking-id";
+import { slotTakenMessage } from "@/lib/booking-rules";
 import { logActivity } from "@/lib/activity-log";
 import { sendBookingInvoice } from "@/lib/invoice";
 
@@ -18,6 +19,12 @@ export const dynamic = "force-dynamic";
 const WAITING = ["pending", "active"];
 
 class Refused extends Error {}
+
+/** Jam yang sudah diambil booking lain bukan gangguan web: admin perlu tahu jamnya. */
+function fail(err: { code?: string; message: string; details?: string | null }): never {
+  const taken = slotTakenMessage(err);
+  throw taken ? new Refused(taken) : new Error(err.message);
+}
 
 const GONE = "Booking ini sudah tidak ada atau sudah main.";
 const CHANGED = "Booking ini baru saja berubah. Periksa lagi datanya.";
@@ -69,7 +76,7 @@ async function run(act: HubBookingAction) {
       .is("started_at", null)
       .eq("payment_status", paidNow ? "paid" : "unpaid")
       .select("id");
-    if (failed) throw new Error(failed.message);
+    if (failed) fail(failed);
     if (!data?.length) throw new Refused(CHANGED);
   };
 
@@ -166,6 +173,6 @@ async function create(act: Extract<HubBookingAction, { action: "create" }>) {
     start_time: act.scheduled_at,
   });
   // 23505 = klik dobel yang masuk bersamaan: yang pertama sudah tersimpan.
-  if (error && error.code !== "23505") throw new Error(error.message);
+  if (error && error.code !== "23505") fail(error);
   await logActivity(null, { actor: "Hub", role: "admin", action: "Input Booking Kasir", target: act.pc_id, details: `Pemain: ${act.player_name}` });
 }

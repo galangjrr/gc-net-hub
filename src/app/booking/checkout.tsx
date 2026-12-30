@@ -1223,13 +1223,13 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                     <li className="flex gap-2.5">
                       <GcIcon src="/gcnet/icons/action/act-qris.svg" size={16} className="shrink-0 text-gc-accent mt-0.5" />
                       <span className="leading-relaxed">
-                        <strong className="text-gc-ink">Bayar online</strong>{selected ? <>: QRIS <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(onlinePrice(selected.price))}</span> (+0,7%), GoPay <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(onlinePrice(selected.price, "gopay"))}</span> (+2%)</> : ""}. Batas bayar <strong className="text-gc-ink">15 menit</strong>, lunas langsung dapat nomor antrean.
+                        <strong className="text-gc-ink">Bayar online</strong>{selected ? <>: QRIS <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(onlinePrice(selected.price))}</span> (+0,7%), GoPay <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(onlinePrice(selected.price, "gopay"))}</span> (+2%)</> : ""}. Batas bayar <strong className="text-gc-ink">{startTime ? "5 menit, jamnya ditahan buat lu selama itu" : "15 menit"}</strong>, lunas langsung dapat {startTime ? "jam mainnya" : "nomor antrean"}.
                       </span>
                     </li>
                     <li className="flex gap-2.5">
                       <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={16} className="shrink-0 text-gc-postpay mt-0.5" />
                       <span className="leading-relaxed">
-                        <strong className="text-gc-ink">Bayar di kasir</strong>: tanpa biaya layanan, nomor antrean keluar setelah diterima operator kasir (OP). Booking hangus jika <strong className="text-gc-ink">30 menit</strong> belum dibayar.
+                        <strong className="text-gc-ink">Bayar di kasir</strong>: tanpa biaya layanan, nomor antrean keluar setelah diterima operator kasir (OP). Booking hangus jika <strong className="text-gc-ink">30 menit</strong> belum dibayar.{startTime && " Jamnya belum dikunci sampai lunas, jadi masih bisa diambil pemain lain."}
                       </span>
                     </li>
                   </ul>

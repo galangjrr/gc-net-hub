@@ -46,7 +46,7 @@ export async function GET(req: Request) {
     const [bookingsRes, proofLogsRes] = await Promise.all([
       supabaseAdmin
         .from("bookings")
-        .select("id, pc_id, paket_id, player_name, status, created_at, payment_status, payment_method, paid_at, paid_amount, pcs(name), pakets(name, price)")
+        .select("id, pc_id, paket_id, player_name, status, created_at, scheduled_at, payment_status, payment_method, paid_at, paid_amount, pcs(name), pakets(name, price)")
         .order("created_at", { ascending: false })
         .limit(80),
       supabaseAdmin

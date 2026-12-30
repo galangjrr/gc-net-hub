@@ -8,9 +8,9 @@ export const UNPAID_TTL_MS = {
   online: 15 * 60 * 1000,
   kasir: 30 * 60 * 1000,
   dana: 30 * 60 * 1000,
+  /** Scheduled and paid online: the hour is held only this long, so paying later is not possible either. Same as migrations/022. */
+  slot: 5 * 60 * 1000,
 } as const;
-
-export type PaymentMethod = keyof typeof UNPAID_TTL_MS;
 
 type BookingLike = {
   status?: string;
@@ -27,17 +27,33 @@ export function inQueue(b: BookingLike): boolean {
   return b.payment_status === "paid" || b.status === "active";
 }
 
+/** scheduled_at is required here: a query that forgets it would give a scheduled booking the longer limit. */
+type Unpaid = BookingLike & { scheduled_at: string | null | undefined };
+
 /** When an unpaid booking stops being payable, or null when it never expires (paid, seated, or proof being checked). */
-export function unpaidExpiresAt(b: BookingLike): number | null {
+export function unpaidExpiresAt(b: Unpaid): number | null {
   if (inQueue(b) || b.proof_at) return null;
-  const ttl = b.payment_method === "online" ? UNPAID_TTL_MS.online : UNPAID_TTL_MS.kasir;
+  const cash = b.payment_method !== "online" && b.payment_method !== "dana";
+  const ttl = b.scheduled_at && !cash ? UNPAID_TTL_MS.slot : b.payment_method === "online" ? UNPAID_TTL_MS.online : UNPAID_TTL_MS.kasir;
   // A rejected screenshot restarts the clock, so the player has time to pay or send a better one.
   return new Date(b.proof_rejected_at || b.created_at).getTime() + ttl;
 }
 
-export function isExpired(b: BookingLike, now = Date.now()): boolean {
+export function isExpired(b: Unpaid, now = Date.now()): boolean {
   const at = unpaidExpiresAt(b);
   return at !== null && now >= at;
+}
+
+/** Message for a booking refused by the slot trigger (migrations/022), or null when the error is something else. */
+export function slotTakenMessage(err: { code?: string; message?: string; details?: string | null } | null): string | null {
+  if (err?.code !== "PT409" || err.message !== "slot_taken") return null;
+  let d: { from?: string; to?: string; sure?: boolean } = {};
+  try { d = JSON.parse(err.details || "{}"); } catch { /* jamnya tidak terbaca, pesannya tetap jelas */ }
+  const clock = (iso?: string) => new Date(iso ?? "").toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
+  const when = d.from && d.to ? ` jam ${clock(d.from)} sampai ${clock(d.to)}` : " di jam itu";
+  return d.sure
+    ? `PC ini sudah dibooking${when}. Pilih jam atau PC lain.`
+    : `PC ini sedang dipesan pemain lain${when}. Pilih jam atau PC lain, atau coba lagi 5 menit lagi.`;
 }
 
 /** Queue order: whoever paid first. */

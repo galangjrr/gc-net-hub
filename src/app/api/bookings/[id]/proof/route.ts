@@ -31,7 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const { data: booking } = await supabaseAdmin
       .from("bookings")
-      .select("id, status, payment_status, payment_method, created_at, proof_at, proof_rejected_at")
+      .select("id, status, payment_status, payment_method, created_at, scheduled_at, proof_at, proof_rejected_at")
       .eq("id", id)
       .maybeSingle();
     if (!booking) return refuse("Booking tidak ditemukan.", 404);

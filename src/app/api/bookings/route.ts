@@ -3,7 +3,7 @@ import { isAdminRequest, getMemberUser } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
 import { customPaketFor, BOOKING_MIN_PRICE, CUSTOM_MIN_PRICE, CUSTOM_MAX_PRICE } from '@/lib/paket';
-import { deletableUnpaidBeforeIso, wibTodayIso } from '@/lib/booking-rules';
+import { deletableUnpaidBeforeIso, slotTakenMessage, UNPAID_TTL_MS, wibTodayIso } from '@/lib/booking-rules';
 import { normalizeEmail } from '@/lib/invoice';
 import { generateBookingId } from '@/lib/booking-id';
 import { getClientIp, allowRateLimit } from '@/lib/rate-limit';
@@ -177,9 +177,11 @@ export async function POST(req: Request) {
 
     // Idempotency guard for public checkout: if an identical unpaid pending booking was just created
     // within the last 60s (double-tap / network retry), return it instead of creating a duplicate.
+    // A scheduled one is returned for as long as it holds its hour, otherwise the player would be blocked by themselves.
     if (!is_admin_manual) {
-      const dedupSinceIso = new Date(Date.now() - 60_000).toISOString();
-      const { data: recentDup } = await supabaseAdmin
+      const holdsSlot = Boolean(resolvedScheduledAt) && paymentMethod === 'online';
+      const dedupSinceIso = new Date(Date.now() - (holdsSlot ? UNPAID_TTL_MS.slot - 60_000 : 60_000)).toISOString();
+      const sameBooking = supabaseAdmin
         .from('bookings')
         .select('*')
         .eq('pc_id', pc_id)
@@ -188,7 +190,8 @@ export async function POST(req: Request) {
         .eq('payment_method', paymentMethod)
         .eq('payment_status', 'unpaid')
         .eq('status', 'pending')
-        .gte('created_at', dedupSinceIso)
+        .gte('created_at', dedupSinceIso);
+      const { data: recentDup } = await (resolvedScheduledAt ? sameBooking.eq('scheduled_at', resolvedScheduledAt) : sameBooking.is('scheduled_at', null))
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -249,6 +252,8 @@ export async function POST(req: Request) {
     };
 
     const { error: insertError } = await supabaseAdmin.from('bookings').insert(newBooking);
+    const taken = slotTakenMessage(insertError);
+    if (taken) return NextResponse.json({ error: taken }, { status: 409 });
     if (insertError) {
       console.error('Insert booking error:', insertError);
       return NextResponse.json({ error: 'Booking gagal disimpan. Coba lagi sebentar.' }, { status: 500 });

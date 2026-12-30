@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
-import { inQueue, isExpired, queueTime, unpaidExpiresAt, wibTodayIso } from '@/lib/booking-rules';
+import { inQueue, isExpired, queueTime, slotTakenMessage, unpaidExpiresAt, wibTodayIso } from '@/lib/booking-rules';
 import { closeBooking } from '@/lib/booking-store';
 import { sendBookingInvoice } from '@/lib/invoice';
 import { isValidBookingId } from '@/lib/booking-id';
@@ -63,6 +63,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   }
 }
 
+function updateFailed(err: { code?: string; message: string; details?: string | null }, status: number) {
+  const taken = slotTakenMessage(err);
+  return NextResponse.json({ error: taken ?? err.message }, { status: taken ? 409 : status });
+}
+
 const EXTRA_FIRST = 'Ada uang lebih yang belum dikembalikan ke pemain. Selesaikan dulu dari Hub.';
 
 // Helper to safely clean up custom package only if no other bookings reference it
@@ -109,7 +114,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         .eq('id', id)
         .eq('payment_status', 'unpaid')
         .select('id');
-      if (payErr) return NextResponse.json({ error: payErr.message }, { status: 500 });
+      if (payErr) return updateFailed(payErr, 500);
       if (!updated?.length) return NextResponse.json({ error: 'Booking ini sudah lunas.' }, { status: 409 });
 
       await logActivity(req, {
@@ -141,7 +146,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
           const { error: updateErr } = await supabaseAdmin.from('bookings').update(activatePayload).eq('id', id);
           if (updateErr) {
             console.error('Approve update error:', updateErr);
-            return NextResponse.json({ error: updateErr.message }, { status: 500 });
+            return updateFailed(updateErr, 500);
           }
         } else {
           return NextResponse.json(
@@ -153,7 +158,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         const { error: updateErr } = await supabaseAdmin.from('bookings').update(activatePayload).eq('id', id);
         if (updateErr) {
           console.error('Approve update error:', updateErr);
-          return NextResponse.json({ error: updateErr.message }, { status: 500 });
+          return updateFailed(updateErr, 500);
         }
       }
 
@@ -358,7 +363,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       const { error: updateErr } = await supabaseAdmin.from('bookings').update(updates).eq('id', id);
       if (updateErr) {
         console.error('Update booking error:', updateErr);
-        return NextResponse.json({ error: updateErr.message }, { status: 400 });
+        return updateFailed(updateErr, 400);
       }
 
       await logActivity(req, {

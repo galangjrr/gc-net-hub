@@ -108,7 +108,7 @@ export async function createSnapTransaction(params: {
         ...(params.customerEmail ? { email: params.customerEmail } : {}),
       },
       enabled_payments: [params.enabledPayment],
-      // The order is only payable for as long as the booking holds (see UNPAID_TTL_MS.online).
+      // The order is only payable for as long as the booking holds (see UNPAID_TTL_MS).
       expiry: { unit: "minutes", duration: params.expiryMinutes },
       callbacks: { finish: params.finishUrl },
     }),
