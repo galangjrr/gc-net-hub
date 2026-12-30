@@ -3,7 +3,7 @@ import { isAdminRequest, getMemberUser } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
 import { customPaketFor, BOOKING_MIN_PRICE, CUSTOM_MIN_PRICE, CUSTOM_MAX_PRICE } from '@/lib/paket';
-import { deletableUnpaidBeforeIso } from '@/lib/booking-rules';
+import { deletableUnpaidBeforeIso, wibTodayIso } from '@/lib/booking-rules';
 import { normalizeEmail } from '@/lib/invoice';
 import { generateBookingId } from '@/lib/booking-id';
 import { getClientIp, allowRateLimit } from '@/lib/rate-limit';
@@ -165,22 +165,15 @@ export async function POST(req: Request) {
         resolvedScheduledAt = scheduled_at;
       } else if (resolvedStartTime) {
         // Buat timestamp ISO untuk jadwal hari ini
-        try {
-          const [hh, mm] = resolvedStartTime.split(':').map(Number);
-          const schedDate = new Date();
-          schedDate.setHours(hh || 0, mm || 0, 0, 0);
-          resolvedScheduledAt = schedDate.toISOString();
-        } catch (_) {
-          resolvedScheduledAt = null;
-        }
+        resolvedScheduledAt = wibTodayIso(resolvedStartTime);
       }
     }
 
     // Drop unpaid bookings past their payment window. Lazy cleanup instead of a cron: they are
     // already hidden from every read, this only frees their GC ids.
     const cutoff = deletableUnpaidBeforeIso();
-    await supabaseAdmin.from('bookings').delete().eq('payment_status', 'unpaid').neq('status', 'active').eq('payment_method', 'online').lt('created_at', cutoff.online);
-    await supabaseAdmin.from('bookings').delete().eq('payment_status', 'unpaid').neq('status', 'active').eq('payment_method', 'kasir').lt('created_at', cutoff.kasir);
+    await supabaseAdmin.from('bookings').delete().eq('payment_status', 'unpaid').neq('status', 'active').is('proof_at', null).eq('payment_method', 'online').lt('created_at', cutoff.online);
+    await supabaseAdmin.from('bookings').delete().eq('payment_status', 'unpaid').neq('status', 'active').is('proof_at', null).in('payment_method', ['kasir', 'dana']).lt('created_at', cutoff.kasir).or(`proof_rejected_at.is.null,proof_rejected_at.lt.${cutoff.kasir}`);
 
     // Idempotency guard for public checkout: if an identical unpaid pending booking was just created
     // within the last 60s (double-tap / network retry), return it instead of creating a duplicate.

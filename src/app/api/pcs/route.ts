@@ -106,6 +106,9 @@ export async function DELETE(req: Request) {
     const cleanId = (id || '').trim().toLowerCase();
     if (!cleanId) return NextResponse.json({ error: 'ID PC wajib diisi' }, { status: 400 });
 
+    const { data: paid } = await supabaseAdmin.from('bookings').select('id').eq('pc_id', cleanId).eq('status', 'pending').eq('payment_status', 'paid').limit(1);
+    if (paid?.length) return NextResponse.json({ error: 'PC ini masih punya booking lunas. Pindahkan atau batalkan dulu.' }, { status: 409 });
+
     // Clean up dependent bookings first to avoid foreign key conflict
     await supabaseAdmin.from('bookings').delete().eq('pc_id', cleanId);
 

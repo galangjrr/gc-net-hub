@@ -74,6 +74,7 @@ export async function POST(req: Request) {
   const webPakets = webRows ?? [];
 
   let paketsMirrored = 0;
+  const paketIds: Record<string, string> = {};
   for (const p of normalizeCatalogPakets(rawPakets.slice(0, 100))) {
     // Paket yang sudah ada di web cukup ikut harga dan hari dari Hub; nama di halaman booking tetap.
     const match = matchPaket(p, webPakets);
@@ -94,6 +95,7 @@ export async function POST(req: Request) {
       continue;
     }
     if (!match) webPakets.push(p);
+    paketIds[p.id] = match?.id ?? p.id;
     paketsMirrored += 1;
   }
 
@@ -106,5 +108,5 @@ export async function POST(req: Request) {
     if (!error) pcsMirrored += 1;
   }
 
-  return NextResponse.json({ ok: true, pakets_mirrored: paketsMirrored, pcs_mirrored: pcsMirrored });
+  return NextResponse.json({ ok: true, pakets_mirrored: paketsMirrored, paket_ids: paketIds, pcs_mirrored: pcsMirrored });
 }

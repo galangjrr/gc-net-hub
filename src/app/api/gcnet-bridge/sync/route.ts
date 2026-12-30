@@ -10,6 +10,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { parseSyncBody, pcTimerUpdate } from "@/lib/pc-sync";
 import { bridgeTokenOk, commandExpiredBeforeIso, parseMaintenanceChanges, seatMinutes } from "@/lib/pc-bridge";
 import { inQueue, queueTime } from "@/lib/booking-rules";
+import { hubBookingFeed } from "@/lib/booking-store";
 
 export async function POST(req: Request) {
   if (!bridgeTokenOk(req.headers.get("x-bridge-token"))) {
@@ -74,6 +75,7 @@ export async function POST(req: Request) {
     .eq("status", "pending")
     .lt("created_at", commandExpiredBeforeIso(now));
 
+  const v2 = (body as { v?: unknown }).v === 2;
   const [{ data: commands, error: cmdErr }, { data: maintRows }, { data: rawBookings }] = await Promise.all([
     supabaseAdmin
       .from("pc_commands")
@@ -85,7 +87,7 @@ export async function POST(req: Request) {
       .from("pcs")
       .select("id")
       .eq("status", "maintenance"),
-    supabaseAdmin
+    v2 ? { data: null } : supabaseAdmin
       .from("bookings")
       .select("id, pc_id, player_name, status, payment_status, payment_method, created_at, paid_at, booking_type, scheduled_at, pakets(name, price, duration_minutes, fixed_start_time, fixed_end_time)")
       .in("status", ["pending", "active"])
@@ -95,7 +97,8 @@ export async function POST(req: Request) {
   ]);
 
   const maintenancePcs = (maintRows || []).map((r) => r.id);
-  const bookings = (rawBookings || [])
+  // A failed read sends no list at all: an empty one would make the Hub drop its queue.
+  const bookings = v2 ? await hubBookingFeed(now).catch((err) => { console.error("[gcnet-bridge/sync] booking feed failed:", err); return undefined; }) : (rawBookings || [])
     .filter((b) => Boolean(b.pc_id) && inQueue(b))
     .sort((a, b) => queueTime(a) - queueTime(b))
     .map((b) => {

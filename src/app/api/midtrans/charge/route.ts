@@ -45,11 +45,12 @@ export async function POST(req: Request) {
 
     const { data: booking } = await supabaseAdmin
       .from("bookings")
-      .select("id, player_name, status, payment_status, payment_method, created_at, customer_email, pakets(id, name, price)")
+      .select("id, player_name, status, payment_status, payment_method, created_at, proof_at, proof_rejected_at, customer_email, pakets(id, name, price)")
       .eq("id", booking_id)
       .maybeSingle();
     if (!booking) return NextResponse.json({ error: "Booking tidak ditemukan." }, { status: 404 });
     if (booking.payment_status === "paid") return NextResponse.json({ error: "Booking ini sudah lunas." }, { status: 409 });
+    if (booking.proof_at) return NextResponse.json({ error: "Bukti bayar DANA kamu sedang dicek admin." }, { status: 409 });
     if (booking.status !== "pending") return NextResponse.json({ error: "Booking sudah diproses OP." }, { status: 409 });
 
     const expiresAt = unpaidExpiresAt(booking);

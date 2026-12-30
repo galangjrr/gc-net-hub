@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { bridgeTokenOk, parseSeatBookingBody, seatMinutes } from "@/lib/pc-bridge";
+import { closeBooking } from "@/lib/booking-store";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,16 @@ export async function POST(req: Request) {
     updateFields.payment_method = "kasir";
     updateFields.paid_at = nowIso;
   }
+
+  // One active booking per PC. Whoever played here before is done, otherwise the Hub could not have opened it.
+  // An "active" booking that never started is still waiting with its money in: back to the queue, never closed.
+  const { error: backErr } = await supabaseAdmin.from("bookings").update({ status: "pending" }).eq("pc_id", parsed.pc_id).eq("status", "active").is("started_at", null).neq("id", parsed.booking_id);
+  if (backErr) {
+    console.error("[gcnet-bridge/bookings/seat] requeue failed:", backErr.message);
+    return NextResponse.json({ error: "Gagal update antrean PC." }, { status: 500 });
+  }
+  const { data: before } = await supabaseAdmin.from("bookings").select("id").eq("pc_id", parsed.pc_id).eq("status", "active").neq("id", parsed.booking_id);
+  for (const old of before ?? []) await closeBooking(old.id, "completed");
 
   const { error: updErr } = await supabaseAdmin
     .from("bookings")

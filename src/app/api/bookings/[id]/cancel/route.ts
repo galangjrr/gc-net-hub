@@ -18,7 +18,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
     const { data: booking } = await supabaseAdmin
       .from("bookings")
-      .select("id, pc_id, paket_id, player_name, status, payment_status")
+      .select("id, pc_id, paket_id, player_name, status, payment_status, proof_at")
       .eq("id", id)
       .maybeSingle();
 
@@ -33,12 +33,17 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       );
     }
 
+    if (booking.proof_at) {
+      return NextResponse.json({ error: "Bukti bayarmu sedang dicek admin. Hubungi admin untuk membatalkan." }, { status: 409 });
+    }
+
     const { data: deleted, error: delErr } = await supabaseAdmin
       .from("bookings")
       .delete()
       .eq("id", id)
       .eq("payment_status", "unpaid")
       .eq("status", "pending")
+      .is("proof_at", null)
       .select("id");
 
     if (delErr) {

@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logActivity } from '@/lib/activity-log';
-import { inQueue, isExpired, queueTime, unpaidExpiresAt } from '@/lib/booking-rules';
+import { inQueue, isExpired, queueTime, unpaidExpiresAt, wibTodayIso } from '@/lib/booking-rules';
+import { closeBooking } from '@/lib/booking-store';
 import { sendBookingInvoice } from '@/lib/invoice';
 import { isValidBookingId } from '@/lib/booking-id';
 
@@ -14,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     const { data: booking } = await supabaseAdmin
       .from('bookings')
-      .select('id, pc_id, paket_id, player_name, status, created_at, payment_status, payment_method, paid_at, paid_amount, customer_email, invoice_sent_at, booking_type, scheduled_at, start_time, pcs(name), pakets(name, price, duration_minutes)')
+      .select('id, pc_id, paket_id, player_name, status, created_at, payment_status, payment_method, paid_at, paid_amount, customer_email, invoice_sent_at, booking_type, scheduled_at, start_time, proof_at, proof_reason, proof_rejected_at, pcs(name), pakets(name, price, duration_minutes)')
       .eq('id', id)
       .maybeSingle();
     if (!booking) {
@@ -34,7 +35,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         .eq('pc_id', booking.pc_id)
         .eq('status', 'pending')
         .eq('payment_status', 'paid')
-        .eq('booking_type', 'queue');
+        .eq('booking_type', 'queue')
+        .is('skipped_at', null);
       queuePosition = (others || []).filter(o => queueTime(o) <= queueTime(booking)).length || 1;
     }
 
@@ -60,6 +62,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     return NextResponse.json({ error: 'Gagal memuat booking.' }, { status: 500 });
   }
 }
+
+const EXTRA_FIRST = 'Ada uang lebih yang belum dikembalikan ke pemain. Selesaikan dulu dari Hub.';
 
 // Helper to safely clean up custom package only if no other bookings reference it
 async function cleanupCustomPaket(paketId: string, excludeBookingId?: string) {
@@ -101,7 +105,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       }
       const { data: updated, error: payErr } = await supabaseAdmin
         .from('bookings')
-        .update({ payment_status: 'paid', payment_method: 'kasir', paid_at: new Date().toISOString() })
+        .update({ payment_status: 'paid', payment_method: 'kasir', paid_at: new Date().toISOString(), proof_at: null })
         .eq('id', id)
         .eq('payment_status', 'unpaid')
         .select('id');
@@ -166,8 +170,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
           { status: 400 }
         );
       }
-      // Delete booking
-      await supabaseAdmin.from('bookings').delete().eq('id', id);
+      // Cash bookings are refunded in full at the desk; the Hub books the money in and out again.
+      if (await closeBooking(id, 'cancelled') === 'extra') return NextResponse.json({ error: EXTRA_FIRST }, { status: 409 });
 
       // Auto-promote next paid pending queue booking on the same PC when the active one leaves
       if (booking.status === 'active') {
@@ -226,8 +230,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       });
 
     } else if (action === 'complete') {
-      // Delete booking
-      await supabaseAdmin.from('bookings').delete().eq('id', id);
+      if (await closeBooking(id, 'completed') === 'extra') return NextResponse.json({ error: EXTRA_FIRST }, { status: 409 });
 
       // Auto-promote next paid pending queue booking on the same PC when the active one leaves
       if (booking.status === 'active') {
@@ -317,10 +320,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
           validIso = start_time;
         } else if (start_time.includes(':')) {
           try {
-            const [hh, mm] = start_time.split(':').map(Number);
-            const d = new Date();
-            d.setHours(hh || 0, mm || 0, 0, 0);
-            validIso = d.toISOString();
+            validIso = wibTodayIso(start_time);
           } catch (_) {}
         }
       }
@@ -349,11 +349,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         if (newPkt?.fixed_start_time && !booking_type) {
           updates.booking_type = 'slot';
           try {
-            const [hh, mm] = newPkt.fixed_start_time.split(':').map(Number);
-            const schedDate = new Date();
-            schedDate.setHours(hh || 0, mm || 0, 0, 0);
-            updates.scheduled_at = schedDate.toISOString();
-            updates.start_time = schedDate.toISOString();
+            updates.scheduled_at = wibTodayIso(newPkt.fixed_start_time);
+            updates.start_time = updates.scheduled_at;
           } catch (_) {}
         }
       }
@@ -386,8 +383,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     const { id } = await params;
     const { data: booking } = await supabaseAdmin.from('bookings').select('*').eq('id', id).single();
     if (booking) {
+      if (await closeBooking(id, 'completed') === 'extra') return NextResponse.json({ error: EXTRA_FIRST }, { status: 409 });
       await cleanupCustomPaket(booking.paket_id, id);
-      await supabaseAdmin.from('bookings').delete().eq('id', id);
 
       const { data: rem } = await supabaseAdmin.from('bookings').select('id').eq('pc_id', booking.pc_id);
       if (!rem || rem.length === 0) {

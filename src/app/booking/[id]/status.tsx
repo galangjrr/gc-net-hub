@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DANA_QR_URL, DanaBox } from "./dana-box";
 import Script from "next/script";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,7 +15,9 @@ type BookingView = {
   player_name: string;
   status: "pending" | "active";
   payment_status: "paid" | "unpaid";
-  payment_method: "online" | "kasir";
+  proof_at?: string | null;
+  proof_reason?: string | null;
+  payment_method: "online" | "kasir" | "dana";
   paid_at?: string | null;
   booking_type: string | null;
   start_time: string | null;
@@ -500,7 +503,9 @@ export default function BookingStatus() {
 
   const unpaid = booking.payment_status === "unpaid";
   const msLeft = booking.expires_at ? booking.expires_at - now : 0;
-  const expired = unpaid && msLeft <= 0;
+  // The admin is looking at a DANA screenshot: no clock, no second payment.
+  const checkingProof = unpaid && Boolean(booking.proof_at);
+  const expired = unpaid && !checkingProof && msLeft <= 0;
   const sched = scheduleLabel(booking);
   const totalPaid = booking.paid_amount ?? booking.price;
   const serviceFee = !unpaid ? Math.max(0, totalPaid - booking.price) : 0;
@@ -852,7 +857,7 @@ export default function BookingStatus() {
                 {copyError && <p className="text-xs text-gc-muted mt-1">Gagal salin otomatis. Tahan kode di atas untuk menyalin manual.</p>}
               </div>
 
-              {unpaid && !expired && (
+              {unpaid && !expired && !checkingProof && (
                 <div className="text-center sm:text-right border-t sm:border-t-0 pt-3 sm:pt-0 border-gc-line">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-gc-muted">Batas Bayar</p>
                   <p className="font-mono text-xl font-extrabold tabular-nums text-gc-postpay mt-0.5">
@@ -887,6 +892,8 @@ export default function BookingStatus() {
                     Booking Ulang
                   </Link>
                 </div>
+              ) : checkingProof ? (
+                <StatusLine icon={<Hourglass size={18} />} tone="amber" title="Bukti bayar sedang dicek" sub="Masuk antrean begitu admin menerimanya." />
               ) : (
                 <StatusLine
                   icon={<Hourglass size={18} />}
@@ -918,7 +925,7 @@ export default function BookingStatus() {
                   <>
                     <dt className="text-gc-muted">Metode Bayar</dt>
                     <dd className="text-right font-bold text-gc-ink">
-                      {booking.payment_method === "online" ? "Online (QRIS / E-Wallet)" : "Tunai di Kasir"}
+                      {booking.payment_method === "online" ? "Online (QRIS / E-Wallet)" : booking.payment_method === "dana" ? "QR DANA" : "Tunai di Kasir"}
                     </dd>
 
                     {booking.paid_at && (
@@ -981,7 +988,7 @@ export default function BookingStatus() {
             )}
 
             {/* Inline Cancel for Unpaid Pending Booking (shown below details on desktop, after payment on mobile via order) */}
-            {unpaid && !expired && booking.status === "pending" && (
+            {unpaid && !expired && !checkingProof && booking.status === "pending" && (
               <div className="hidden lg:block">
                 {!confirmCancel ? (
                   <button
@@ -1024,8 +1031,10 @@ export default function BookingStatus() {
           {/* Right column: Payment Action Panel (QRIS / GoPay / Kasir) */}
           {showPaymentAside && (
             <aside className="mt-5 lg:mt-0 lg:sticky lg:top-8 space-y-4">
+              {checkingProof && <DanaBox id={booking.id} price={formatRp(booking.price)} checking rejected={null} onSent={load} />}
+
               {/* Debug-only Sandbox Switcher (?debug=1) */}
-              {ONLINE_ENABLED && isDebugMode && (
+              {ONLINE_ENABLED && isDebugMode && !checkingProof && (
                 <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-gc-postpay/35 bg-gc-postpay-fill">
                   <span className="text-xs font-bold text-gc-postpay">Mode Uji Sandbox</span>
                   <div className="inline-flex rounded-lg bg-gc-panel p-0.5 border border-gc-line">
@@ -1048,7 +1057,7 @@ export default function BookingStatus() {
               )}
 
               {/* Primary Kasir Card when player chose "Bayar di Kasir" */}
-              {isKasirPrimary && (
+              {isKasirPrimary && !checkingProof && (
                 <div className="space-y-3">
                   <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 shadow-xs space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -1084,9 +1093,9 @@ export default function BookingStatus() {
               )}
 
               {/* Online Payment Panel when player chose online */}
-              {!isKasirPrimary && ONLINE_ENABLED && renderOnlinePaymentBox()}
+              {!isKasirPrimary && !checkingProof && ONLINE_ENABLED && renderOnlinePaymentBox()}
 
-              {!ONLINE_ENABLED && !isKasirPrimary && (
+              {!ONLINE_ENABLED && !isKasirPrimary && !checkingProof && (
                 <div className="rounded-2xl border border-gc-line bg-gc-panel p-5 text-sm text-gc-muted flex gap-2.5 shadow-xs">
                   <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={16} className="shrink-0 text-gc-postpay mt-0.5" />
                   <span>
@@ -1095,8 +1104,12 @@ export default function BookingStatus() {
                 </div>
               )}
 
+              {DANA_QR_URL && !checkingProof && (
+                <DanaBox id={booking.id} price={formatRp(booking.price)} checking={false} rejected={booking.proof_reason ?? null} onSent={load} />
+              )}
+
               {/* Mobile & tablet cancel button placed neatly after payment box */}
-              {booking.status === "pending" && (
+              {booking.status === "pending" && !checkingProof && (
                 <div className="lg:hidden">
                   {!confirmCancel ? (
                     <button

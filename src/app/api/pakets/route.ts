@@ -121,6 +121,9 @@ export async function DELETE(req: Request) {
     const { id } = await req.json();
     if (!id) return NextResponse.json({ error: 'ID Paket wajib diisi' }, { status: 400 });
 
+    const { data: paid } = await supabaseAdmin.from('bookings').select('id').eq('paket_id', id).eq('status', 'pending').eq('payment_status', 'paid').limit(1);
+    if (paid?.length) return NextResponse.json({ error: 'Paket ini masih dipakai booking yang sudah lunas.' }, { status: 409 });
+
     // Clean up dependent bookings first
     await supabaseAdmin.from('bookings').delete().eq('paket_id', id);
 

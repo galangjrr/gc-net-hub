@@ -277,19 +277,13 @@ export async function syncOrderPayment(orderId: string): Promise<{ paid: boolean
     return { paid: false, status: "amount_mismatch" };
   }
 
-  if (booking.payment_status !== "paid") {
-    const paidAmount = Math.round(Number(status.gross_amount));
-    // Paid late but still settled: atomic flip unpaid -> paid so concurrent webhook + status poll never double-log.
-    const { data: flipped, error } = await supabaseAdmin
-      .from("bookings")
-      .update({ payment_status: "paid", payment_method: "online", paid_at: new Date().toISOString(), paid_amount: paidAmount })
-      .eq("id", booking.id)
-      .eq("payment_status", "unpaid")
-      .select("id");
-    if (error) throw new Error(`Gagal menandai booking lunas: ${error.message}`);
-
+  const paidAmount = Math.round(Number(status.gross_amount));
+  const { acceptPayment } = await import("@/lib/booking-store");
+  // "extra" = the booking was already paid another way, so this money has to go back to the player.
+  const result = await acceptPayment(booking.id, orderId, paidAmount, "online");
+  if (result === "paid" || result === "extra") {
     // Catat bukti settlement ke audit trail hanya oleh request yang benar-benar mengubah unpaid -> paid
-    if (flipped && flipped.length > 0) try {
+    try {
       const { logActivity } = await import("@/lib/activity-log");
       const rawType = typeof status.payment_type === "string" ? status.payment_type.toLowerCase() : "";
       const vaBank = Array.isArray(status.va_numbers) && typeof status.va_numbers[0]?.bank === "string"
@@ -310,7 +304,7 @@ export async function syncOrderPayment(orderId: string): Promise<{ paid: boolean
       await logActivity(null, {
         actor: channelLabel,
         role: "system",
-        action: "Midtrans Settlement",
+        action: result === "extra" ? "Midtrans Uang Lebih" : "Midtrans Settlement",
         target: booking.id,
         details: `Order: ${orderId} | Channel: ${channelLabel} | Nominal: Rp${paidAmount.toLocaleString("id-ID")} | TxID: ${txId} | Settled: ${settledAt}`,
       });

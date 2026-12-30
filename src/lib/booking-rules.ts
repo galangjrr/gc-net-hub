@@ -7,6 +7,7 @@
 export const UNPAID_TTL_MS = {
   online: 15 * 60 * 1000,
   kasir: 30 * 60 * 1000,
+  dana: 30 * 60 * 1000,
 } as const;
 
 export type PaymentMethod = keyof typeof UNPAID_TTL_MS;
@@ -17,17 +18,21 @@ type BookingLike = {
   payment_method?: string | null;
   created_at: string;
   paid_at?: string | null;
+  /** Set and still unpaid: the admin is checking the DANA screenshot. */
+  proof_at?: string | null;
+  proof_rejected_at?: string | null;
 };
 
 export function inQueue(b: BookingLike): boolean {
   return b.payment_status === "paid" || b.status === "active";
 }
 
-/** When an unpaid booking stops being payable, or null when it never expires (paid or seated). */
+/** When an unpaid booking stops being payable, or null when it never expires (paid, seated, or proof being checked). */
 export function unpaidExpiresAt(b: BookingLike): number | null {
-  if (inQueue(b)) return null;
+  if (inQueue(b) || b.proof_at) return null;
   const ttl = b.payment_method === "online" ? UNPAID_TTL_MS.online : UNPAID_TTL_MS.kasir;
-  return new Date(b.created_at).getTime() + ttl;
+  // A rejected screenshot restarts the clock, so the player has time to pay or send a better one.
+  return new Date(b.proof_rejected_at || b.created_at).getTime() + ttl;
 }
 
 export function isExpired(b: BookingLike, now = Date.now()): boolean {
@@ -80,6 +85,14 @@ export function formatCompactWait(minutes: number): string {
   const h = Math.floor(safe / 60);
   const m = safe % 60;
   return m > 0 ? `${h}j ${m}m` : `${h}j`;
+}
+
+/** Hari ini jam HH:MM WIB sebagai ISO. Server berjalan di UTC, jadi setHours di sini meleset 7 jam. */
+export function wibTodayIso(hhmm: string, now = Date.now()): string | null {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)/.exec(hhmm);
+  if (!m) return null;
+  const day = new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
+  return new Date(`${day}T${m[1].padStart(2, "0")}:${m[2]}:00+07:00`).toISOString();
 }
 
 /** Player-facing label for a pcWaitMinutes result. */
