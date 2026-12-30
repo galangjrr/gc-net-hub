@@ -488,6 +488,8 @@ export default function MemberPage() {
   const [modalError, setModalError] = useState<string | null>(null);
   const [modalLoading, setModalLoading] = useState(false);
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
+  // Supabase mengirim event login lagi tiap tab dibuka kembali; tanpa ini isian yang sedang diketik terhapus.
+  const setupAskedFor = useRef("");
 
   const handleGoogleLogin = async () => {
     setErrorMessage(null);
@@ -627,10 +629,14 @@ export default function MemberPage() {
         setProfile(data.member);
         fetchBookings(accessToken);
 
-        if (!data.member.phone || data.member.phone.trim() === "") {
+        const incomplete = !data.member.phone?.trim() || !data.member.has_pc_password;
+        if (incomplete && setupAskedFor.current !== data.member.id) {
+          setupAskedFor.current = data.member.id;
           setModalUsername(data.member.username || "");
           setModalFullName(data.member.full_name || "");
-          setModalPhone("");
+          setModalPhone(data.member.phone || "");
+          setModalPcPassword("");
+          setModalError(null);
           setIsFirstTimeSetup(true);
           setShowProfileModal(true);
         }
@@ -688,6 +694,12 @@ export default function MemberPage() {
 
       if (!/^[0-9+\-\s]{8,20}$/.test(cleanPhone)) {
         setModalError("Format nomor WhatsApp tidak valid minimal 8 digit angka");
+        setModalLoading(false);
+        return;
+      }
+
+      if (!modalPcPassword && !profile?.has_pc_password) {
+        setModalError("Password PC wajib dibuat supaya akun ini bisa login di PC warnet");
         setModalLoading(false);
         return;
       }
@@ -2596,7 +2608,7 @@ export default function MemberPage() {
                     </h3>
                     <p className="text-xs sm:text-sm text-gc-muted">
                       {isFirstTimeSetup
-                        ? "Atur nickname gaming dan nomor WhatsApp lu untuk sistem billing warnet"
+                        ? "Atur nickname, nomor WhatsApp, dan password PC supaya akun lu bisa dipakai main di warnet"
                         : "Perbarui identitas akun pemain GC-Net lu"}
                     </p>
                   </div>
@@ -2680,13 +2692,16 @@ export default function MemberPage() {
                         value={modalPcPassword}
                         onChange={(e) => setModalPcPassword(e.target.value)}
                         placeholder={profile?.has_pc_password ? "Sudah dibuat, isi untuk mengganti" : "Belum dibuat"}
+                        minLength={4}
                         maxLength={32}
+                        required={!profile?.has_pc_password}
                         aria-describedby="pc-password-help"
                         className="w-full bg-gc-soft border border-gc-line focus:border-gc-accent pl-10 pr-4 py-3 rounded-xl text-xs sm:text-sm font-bold text-gc-ink outline-none transition placeholder:text-gc-muted"
                       />
                     </div>
                     <span id="pc-password-help" className="text-xs text-gc-muted block mt-1">
-                      Untuk login di PC warnet, 4 sampai 32 karakter. Beda dari password web. Kosongkan kalau tidak diubah.
+                      Untuk login di PC warnet pakai nickname di atas, 4 sampai 32 karakter. Beda dari password web.
+                      {profile?.has_pc_password && " Kosongkan kalau tidak diubah."}
                     </span>
                   </div>
 
