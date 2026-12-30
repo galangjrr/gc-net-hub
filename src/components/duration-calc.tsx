@@ -107,7 +107,7 @@ export default function DurationCalc({ pakets }: { pakets: Paket[] }) {
               </span>
               <span className="text-sm font-mono font-extrabold text-gc-ink tabular-nums">{formatRp(o.price)}</span>
               <span className="col-span-2 text-xs text-gc-muted">
-                {o.isCustom ? "Bayar pas sesuai durasi, Rp 1.000 per 15 menit." : o.extraMinutes > 0 ? `Bonus ${durationLabel({ duration_minutes: o.extraMinutes })} dari yang lu pilih.` : "Pas banget sama durasi lu."}
+                {o.isCustom ? "Bayar pas sesuai durasi, Rp 1.000 per 15 menit." : o.extraMinutes > 0 ? `Bonus ${durationLabel({ duration_minutes: o.extraMinutes })} dari yang kamu pilih.` : `Setara ${formatRp(Math.round((o.price * 60) / mins))}/jam.`}
               </span>
             </Link>
           ))

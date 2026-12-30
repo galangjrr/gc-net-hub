@@ -90,8 +90,6 @@ export async function createSnapTransaction(params: {
   customerEmail?: string | null;
   finishUrl: string;
   expiryMinutes: number;
-  /** One Snap payment code; the amount is priced for it, so Snap must not offer the others. */
-  enabledPayment: "other_qris" | "gopay";
 }): Promise<{ token: string; redirect_url: string }> {
   const url = isSandbox()
     ? "https://app.sandbox.midtrans.com/snap/v1/transactions"
@@ -107,7 +105,7 @@ export async function createSnapTransaction(params: {
         first_name: params.customerName.slice(0, 50),
         ...(params.customerEmail ? { email: params.customerEmail } : {}),
       },
-      enabled_payments: [params.enabledPayment],
+      enabled_payments: ["other_qris"],
       // The order is only payable for as long as the booking holds (see UNPAID_TTL_MS).
       expiry: { unit: "minutes", duration: params.expiryMinutes },
       callbacks: { finish: params.finishUrl },
@@ -121,10 +119,8 @@ export async function createSnapTransaction(params: {
   return { token: data.token, redirect_url: data.redirect_url };
 }
 
-export type ChargeMethod = "qris" | "gopay" | "shopeepay";
-
 /**
- * Core API charge, so the booking page renders its own dark payment UI (QR / e-wallet deeplink)
+ * Core API QRIS charge, so the booking page shows its own QR
  * instead of Midtrans' white Snap widget. Amount still comes from the caller (the DB paket).
  */
 export async function chargeCore(params: {
@@ -134,13 +130,12 @@ export async function chargeCore(params: {
   itemName: string;
   customerName: string;
   customerEmail?: string | null;
-  method: ChargeMethod;
-  callbackUrl: string;
   expiryMinutes: number;
-}): Promise<{ qrImageUrl: string | null; deeplinkUrl: string | null; qrString: string | null; expiryTime: string | null }> {
+}): Promise<{ qrImageUrl: string | null; qrString: string | null; expiryTime: string | null }> {
   const base = isSandbox() ? "https://api.sandbox.midtrans.com" : "https://api.midtrans.com";
   const body: Record<string, unknown> = {
-    payment_type: params.method,
+    payment_type: "qris",
+    qris: { acquirer: "gopay" },
     transaction_details: { order_id: params.orderId, gross_amount: params.amount },
     item_details: [{ id: params.itemId, name: params.itemName.slice(0, 50), price: params.amount, quantity: 1 }],
     customer_details: {
@@ -149,9 +144,6 @@ export async function chargeCore(params: {
     },
     custom_expiry: { expiry_duration: params.expiryMinutes, unit: "minute" },
   };
-  if (params.method === "qris") body.qris = { acquirer: "gopay" };
-  if (params.method === "gopay") body.gopay = { enable_callback: true, callback_url: params.callbackUrl };
-  if (params.method === "shopeepay") body.shopeepay = { callback_url: params.callbackUrl };
 
   const res = await fetch(`${base}/v2/charge`, {
     method: "POST",
@@ -168,7 +160,6 @@ export async function chargeCore(params: {
   const action = (name: string) => actions.find((a) => a.name === name)?.url ?? null;
   return {
     qrImageUrl: action("generate-qr-code"),
-    deeplinkUrl: action("deeplink-redirect"),
     qrString: typeof data.qr_string === "string" ? data.qr_string : null,
     expiryTime: typeof data.expiry_time === "string" ? data.expiry_time : null,
   };

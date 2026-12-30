@@ -5,8 +5,7 @@ import { DANA_QR_URL, DanaBox } from "./dana-box";
 import Script from "next/script";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { onlinePrice, type PayChannel } from "@/lib/paket";
-import { Download, Check, CheckCircle2, ChevronLeft, Copy, Gamepad2, HelpCircle, Hourglass, Loader2, Mail, RotateCw, Smartphone, Wallet } from "lucide-react";
+import { Download, Check, CheckCircle2, ChevronLeft, Copy, Gamepad2, HelpCircle, Hourglass, Loader2, Mail, RotateCw } from "lucide-react";
 import GcIcon from "@/components/gc-icon";
 import { isValidBookingId } from "@/lib/booking-id";
 
@@ -25,7 +24,7 @@ type BookingView = {
   pc_name: string;
   paket_name: string;
   price: number;
-  /** What was actually paid online (channel-priced); null for cash and older bookings. */
+  /** What was actually paid online (older bookings include a fee); null for cash and older bookings. */
   paid_amount: number | null;
   expires_at: number | null;
   queue_position: number | null;
@@ -33,8 +32,8 @@ type BookingView = {
   invoice_sent?: boolean;
 };
 
-type Method = PayChannel;
-type Charge = { method: Method; orderId: string; qrImageUrl: string | null; qrDownloadUrl: string | null; deeplinkUrl: string | null };
+type Method = "qris";
+type Charge = { method: Method; orderId: string; qrImageUrl: string | null; qrDownloadUrl: string | null };
 
 const CLIENT_KEY = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "";
 const ONLINE_ENABLED = Boolean(CLIENT_KEY);
@@ -92,7 +91,6 @@ function forgetBookingCode(code: string) {
   try {
     sessionStorage.removeItem(orderKey(code));
     sessionStorage.removeItem(chargeCacheKey(code, "qris"));
-    sessionStorage.removeItem(chargeCacheKey(code, "gopay"));
     const raw = localStorage.getItem(RECENT_KEY);
     if (raw) {
       const prev: string[] = JSON.parse(raw);
@@ -106,9 +104,8 @@ function forgetBookingCode(code: string) {
   } catch { /* ignore */ }
 }
 
-const METHODS: { key: Method; label: string; hint: string; iconSrc?: string }[] = [
-  { key: "qris", label: "QRIS", hint: "DANA, OVO, LinkAja, m-banking", iconSrc: "/gcnet/icons/action/act-qris.svg" },
-  { key: "gopay", label: "GoPay", hint: "Langsung buka aplikasi GoPay" },
+const METHODS: { key: Method; label: string; hint: string; iconSrc: string }[] = [
+  { key: "qris", label: "QRIS", hint: "DANA, OVO, GoPay, m-banking", iconSrc: "/gcnet/icons/action/act-qris.svg" },
 ];
 
 function readOrder(id: string): string | null {
@@ -269,7 +266,7 @@ export default function BookingStatus() {
     }
   }, [params, id, router]);
 
-  // Back from GoPay / e-wallet app: tab visible again, check immediately.
+  // Back from the e-wallet app: tab visible again, check immediately.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible" && booking?.payment_status === "unpaid") checkPaid(readOrder(id));
@@ -343,7 +340,6 @@ export default function BookingStatus() {
     if (cached) {
       saveOrder(id, cached.orderId);
       setCharge(cached);
-      if (method === "gopay" && cached.deeplinkUrl) window.location.href = cached.deeplinkUrl;
       return;
     }
     setCharging(method);
@@ -360,12 +356,11 @@ export default function BookingStatus() {
         if (res.status === 409 || res.status === 410) load();
         return;
       }
-      const nextCharge: Charge = { method, orderId: data.order_id, qrImageUrl: data.qrImageUrl ?? null, qrDownloadUrl: data.qrDownloadUrl ?? null, deeplinkUrl: data.deeplinkUrl ?? null };
+      const nextCharge: Charge = { method, orderId: data.order_id, qrImageUrl: data.qrImageUrl ?? null, qrDownloadUrl: data.qrDownloadUrl ?? null };
       saveOrder(id, data.order_id);
       saveCachedCharge(id, nextCharge, booking?.expires_at ?? null);
       setCharge(nextCharge);
       setCharging(null);
-      if (method === "gopay" && data.deeplinkUrl) window.location.href = data.deeplinkUrl;
     } catch {
       setCharging(null);
       setNotice("Koneksi putus pas buka pembayaran. Coba lagi.");
@@ -492,7 +487,7 @@ export default function BookingStatus() {
             className="w-28 h-28 mx-auto mb-3 object-contain"
           />
           <h1 className="text-base font-bold text-gc-ink">Status booking gagal dimuat</h1>
-          <p className="text-sm text-gc-muted mt-1.5">Booking lu aman. Cek koneksi lalu coba lagi.</p>
+          <p className="text-sm text-gc-muted mt-1.5">Booking kamu aman. Cek koneksi lalu coba lagi.</p>
           <button onClick={load} className="mt-5 min-h-[44px] px-4 rounded-lg bg-gc-panel hover:bg-gc-soft border border-gc-line hover:border-gc-line-focus text-gc-ink text-sm font-bold inline-flex items-center gap-2 transition">
             <RotateCw size={14} /> Coba lagi
           </button>
@@ -528,10 +523,7 @@ export default function BookingStatus() {
           </div>
 
           <div className="space-y-2.5">
-            {METHODS.map((m) => {
-              const channelTotal = onlinePrice(booking.price, m.key);
-              const fee = Math.max(0, channelTotal - booking.price);
-              return (
+            {METHODS.map((m) => (
                 <button
                   key={m.key}
                   onClick={() => startSnap(m.key)}
@@ -541,10 +533,8 @@ export default function BookingStatus() {
                   <span className="w-10 h-10 rounded-lg bg-gc-accent/10 border border-gc-accent/25 flex items-center justify-center shrink-0 text-gc-accent">
                     {snapOpening === m.key || !snapReady ? (
                       <Loader2 size={17} className="animate-spin" />
-                    ) : m.iconSrc ? (
-                      <GcIcon src={m.iconSrc} size={18} />
                     ) : (
-                      <Wallet size={17} />
+                      <GcIcon src={m.iconSrc} size={18} />
                     )}
                   </span>
                   <span className="min-w-0">
@@ -552,12 +542,10 @@ export default function BookingStatus() {
                     <span className="block text-xs text-gc-muted">{m.hint}</span>
                   </span>
                   <span className="ml-auto text-right shrink-0">
-                    <span className="block font-mono text-sm font-extrabold tabular-nums text-gc-ink">{formatRp(channelTotal)}</span>
-                    {fee > 0 && <span className="block font-mono tabular-nums text-[11px] text-gc-muted">+{formatRp(fee)} biaya</span>}
+                    <span className="block font-mono text-sm font-extrabold tabular-nums text-gc-ink">{formatRp(booking.price)}</span>
                   </span>
                 </button>
-              );
-            })}
+              ))}
           </div>
 
           {snapOrder && (
@@ -629,10 +617,7 @@ export default function BookingStatus() {
                 <span className="text-[11px] font-bold text-gc-prepay bg-gc-prepay-fill border border-gc-prepay/30 px-2 py-0.5 rounded-md">Otomatis lunas</span>
               </div>
               <div className="space-y-2.5">
-                {METHODS.map((m) => {
-                  const channelTotal = onlinePrice(booking.price, m.key);
-                  const fee = Math.max(0, channelTotal - booking.price);
-                  return (
+                {METHODS.map((m) => (
                     <button
                       key={m.key}
                       onClick={() => startCharge(m.key)}
@@ -642,10 +627,8 @@ export default function BookingStatus() {
                       <span className="w-10 h-10 rounded-lg bg-gc-accent/10 border border-gc-accent/25 flex items-center justify-center shrink-0 text-gc-accent">
                         {charging === m.key ? (
                           <Loader2 size={17} className="animate-spin" />
-                        ) : m.iconSrc ? (
-                          <GcIcon src={m.iconSrc} size={18} />
                         ) : (
-                          <Wallet size={17} />
+                          <GcIcon src={m.iconSrc} size={18} />
                         )}
                       </span>
                       <span className="min-w-0">
@@ -653,32 +636,17 @@ export default function BookingStatus() {
                         <span className="block text-xs text-gc-muted">{m.hint}</span>
                       </span>
                       <span className="ml-auto text-right shrink-0">
-                        <span className="block font-mono text-sm font-extrabold tabular-nums text-gc-ink">{formatRp(channelTotal)}</span>
-                        {fee > 0 && <span className="block font-mono tabular-nums text-[11px] text-gc-muted">+{formatRp(fee)} biaya</span>}
+                        <span className="block font-mono text-sm font-extrabold tabular-nums text-gc-ink">{formatRp(booking.price)}</span>
                       </span>
                     </button>
-                  );
-                })}
+              ))}
               </div>
             </>
           )
         ) : (
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-gc-line">
-              <button
-                type="button"
-                onClick={() => {
-                  const alt: Method = charge.method === "qris" ? "gopay" : "qris";
-                  setCharge(null);
-                  setNotice(null);
-                  setCheckFeedback(null);
-                  void startCharge(alt);
-                }}
-                disabled={charging !== null}
-                className="min-h-[36px] text-xs font-bold text-gc-accent hover:bg-gc-soft inline-flex items-center gap-1 rounded-md px-2 py-1 -ml-2 transition"
-              >
-                <Wallet size={13} /> {charge.method === "qris" ? "Ganti ke GoPay" : "Ganti ke QRIS"}
-              </button>
+              <h2 className="text-sm font-extrabold text-gc-ink">Bayar QRIS</h2>
               {booking.expires_at && (
                 <span className="font-mono text-xs font-bold tabular-nums text-gc-postpay bg-gc-postpay-fill border border-gc-postpay/30 px-2.5 py-1 rounded-md inline-flex items-center gap-1">
                   <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={13} /> Sebelum {wibTime(booking.expires_at)}
@@ -702,7 +670,7 @@ export default function BookingStatus() {
                     <img src={charge.qrImageUrl} alt={`QR ${charge.method}`} width={208} height={208} className="w-48 h-48 sm:w-52 sm:h-52" />
                   </div>
                   <p className="mt-3 font-mono text-lg font-extrabold tabular-nums text-gc-ink">
-                    {formatRp(onlinePrice(booking.price, charge.method))}
+                    {formatRp(booking.price)}
                   </p>
                 </div>
                 {charge.qrDownloadUrl && (
@@ -715,24 +683,13 @@ export default function BookingStatus() {
                   </a>
                 )}
                 <p className="mt-3 text-xs text-gc-muted text-center leading-relaxed">
-                  {charge.method === "qris"
-                    ? "Bayar dari HP ini? Unduh kartu QRIS, buka DANA, OVO, GoPay, atau m-banking, lalu pilih Scan dari galeri."
-                    : `Scan QR menggunakan aplikasi ${charge.method.toUpperCase()}.`}
+                  Bayar dari HP ini? Unduh kartu QRIS, buka DANA, OVO, GoPay, atau m-banking, lalu pilih Scan dari galeri.
                 </p>
               </div>
             )}
 
-            {charge.deeplinkUrl && (
-              <a
-                href={charge.deeplinkUrl}
-                className="mt-3 min-h-[46px] w-full rounded-xl bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center justify-center gap-2 transition active:scale-[0.985]"
-              >
-                <Smartphone size={16} /> Buka aplikasi GoPay
-              </a>
-            )}
-
-            {!charge.qrImageUrl && !charge.deeplinkUrl && (
-              <p className="text-sm text-gc-muted">Lanjutkan pembayaran di aplikasi {charge.method.toUpperCase()}.</p>
+            {!charge.qrImageUrl && (
+              <p className="text-sm text-gc-muted">QR tidak berhasil dimuat. Muat ulang halaman, atau bayar tunai ke operator kasir.</p>
             )}
 
             {isDebugMode && (
@@ -877,7 +834,7 @@ export default function BookingStatus() {
                   tone="green"
                   title="Pembayaran Lunas"
                   sub={sched
-                    ? `Jadwal main jam ${sched} di ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat datang.`
+                    ? `Tercatat jam ${sched} di ${booking.pc_name}. Kalau PC masih dipakai saat jamnya tiba, kamu menunggu sampai pemain itu selesai. Tunjukkan bukti ini ke operator kasir.`
                     : booking.queue_position
                       ? `Antrean ke-${booking.queue_position} di ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat giliran tiba.`
                       : `Masuk antrean ${booking.pc_name}. Tunjukkan bukti ini ke operator kasir saat datang.`}
@@ -974,7 +931,7 @@ export default function BookingStatus() {
                   {booking.invoice_sent && (
                     <p className="text-xs text-gc-muted flex items-center justify-center gap-1.5 text-center">
                       <Mail size={13} className="text-gc-prepay shrink-0" />
-                      <span>Salinan invoice sudah dikirim ke email lu.</span>
+                      <span>Salinan invoice sudah dikirim ke email kamu.</span>
                     </p>
                   )}
                 </div>
@@ -1001,7 +958,7 @@ export default function BookingStatus() {
                 ) : (
                   <div className="rounded-xl border border-gc-red/35 bg-gc-red-soft p-4 space-y-3" role="alert">
                     <p className="text-xs font-bold text-gc-red">
-                      Yakin batalkan booking <span className="font-mono">{booking.id}</span>? Slot PC akan langsung dilepas dan lu bisa booking ulang.
+                      Yakin batalkan booking <span className="font-mono">{booking.id}</span>? Slot PC akan langsung dilepas dan kamu bisa booking ulang.
                     </p>
                     <div className="flex gap-2">
                       <button
@@ -1028,7 +985,7 @@ export default function BookingStatus() {
             )}
           </main>
 
-          {/* Right column: Payment Action Panel (QRIS / GoPay / Kasir) */}
+          {/* Right column: Payment Action Panel (QRIS / Kasir) */}
           {showPaymentAside && (
             <aside className="mt-5 lg:mt-0 lg:sticky lg:top-8 space-y-4">
               {checkingProof && <DanaBox id={booking.id} price={formatRp(booking.price)} checking rejected={null} onSent={load} />}
@@ -1065,9 +1022,6 @@ export default function BookingStatus() {
                         <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={18} className="text-gc-postpay" />
                         <h2 className="text-sm font-extrabold text-gc-ink">Bayar Tunai di Kasir</h2>
                       </div>
-                      <span className="text-[11px] font-bold text-gc-postpay bg-gc-postpay-fill border border-gc-postpay/30 px-2 py-0.5 rounded-md">
-                        Tanpa biaya admin
-                      </span>
                     </div>
                     <p className="text-sm text-gc-muted leading-relaxed">
                       Datang ke meja operator kasir, sebutkan kode <strong className="font-mono text-gc-ink">{booking.id}</strong>, lalu bayar tunai{" "}
@@ -1122,7 +1076,7 @@ export default function BookingStatus() {
                   ) : (
                     <div className="rounded-xl border border-gc-red/35 bg-gc-red-soft p-4 space-y-3" role="alert">
                       <p className="text-xs font-bold text-gc-red">
-                        Yakin batalkan booking <span className="font-mono">{booking.id}</span>? Slot PC akan langsung dilepas dan lu bisa booking ulang.
+                        Yakin batalkan booking <span className="font-mono">{booking.id}</span>? Slot PC akan langsung dilepas dan kamu bisa booking ulang.
                       </p>
                       <div className="flex gap-2">
                         <button
@@ -1176,7 +1130,7 @@ function PaymentHelpDisclosure({ bookingId }: { bookingId: string }) {
       </button>
       {open && (
         <div className="mt-2 rounded-lg border border-gc-line bg-gc-bg p-3 text-xs text-gc-muted space-y-1.5 leading-relaxed">
-          <p>1. Verifikasi QRIS atau GoPay biasanya masuk otomatis dalam 10 sampai 30 detik.</p>
+          <p>1. Verifikasi QRIS biasanya masuk otomatis dalam 10 sampai 30 detik.</p>
           <p>2. Klik tombol <strong className="text-gc-ink">Cek status</strong> di atas untuk menyinkronkan ulang.</p>
           <p>3. Jika saldo sudah terpotong lebih dari 1 menit, simpan screenshot bukti transfer dan tunjukkan kode <strong className="font-mono text-gc-ink">{bookingId}</strong> ke operator kasir agar langsung dibantu.</p>
         </div>

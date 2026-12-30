@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Loader2, RotateCw, Sparkles } from "lucide-react";
 import GcIcon from "@/components/gc-icon";
 import type { DatabaseSchema, Paket } from "@/lib/db";
-import { customPaketFor, BOOKING_MIN_PRICE, CUSTOM_MIN_PRICE, CUSTOM_MAX_PRICE, paketGroupOf as groupOf, groupPakets, durationLabel, rupiah, onlinePrice, type PaketGroup as Group } from "@/lib/paket";
+import { customPaketFor, BOOKING_MIN_PRICE, CUSTOM_MIN_PRICE, CUSTOM_MAX_PRICE, paketGroupOf as groupOf, groupPakets, durationLabel, rupiah, type PaketGroup as Group } from "@/lib/paket";
 import { pcWaitMinutes, billingStale, waitLabel, inQueue, formatCompactWait } from "@/lib/booking-rules";
 import { supabase } from "@/lib/supabase";
 import { memberFetch } from "@/lib/member-fetch";
@@ -464,7 +464,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
             className="w-28 h-28 mx-auto mb-3 object-contain"
           />
           <h1 className="text-base font-bold text-gc-ink">Data paket gagal dimuat</h1>
-          <p className="text-sm text-gc-muted mt-1">Cek koneksi internet lu, lalu coba lagi.</p>
+          <p className="text-sm text-gc-muted mt-1">Cek koneksi internet kamu, lalu coba lagi.</p>
           <button
             onClick={load}
             className="mt-5 min-h-[44px] px-4 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-soft hover:border-gc-line-focus text-gc-ink text-sm font-bold inline-flex items-center gap-2 transition"
@@ -1026,11 +1026,11 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                               </div>
                             ) : timeParam !== "now" ? (
                               <p className="text-xs text-gc-postpay bg-gc-postpay-fill/75 border border-gc-postpay/30 rounded-lg px-3 py-2 leading-relaxed">
-                                PC pilihanmu jadi prioritas. Kalau pas jam main masih dipakai orang, operator bakal arahkan ke PC lain yang kosong.
+                                PC dan jam tidak dijamin. Kalau masih dipakai saat jamnya tiba, kamu menunggu sampai pemain itu selesai.
                               </p>
                             ) : (
                               <p className="text-xs text-gc-muted leading-relaxed">
-                                Kunci giliran berikutnya biar ga diserobot, atau langsung duduk kalau PC kosong.
+                                Namamu dicatat di giliran berikutnya, atau langsung main kalau PC kosong.
                               </p>
                             )}
                           </div>
@@ -1048,7 +1048,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                       Pilih PC dan isi nama
                     </h1>
                     <p className="text-sm text-gc-muted mt-1">
-                      Pilih unit yang lu mau, ketik nickname, terus langsung bayar.
+                      Pilih PC, isi nickname, lalu bayar.
                     </p>
                   </div>
 
@@ -1092,12 +1092,12 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                     </div>
                     <p className="text-xs text-gc-muted mb-4">
                       {startTime
-                        ? "PC pilihanmu jadi prioritas. Kalau pas jam main masih dipakai orang, operator bakal arahkan ke PC lain yang kosong."
+                        ? "PC dan jam tidak dijamin. Kalau masih dipakai saat jamnya tiba, kamu menunggu sampai pemain itu selesai."
                         : stale
-                          ? "Pilih unit PC yang lu mau."
+                          ? "Pilih unit PC yang kamu mau."
                           : hasFasterPcs
                             ? "Unit bertanda Tercepat paling cepat kosong."
-                            : "Semua PC sama cepatnya, tinggal pilih favorit lu."}
+                            : "Semua PC sama cepatnya, tinggal pilih favoritmu."}
                     </p>
                     {stale && !startTime && (
                       <p className="mb-3 flex items-center gap-2 rounded-lg border border-gc-postpay/35 bg-gc-postpay-fill px-3 py-2 text-xs font-semibold text-gc-postpay">
@@ -1218,20 +1218,28 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                     </div>
                   </div>
 
-                  {/* Transparansi biaya layanan & batas waktu */}
+                  {/* Cara bayar & batas waktu */}
                   <ul className="space-y-2.5 text-xs text-gc-muted rounded-xl border border-gc-line bg-gc-panel p-4">
                     <li className="flex gap-2.5">
                       <GcIcon src="/gcnet/icons/action/act-qris.svg" size={16} className="shrink-0 text-gc-accent mt-0.5" />
                       <span className="leading-relaxed">
-                        <strong className="text-gc-ink">Bayar online</strong>{selected ? <>: QRIS <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(onlinePrice(selected.price))}</span> (+0,7%), GoPay <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(onlinePrice(selected.price, "gopay"))}</span> (+2%)</> : ""}. Batas bayar <strong className="text-gc-ink">{startTime ? "5 menit, jamnya ditahan buat lu selama itu" : "15 menit"}</strong>, lunas langsung dapat {startTime ? "jam mainnya" : "nomor antrean"}.
+                        <strong className="text-gc-ink">Bayar online</strong>{selected ? <>: QRIS <span className="font-mono font-bold tabular-nums text-gc-ink">{formatRp(selected.price)}</span>, tanpa biaya tambahan</> : ""}. Batas bayar <strong className="text-gc-ink">{startTime ? "5 menit" : "15 menit"}</strong>, lunas langsung {startTime ? "tercatat di jadwal" : "dapat nomor antrean"}.
                       </span>
                     </li>
                     <li className="flex gap-2.5">
                       <GcIcon src="/gcnet/icons/badge/badge-money.svg" size={16} className="shrink-0 text-gc-postpay mt-0.5" />
                       <span className="leading-relaxed">
-                        <strong className="text-gc-ink">Bayar di kasir</strong>: tanpa biaya layanan, nomor antrean keluar setelah diterima operator kasir (OP). Booking hangus jika <strong className="text-gc-ink">30 menit</strong> belum dibayar.{startTime && " Jamnya belum dikunci sampai lunas, jadi masih bisa diambil pemain lain."}
+                        <strong className="text-gc-ink">Bayar di kasir</strong>: nomor antrean keluar setelah diterima operator kasir (OP). Booking hangus jika <strong className="text-gc-ink">30 menit</strong> belum dibayar.{startTime && " Jadwalnya baru tercatat setelah lunas."}
                       </span>
                     </li>
+                    {startTime && (
+                      <li className="flex gap-2.5">
+                        <GcIcon src="/gcnet/icons/badge/badge-clock.svg" size={16} className="shrink-0 text-gc-accent mt-0.5" />
+                        <span className="leading-relaxed">
+                          <strong className="text-gc-ink">PC dan jam tidak dijamin</strong>: pemain yang sudah di warnet didahulukan. Kalau PC pilihanmu masih dipakai saat jamnya tiba, kamu menunggu sampai pemain itu selesai. Tidak mau menunggu? Uang kembali penuh.
+                        </span>
+                      </li>
+                    )}
                   </ul>
                 </>
               )
@@ -1290,7 +1298,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
 
               <div className="pt-3 border-t border-gc-line">
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-gc-muted">Total Tunai</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-gc-muted">Total</span>
                   <span
                     key={selected ? selected.id : "empty"}
                     className="font-mono text-2xl font-extrabold tabular-nums text-gc-ink animate-gc-bump"
@@ -1298,11 +1306,6 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                     {selected ? formatRp(selected.price) : "-"}
                   </span>
                 </div>
-                {ONLINE_ENABLED && selected && (
-                  <p className="text-[11px] text-gc-muted mt-1 text-right font-mono tabular-nums">
-                    QRIS online {formatRp(onlinePrice(selected.price))}
-                  </p>
-                )}
               </div>
 
               {formError && (
@@ -1332,7 +1335,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                     >
                       {submitting === "online" ? <Loader2 size={16} className="animate-spin" /> : <GcIcon src="/gcnet/icons/action/act-qris.svg" size={16} />}
                       <span>
-                        Bayar Sekarang {selected && <span className="font-mono tabular-nums">{formatRp(onlinePrice(selected.price))}</span>}
+                        Bayar Sekarang {selected && <span className="font-mono tabular-nums">{formatRp(selected.price)}</span>}
                       </span>
                     </button>
                   )}
@@ -1354,7 +1357,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
 
               <p className="text-[11px] text-gc-muted leading-relaxed text-center">
                 {ONLINE_ENABLED
-                  ? "Lunas QRIS langsung masuk antrean otomatis tanpa nunggu kasir."
+                  ? "Lunas QRIS langsung masuk antrean otomatis tanpa menunggu kasir."
                   : "Nomor antrean aktif setelah konfirmasi pembayaran di kasir."}
               </p>
             </div>
@@ -1372,7 +1375,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
             {step === 1 ? (
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] text-gc-muted uppercase font-bold tracking-wider">Total Tunai</p>
+                  <p className="text-[11px] text-gc-muted uppercase font-bold tracking-wider">Total</p>
                   <p className="font-mono text-lg font-extrabold tabular-nums text-gc-ink truncate">
                     {selected ? formatRp(selected.price) : "-"}
                   </p>
@@ -1396,7 +1399,7 @@ export default function BookingCheckout({ initialDb = null }: { initialDb?: Db |
                     className="min-h-[44px] w-full sm:flex-1 rounded-xl bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent text-sm font-bold inline-flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-50"
                   >
                     {submitting === "online" ? <Loader2 size={16} className="animate-spin" /> : <GcIcon src="/gcnet/icons/action/act-qris.svg" size={16} />}
-                    <span>Bayar Sekarang {selected && <span className="font-mono tabular-nums">{formatRp(onlinePrice(selected.price))}</span>}</span>
+                    <span>Bayar Sekarang {selected && <span className="font-mono tabular-nums">{formatRp(selected.price)}</span>}</span>
                   </button>
                 )}
                 <button

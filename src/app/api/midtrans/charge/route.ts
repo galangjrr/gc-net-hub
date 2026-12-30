@@ -1,31 +1,26 @@
 /**
- * POST /api/midtrans/charge  { booking_id, method }  method: qris | gopay
- * Core API charge for an unpaid booking, so the booking page draws its own QR / e-wallet UI.
- * Amount comes from the booking's paket in the DB, never the browser, at GC Net's online price (onlinePrice).
+ * POST /api/midtrans/charge  { booking_id, method }  method: qris
+ * Core API charge for an unpaid booking, so the booking page draws its own QR.
+ * Amount comes from the booking's paket in the DB, never the browser.
  */
 
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { chargeCore, makeOrderId, parseQrUrl, type ChargeMethod } from "@/lib/midtrans";
+import { chargeCore, makeOrderId, parseQrUrl } from "@/lib/midtrans";
 import { unpaidExpiresAt } from "@/lib/booking-rules";
-import { onlinePrice } from "@/lib/paket";
 import { isValidBookingId } from "@/lib/booking-id";
 import { getClientIp, allowRateLimit } from "@/lib/rate-limit";
 
-// ShopeePay comes back once Midtrans activates it and it has a price in PAY_CHANNELS.
-const METHODS: ChargeMethod[] = ["qris", "gopay"];
-
 type CachedChargePayload = {
   order_id: string;
-  method: ChargeMethod;
+  method: "qris";
   amount: number;
   qrDownloadUrl: string | null;
   qrImageUrl: string | null;
-  deeplinkUrl: string | null;
   expiresAt: number;
 };
 
-// Idempotency cache & in-flight lock per booking+method so page refreshes / retries reuse the exact same QR order
+// Idempotency cache & in-flight lock per booking so page refreshes / retries reuse the exact same QR order
 const activeCharges = new Map<string, CachedChargePayload>();
 const inflightCharges = new Map<string, Promise<CachedChargePayload>>();
 
@@ -39,7 +34,7 @@ export async function POST(req: Request) {
     if (!isValidBookingId(booking_id)) {
       return NextResponse.json({ error: "Kode booking tidak valid." }, { status: 400 });
     }
-    if (!METHODS.includes(method)) {
+    if (method !== "qris") {
       return NextResponse.json({ error: "Metode bayar tidak dikenal." }, { status: 400 });
     }
 
@@ -64,8 +59,8 @@ export async function POST(req: Request) {
     if (!paket || !Number.isInteger(price) || price < 1) {
       return NextResponse.json({ error: "Harga paket tidak valid." }, { status: 400 });
     }
-    const amount = onlinePrice(price, method === "gopay" ? "gopay" : "qris");
-    const cacheKey = `${booking.id}:${method}:${amount}`;
+    const amount = price;
+    const cacheKey = `${booking.id}:${amount}`;
     const nowMs = Date.now();
     const cached = activeCharges.get(cacheKey);
     if (cached && cached.expiresAt > nowMs + 15_000) {
@@ -83,19 +78,16 @@ export async function POST(req: Request) {
           itemName: paket.name,
           customerName: booking.player_name,
           customerEmail: booking.customer_email,
-          method,
-          callbackUrl: `${new URL(req.url).origin}/booking/${booking.id}`,
           expiryMinutes: minutesLeft,
         });
         const qr = charged.qrImageUrl ? parseQrUrl(charged.qrImageUrl) : null;
         const qrDownloadUrl = qr ? `/api/midtrans/qr?kind=${qr.kind}&tx=${qr.tx}&booking=${booking.id}` : null;
         const payload: CachedChargePayload = {
           order_id: orderId,
-          method,
+          method: "qris",
           amount,
           qrDownloadUrl,
           qrImageUrl: charged.qrImageUrl,
-          deeplinkUrl: charged.deeplinkUrl,
           expiresAt: expiresAt ?? nowMs + minutesLeft * 60_000,
         };
         activeCharges.set(cacheKey, payload);

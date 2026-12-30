@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { qrImageUrl } from "@/lib/midtrans";
 import { supabaseAdmin } from "@/lib/supabase";
-import { onlinePrice, rupiah } from "@/lib/paket";
+import { rupiah } from "@/lib/paket";
 import { unpaidExpiresAt } from "@/lib/booking-rules";
 import { isValidBookingId } from "@/lib/booking-id";
 
@@ -69,7 +69,6 @@ export async function GET(req: Request) {
   const logo = getLogoDataUri();
   const paket = Array.isArray(booking.pakets) ? booking.pakets[0] : booking.pakets;
   const price = Number(paket?.price) || 0;
-  const total = onlinePrice(price);
   const expiresAt = unpaidExpiresAt(booking);
   const deadline = expiresAt
     ? new Date(expiresAt).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }).replace(".", ":")
@@ -104,10 +103,10 @@ export async function GET(req: Request) {
             </div>
           </div>
           <div style={{ display: "flex", fontSize: 66, fontWeight: 800, color: ACCENT, letterSpacing: -1.5, lineHeight: 1.15, marginTop: 6 }}>
-            {rupiah(total)}
+            {rupiah(price)}
           </div>
           <div style={{ display: "flex", fontSize: 22, color: MUTED, marginTop: 4 }}>
-            {`${paket?.name ?? "Paket Billing"} · Termasuk biaya layanan QRIS`}
+            {paket?.name ?? "Paket Billing"}
           </div>
         </div>
 

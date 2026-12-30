@@ -167,8 +167,10 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
     });
   }, [now, db?.pcs]);
 
-  const totalPcs = db?.pcs?.length || 0;
-  const bookedPcsCount = db?.pcs?.filter(pc => (pc.status === 'occupied' || Boolean(pc.expected_empty_time)) || db?.bookings?.some(b => b.pc_id === pc.id)).length || 0;
+  // Hitungannya sama dengan kotak unit PC: yang maintenance tidak dihitung kosong maupun dipakai.
+  const pcWaits = (db?.pcs || []).map((pc) => pcWaitMinutes(pc, db?.bookings || [], db?.pakets || []));
+  const freeCount = pcWaits.filter((wait) => wait === 0).length;
+  const bookedPcsCount = pcWaits.filter((wait) => wait !== null && wait > 0).length;
 
   const allAntreanBookings = useMemo(() => {
     if (!db?.bookings) return [];
@@ -261,8 +263,6 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
     );
   }
 
-  const freeCount = Math.max(0, totalPcs - bookedPcsCount);
-
   return (
     <div className="relative bg-gc-bg text-gc-ink">
       {/* ── Hero Section (Tokyo Light Diorama Kucing Pastel / Tokyo Night Dusk) ── */}
@@ -295,7 +295,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                   <div className="flex items-center gap-2">
                     <span className="inline-flex rounded-full h-2 w-2 bg-gc-prepay" aria-hidden="true" />
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-gc-accent">
-                      Antrean Aktif Lu
+                      Antrean Aktif Kamu
                     </span>
                     <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-gc-soft text-gc-ink border border-gc-line">
                       {myActiveBooking.id}
@@ -382,9 +382,9 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
             <motion.h1
               className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-[1.08] text-gc-ink mb-4"
             >
-              Booking dulu,{" "}
+              {freeCount > 0 ? "Ada PC kosong," : "Warnet penuh?"}{" "}
               <span className="text-gc-accent block sm:inline">
-                aman masuk antrean.
+                {freeCount > 0 ? "langsung main aja." : "Cek PC yang paling cepat selesai."}
               </span>
             </motion.h1>
 
@@ -408,9 +408,9 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
             {/* Kotak Aturan Booking */}
             <div className="bg-gc-panel/95 border border-gc-line p-4 rounded-xl mb-6 max-w-[460px] space-y-2.5 backdrop-blur-sm shadow-2xs">
               {[
-                "Bayar QRIS atau GoPay langsung dapat antrean",
-                "Bayar kasir masuk antrean setelah diterima operator",
-                "Bayar duluan dilayani duluan",
+                "Lihat sisa waktu tiap PC, pilih yang paling cepat selesai",
+                "Giliranmu tercatat setelah pembayaran diterima",
+                "Bisa pilih PC atau jam tertentu, tapi pemain yang sudah di warnet didahulukan",
               ].map((rule) => (
                 <div key={rule} className="flex items-center gap-2.5 text-xs sm:text-sm text-gc-ink font-medium">
                   <div className="w-5 h-5 rounded-full bg-gc-prepay-fill border border-gc-prepay/30 flex items-center justify-center shrink-0">
@@ -436,7 +436,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                   className="inline-flex items-center justify-center gap-2 h-10 px-4 bg-gc-panel hover:bg-gc-soft text-gc-ink border border-gc-line hover:border-gc-line-focus rounded-lg font-bold text-sm transition active:scale-[0.98]"
                 >
                   <GcIcon src="/gcnet/icons/action/act-qris.svg" size={15} className="text-gc-accent shrink-0" />
-                  <span>Bayar Booking</span>
+                  <span>Lanjut Bayar</span>
                 </Link>
               </div>
 
@@ -498,7 +498,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 <div>
                   <div className="flex items-center justify-between text-[11px] text-gc-muted mb-2.5">
                     <span className="font-bold uppercase tracking-wider">Pilih Unit PC</span>
-                    <span className="text-gc-accent font-bold">Klik untuk pesan</span>
+                    <span className="text-gc-accent font-bold">PC terpakai juga bisa dibooking</span>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
                     {db.pcs.slice(0, 12).map((pc) => {
@@ -524,7 +524,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                               aria-hidden="true"
                             />
                             <span className={isMaint ? "text-gc-red" : isFree ? "text-gc-ink/80" : "text-gc-postpay font-mono tabular-nums"}>
-                              {isMaint ? "Off" : isFree ? "Kosong" : formatCompactWait(waitMin)}
+                              {isMaint ? "Off" : isFree ? "Kosong" : `${formatCompactWait(waitMin)} lagi`}
                             </span>
                           </span>
                         </Link>
@@ -546,7 +546,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               Daftar Harga Paket Billing
             </h2>
             <p className="text-xs sm:text-sm text-gc-muted max-w-lg mx-auto">
-              Pilih durasi atau paket yang paling pas buat lu, klik langsung masuk form booking.
+              Pilih durasi atau paket yang pas, klik untuk langsung booking.
             </p>
           </div>
           <div className="flex flex-col gap-8">
@@ -805,6 +805,45 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
         </div>
       </motion.section>
 
+      {/* Fitur member jalan lewat Hub di warnet, jadi hanya tampil kalau Hub tersambung. */}
+      {db.settings?.hub_active && (
+        <section aria-labelledby="member-title" className="relative z-20 py-10 md:py-14 border-b border-gc-line bg-gc-bg">
+          <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6">
+            <div className="text-center mb-6 md:mb-8">
+              <h2 id="member-title" className="text-2xl sm:text-3xl font-extrabold text-gc-ink tracking-tight mb-1.5">
+                Satu akun untuk web dan PC
+              </h2>
+              <p className="text-xs sm:text-sm text-gc-muted max-w-lg mx-auto">
+                Daftar member sekali, lalu pakai akunnya untuk main di warnet.
+              </p>
+            </div>
+            <ul className="grid gap-x-8 gap-y-5 md:grid-cols-3">
+              {[
+                { icon: Monitor, title: "Login langsung di PC", body: "Buat password PC di web, lalu masuk dengan akunmu di PC mana pun yang kosong." },
+                { icon: Clock, title: "Sisa waktu tersimpan", body: "Beli paket dari layar PC. Sisa waktunya tetap ada di akun selama paket masih berlaku." },
+                { icon: UtensilsCrossed, title: "Pesan jajanan dari kursi", body: "Pilih menu di layar PC, bayar QRIS atau tunai, operator yang menyiapkan." },
+              ].map((item) => (
+                <li key={item.title} className="flex gap-3">
+                  <item.icon size={20} className="text-gc-accent shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <h3 className="text-sm font-extrabold text-gc-ink">{item.title}</h3>
+                    <p className="text-xs sm:text-sm text-gc-muted leading-relaxed mt-1">{item.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-7 text-center">
+              <Link
+                href="/member"
+                className="inline-flex items-center gap-1.5 h-10 px-5 rounded-lg border border-gc-line bg-gc-panel hover:bg-gc-soft hover:border-gc-line-focus text-sm font-bold text-gc-ink transition"
+              >
+                {memberSession ? "Buka Akun Member" : "Daftar atau Masuk Member"} <ArrowRight size={14} />
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ── Spesifikasi PC Section ── */}
       <section
         id="showcase"
@@ -889,10 +928,10 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 <div className="flex-1 overflow-y-auto pr-2 custom-card-scrollbar text-sm text-gc-muted space-y-3">
                   {[
                     { icon: Clock, title: "Ketepatan Waktu", body: "Batas toleransi kedatangan adalah 5 menit. Jika lewat, durasi billing otomatis berjalan atau unit PC dialihkan ke antrean berikutnya." },
-                    { icon: Crown, title: "Prioritas Antrean", body: "Booking online digunakan untuk mengantre PC. Pelanggan yang datang langsung tetap dilayani jika unit kosong. Pastikan sudah tiba di lokasi sebelum giliran main tiba." },
+                    { icon: Crown, title: "Prioritas Antrean", body: "Booking online digunakan untuk mengantre PC. Pelanggan yang datang langsung tetap dilayani jika unit kosong. Booking jam atau PC tertentu tidak dijamin: kalau PC masih dipakai saat jamnya tiba, kamu menunggu sampai pemain itu selesai." },
                     { icon: UtensilsCrossed, title: "Makanan & Minuman", body: "Dilarang membawa makanan atau minuman dari luar yang berisiko mengotori meja dan perangkat PC. Snack dan minuman dingin tersedia di meja kasir." },
                     { icon: Ban, title: "Area Bebas Asap", body: "Seluruh ruangan PC ber-AC bebas asap rokok dan vape. Silakan gunakan area luar yang sudah disediakan." },
-                    { icon: Banknote, title: "Kebijakan Refund", body: "Paket booking atau durasi billing yang sudah berjalan tidak dapat dibatalkan atau di-refund. Pastikan pilihan PC dan paket billing sudah sesuai sebelum bayar." },
+                    { icon: Banknote, title: "Kebijakan Refund", body: "Paket booking atau durasi billing yang sudah berjalan tidak dapat dibatalkan atau di-refund. Pastikan pilihan PC dan paket billing sudah sesuai sebelum bayar. Kalau PC yang dibooking belum bisa dipakai dan kamu tidak mau menunggu, uang kembali penuh." },
                     { icon: AlertTriangle, title: "Fair Play & Keamanan", body: "Dilarang menggunakan cheat, software berbahaya, atau membuka situs terlarang. Pelanggaran akan menyebabkan sesi dihentikan seketika." },
                     { icon: Sparkles, title: "Kebersihan Meja", body: "Harap menjaga kebersihan area meja dan membuang sampah pada tempatnya setelah selesai bermain." },
                     { icon: Monitor, title: "Instalasi Game", body: "Dilarang menginstal software tanpa izin. Jika membutuhkan update atau request game baru, hubungi operator yang bertugas." },

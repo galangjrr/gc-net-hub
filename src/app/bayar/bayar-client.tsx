@@ -8,10 +8,8 @@ import {
   CheckCircle2,
   CreditCard,
   Loader2,
-  Wallet,
 } from "lucide-react";
 import GcIcon from "@/components/gc-icon";
-import { onlinePrice } from "@/lib/paket";
 import { supabase } from "@/lib/supabase";
 import { memberFetch } from "@/lib/member-fetch";
 import { BOOKING_ID_MAX_LEN, isValidBookingId } from "@/lib/booking-id";
@@ -185,7 +183,7 @@ export default function BayarClient() {
                 Bayar Booking
               </h1>
               <p className="text-sm text-gc-muted mt-1">
-                Masukkan kode booking untuk bayar via QRIS atau GoPay
+                Masukkan kode booking untuk bayar lewat QRIS
               </p>
             </div>
           </div>
@@ -317,16 +315,12 @@ export default function BayarClient() {
                   <dl className="mt-3 pt-3 border-t border-gc-line grid grid-cols-2 gap-y-2 text-sm">
                     <dt className="text-gc-muted">Paket</dt>
                     <dd className="text-right font-bold text-gc-ink truncate">{preview.paket_name}</dd>
-                    <dt className="text-gc-muted">Harga Tunai</dt>
+                    <dt className="text-gc-muted">Harga</dt>
                     <dd className="text-right font-mono font-bold tabular-nums text-gc-ink">
                       {formatRp(preview.price)}
                     </dd>
                     {preview.payment_status === "unpaid" && (
                       <>
-                        <dt className="text-gc-muted">Estimasi QRIS</dt>
-                        <dd className="text-right font-mono font-extrabold tabular-nums text-gc-accent">
-                          {formatRp(onlinePrice(preview.price, "qris"))}
-                        </dd>
                         {formatExpiryLabel(preview.expires_at) && (
                           <>
                             <dt className="text-gc-muted">Batas Bayar</dt>
@@ -359,7 +353,7 @@ export default function BayarClient() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2 id="member-unpaid-heading" className="text-base font-bold text-gc-ink">
-                    Tagihan Aktif Akun Lu
+                    Tagihan Aktif Akun Kamu
                   </h2>
                   <span className="px-2 py-0.5 rounded-md bg-gc-postpay-fill border border-gc-postpay/35 font-mono tabular-nums text-[11px] font-bold text-gc-postpay">
                     {memberUnpaid.length} Menunggu
@@ -414,25 +408,10 @@ export default function BayarClient() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-gc-ink">QRIS</span>
-                      <span className="font-mono tabular-nums text-[11px] font-bold text-gc-accent">Biaya 0,7%</span>
+                      <span className="font-mono tabular-nums text-[11px] font-bold text-gc-prepay">Tanpa biaya</span>
                     </div>
                     <p className="text-xs text-gc-muted mt-0.5">
                       DANA, OVO, GoPay, LinkAja, atau m-banking
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-lg border border-gc-line bg-gc-bg flex items-start gap-3">
-                  <span className="w-9 h-9 rounded-lg bg-gc-accent/10 border border-gc-accent/25 flex items-center justify-center shrink-0 text-gc-accent">
-                    <Wallet size={17} aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-gc-ink">GoPay</span>
-                      <span className="font-mono tabular-nums text-[11px] font-bold text-gc-muted">Biaya 2%</span>
-                    </div>
-                    <p className="text-xs text-gc-muted mt-0.5">
-                      Langsung buka aplikasi GoPay
                     </p>
                   </div>
                 </div>
