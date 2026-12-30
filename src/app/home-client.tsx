@@ -371,7 +371,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
 
                 <Link
                   href="/member"
-                  className="text-xs font-bold text-gc-muted hover:text-gc-accent transition flex items-center gap-1.5 px-3 py-1 rounded-full bg-gc-panel/95 border border-gc-line hover:border-gc-accent/40 shadow-2xs"
+                  className="hidden md:flex text-xs font-bold text-gc-muted hover:text-gc-accent transition items-center gap-1.5 px-3 py-1 rounded-full bg-gc-panel/95 border border-gc-line hover:border-gc-accent/40 shadow-2xs"
                 >
                   <GcIcon src="/gcnet/icons/nav/nav-account.svg" size={13} />
                   <span>Masuk Member</span>
@@ -387,23 +387,6 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 {freeCount > 0 ? "langsung main aja." : "Cek PC yang paling cepat selesai."}
               </span>
             </motion.h1>
-
-            {/* Mobile Compact Live PC Status */}
-            <div className="md:hidden flex items-center justify-between p-3 rounded-xl bg-gc-panel/95 border border-gc-line mb-4 shadow-2xs">
-              <div className="flex items-center gap-2">
-                <GcIcon src="/gcnet/icons/nav/nav-komputer.svg" size={15} className="text-gc-accent" />
-                <span className="text-xs font-extrabold text-gc-ink">Status PC</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs">
-                <div className="text-gc-muted">
-                  Kosong: <span className="text-gc-prepay font-mono font-extrabold tabular-nums">{freeCount}</span>
-                </div>
-                <span className="text-gc-line">•</span>
-                <div className="text-gc-muted">
-                  Dipakai: <span className="text-gc-ink font-mono font-extrabold tabular-nums">{bookedPcsCount}</span>
-                </div>
-              </div>
-            </div>
 
             {/* Kotak Aturan Booking */}
             <div className="bg-gc-panel/95 border border-gc-line p-4 rounded-xl mb-6 max-w-[460px] space-y-2.5 backdrop-blur-sm shadow-2xs">
@@ -421,11 +404,11 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
               ))}
             </div>
 
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 items-center">
+            <div className="space-y-2 sm:space-y-3">
+              <div className="grid sm:flex sm:flex-wrap gap-2.5 items-center">
                 <Link
                   href="/booking"
-                  className="inline-flex items-center justify-center gap-2 h-10 px-4 sm:px-5 rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold text-sm transition active:scale-[0.98] shadow-xs group"
+                  className="inline-flex items-center justify-center gap-2 h-12 sm:h-10 px-4 sm:px-5 rounded-xl sm:rounded-lg bg-gc-accent hover:bg-gc-accent-hover text-gc-on-accent font-bold text-base sm:text-sm transition active:scale-[0.98] shadow-xs group"
                 >
                   <span>Booking Sekarang</span>
                   <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5 shrink-0" />
@@ -433,7 +416,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
 
                 <Link
                   href="/bayar"
-                  className="inline-flex items-center justify-center gap-2 h-10 px-4 bg-gc-panel hover:bg-gc-soft text-gc-ink border border-gc-line hover:border-gc-line-focus rounded-lg font-bold text-sm transition active:scale-[0.98]"
+                  className="inline-flex items-center justify-center gap-2 h-12 sm:h-10 px-4 sm:px-5 rounded-xl sm:rounded-lg bg-gc-panel hover:bg-gc-soft text-gc-ink border border-gc-line hover:border-gc-line-focus font-bold text-base sm:text-sm transition active:scale-[0.98]"
                 >
                   <GcIcon src="/gcnet/icons/action/act-qris.svg" size={15} className="text-gc-accent shrink-0" />
                   <span>Lanjut Bayar</span>
@@ -444,7 +427,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                 <button
                   type="button"
                   onClick={() => setShowTcModal(true)}
-                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg bg-gc-panel/85 hover:bg-gc-soft text-gc-ink border border-gc-line hover:border-gc-line-focus font-bold text-xs transition active:scale-[0.98]"
+                  className="inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 sm:px-3.5 rounded-lg sm:bg-gc-panel/85 hover:bg-gc-soft text-gc-ink sm:border sm:border-gc-line sm:hover:border-gc-line-focus font-bold text-sm sm:text-xs transition active:scale-[0.98]"
                 >
                   <ScrollText size={14} className="text-gc-accent shrink-0" />
                   <span>Aturan Main</span>
@@ -453,7 +436,7 @@ export default function HomeClient({ initialDb = null }: { initialDb?: DatabaseS
                   href="https://maps.app.goo.gl/8cUKdmQDwXJ4vh9L9"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg bg-gc-panel/85 hover:bg-gc-soft text-gc-ink border border-gc-line hover:border-gc-line-focus font-bold text-xs transition active:scale-[0.98]"
+                  className="inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 sm:px-3.5 rounded-lg sm:bg-gc-panel/85 hover:bg-gc-soft text-gc-ink sm:border sm:border-gc-line sm:hover:border-gc-line-focus font-bold text-sm sm:text-xs transition active:scale-[0.98]"
                 >
                   <MapPin size={14} className="text-gc-accent shrink-0" />
                   <span>Lokasi Warnet</span>

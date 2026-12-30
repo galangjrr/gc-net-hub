@@ -396,7 +396,7 @@ function SidebarContent() {
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? "Ganti ke Tokyo Light" : "Ganti ke Tokyo Night"}
-            className="w-8 h-8 rounded-lg bg-gc-panel border border-gc-line text-gc-ink hover:bg-gc-hover transition flex items-center justify-center"
+            className="w-10 h-10 rounded-lg bg-gc-panel border border-gc-line text-gc-ink hover:bg-gc-hover transition flex items-center justify-center"
           >
             <GcIcon
               src={isDark ? "/gcnet/icons/ui/ui-sun.svg" : "/gcnet/icons/ui/ui-moon.svg"}
@@ -407,7 +407,7 @@ function SidebarContent() {
           {memberUser && (
             <Link
               href="/member"
-              className="px-2.5 py-1 bg-gc-panel border border-gc-line text-gc-ink text-xs font-bold rounded-lg hover:bg-gc-hover transition flex items-center gap-1.5 max-w-[130px] truncate"
+              className="h-10 px-2.5 bg-gc-panel border border-gc-line text-gc-ink text-xs font-bold rounded-lg hover:bg-gc-hover transition flex items-center gap-1.5 max-w-[120px]"
               title={`Sesi Member: @${memberDisplayName}`}
             >
               <img
@@ -421,18 +421,10 @@ function SidebarContent() {
             </Link>
           )}
 
-          {isUnlocked ? (
-            <button
-              onClick={handleLogout}
-              className="px-2.5 py-1 bg-gc-red-soft text-gc-red border border-gc-red/25 text-xs font-bold uppercase rounded-lg transition"
-              title="Keluar dari sesi operator"
-            >
-              Keluar OP
-            </button>
-          ) : !memberUser && (
+          {!memberUser && (
             <Link
               href="/member"
-              className="px-2.5 py-1.5 bg-gc-accent text-gc-on-accent text-[11px] font-bold rounded-lg hover:bg-gc-accent-hover transition flex items-center gap-1.5"
+              className="h-10 px-3 bg-gc-accent text-gc-on-accent text-xs font-bold rounded-lg hover:bg-gc-accent-hover transition flex items-center gap-1.5"
             >
               <GcIcon src="/gcnet/icons/nav/nav-account.svg" size={13} />
               <span>Member</span>
@@ -444,7 +436,7 @@ function SidebarContent() {
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
             aria-expanded={mobileOpen}
-            className="text-gc-ink hover:bg-gc-hover z-10 p-1.5 rounded-lg transition"
+            className="w-10 h-10 -mr-2 flex items-center justify-center text-gc-ink hover:bg-gc-hover z-10 rounded-lg transition"
           >
             {mobileOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
@@ -627,63 +619,73 @@ function SidebarContent() {
               className="md:hidden fixed inset-0 top-14 bg-gc-rail z-40 border-t border-gc-line overflow-y-auto"
             >
               <div className="px-4 py-4 flex flex-col min-h-[calc(100dvh-3.5rem)]">
+                {(memberUser || isUnlocked) && (
+                  <div className="mb-4 bg-gc-panel border border-gc-line rounded-xl divide-y divide-gc-line text-sm font-bold">
+                    {memberUser && (
+                      <div className="flex items-center justify-between pl-3">
+                        <Link
+                          href="/member"
+                          onClick={() => setMobileOpen(false)}
+                          className="flex items-center gap-2.5 min-w-0 flex-1 h-12 text-gc-ink"
+                        >
+                          <img
+                            src="/gcnet/images/avatars/avatar-cat-1.png"
+                            alt=""
+                            width={24}
+                            height={24}
+                            className="w-6 h-6 rounded-full shrink-0"
+                          />
+                          <span className="truncate">@{memberDisplayName}</span>
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileOpen(false);
+                            handleMemberLogout();
+                          }}
+                          aria-label="Keluar dari akun member"
+                          className="h-12 px-4 shrink-0 text-gc-red"
+                        >
+                          Keluar
+                        </button>
+                      </div>
+                    )}
+                    {isUnlocked && (
+                      <div className="flex items-center justify-between pl-3">
+                        <span className="flex items-center gap-2.5 text-gc-ink">
+                          <span className="w-6 h-6 flex items-center justify-center shrink-0">
+                            <GcIcon src="/gcnet/icons/nav/nav-pos.svg" size={18} className="text-gc-accent" />
+                          </span>
+                          Mode Operator
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          aria-label="Keluar dari mode operator"
+                          className="h-12 px-4 shrink-0 text-gc-red"
+                        >
+                          Keluar
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {renderNavGroups(() => setMobileOpen(false))}
 
                 <div className="flex-1" />
 
-                <div className="border-t border-gc-line pt-3 mt-2 space-y-2">
-                  {memberUser && (
-                    <div className="flex items-center justify-between text-xs py-2.5 px-3 bg-gc-panel border border-gc-line rounded-lg">
-                      <Link
-                        href="/member"
-                        onClick={() => setMobileOpen(false)}
-                        className="flex items-center gap-2 truncate group min-w-0"
-                      >
-                        <img
-                          src="/gcnet/images/avatars/avatar-cat-1.png"
-                          alt=""
-                          width={22}
-                          height={22}
-                          className="w-[22px] h-[22px] rounded-full shrink-0"
-                        />
-                        <span className="text-gc-ink font-bold text-xs truncate">
-                          @{memberDisplayName}
-                        </span>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileOpen(false);
-                          handleMemberLogout();
-                        }}
-                        className="text-xs text-gc-red font-bold transition ml-2 shrink-0 hover:underline"
-                      >
-                        Keluar
-                      </button>
-                    </div>
-                  )}
-
-                  {isUnlocked ? (
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold text-gc-red bg-gc-red-soft border border-gc-red/20 transition"
-                    >
-                      <LogOut size={16} />
-                      Keluar Operator
-                    </button>
-                  ) : !memberUser && (
-                    <div
-                      onClick={() => {
-                        setMobileOpen(false);
-                        handleSecretTrigger();
-                      }}
-                      className="text-center text-[11px] text-gc-muted cursor-pointer select-none transition py-2 font-mono"
-                    >
-                      GC Net
-                    </div>
-                  )}
-                </div>
+                {!isUnlocked && !memberUser && (
+                  <div
+                    onClick={() => {
+                      setMobileOpen(false);
+                      handleSecretTrigger();
+                    }}
+                    className="border-t border-gc-line text-center text-[11px] text-gc-muted cursor-pointer select-none transition pt-4 pb-2 mt-2 font-mono"
+                  >
+                    GC Net
+                  </div>
+                )}
               </div>
             </motion.div>
           )}
